@@ -141,6 +141,7 @@ impl KronoApp {
                 write_file_atomic(&dest, html.as_bytes()).map(|()| match lang {
                     Lang::Ru => format!("HTML сохранён: {}", dest.display()),
                     Lang::En => format!("HTML exported: {}", dest.display()),
+                    Lang::Zh => format!("已导出 HTML：{}", dest.display()),
                 }),
             )
         });
@@ -176,6 +177,7 @@ impl KronoApp {
                     .map(|()| match lang {
                         Lang::Ru => format!("PDF сохранён: {}", dest.display()),
                         Lang::En => format!("PDF exported: {}", dest.display()),
+                        Lang::Zh => format!("已导出 PDF：{}", dest.display()),
                     }),
             )
         });
@@ -210,6 +212,7 @@ impl KronoApp {
                 write_file_atomic(&dest, doc.serialize().as_bytes()).map(|()| match lang {
                     Lang::Ru => format!("Markdown сохранён: {}", dest.display()),
                     Lang::En => format!("Markdown exported: {}", dest.display()),
+                    Lang::Zh => format!("已导出 Markdown：{}", dest.display()),
                 }),
             )
         });
@@ -245,6 +248,7 @@ impl KronoApp {
                     .map(|()| match lang {
                         Lang::Ru => format!("PDF сохранён: {}", dest.display()),
                         Lang::En => format!("PDF exported: {}", dest.display()),
+                        Lang::Zh => format!("已导出 PDF：{}", dest.display()),
                     }),
             )
         });

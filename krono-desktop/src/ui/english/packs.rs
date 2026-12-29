@@ -101,15 +101,15 @@ pub(super) fn render_packs_modal(
                                 } else {
                                     0.0
                                 };
-                                let title = if lang == Lang::Ru {
-                                    pack.title_ru
-                                } else {
-                                    pack.title_en
+                                let title = match lang {
+                                    Lang::Ru => pack.title_ru,
+                                    Lang::Zh => pack.title_zh,
+                                    Lang::En => pack.title_en,
                                 };
-                                let desc = if lang == Lang::Ru {
-                                    pack.desc_ru
-                                } else {
-                                    pack.desc_en
+                                let desc = match lang {
+                                    Lang::Ru => pack.desc_ru,
+                                    Lang::Zh => pack.desc_zh,
+                                    Lang::En => pack.desc_en,
                                 };
 
                                 egui::Frame::NONE
@@ -295,6 +295,14 @@ pub(super) fn render_packs_modal(
                                                     for (w, in_vocab) in
                                                         preview_words.into_iter().take(25)
                                                     {
+                                                        let word_trans =
+                                                            if lang == Lang::Zh
+                                                                && !w.zh.is_empty()
+                                                            {
+                                                                w.zh.as_str()
+                                                            } else {
+                                                                w.ru.as_str()
+                                                            };
                                                         ui.horizontal(|ui| {
                                                             ui.label(
                                                                 RichText::new(&w.en)
@@ -311,7 +319,7 @@ pub(super) fn render_packs_modal(
                                                                     .color(p.text_muted),
                                                             );
                                                             ui.label(
-                                                                RichText::new(&w.ru)
+                                                                RichText::new(word_trans)
                                                                     .font(font_body(12.0))
                                                                     .color(p.text_secondary),
                                                             );

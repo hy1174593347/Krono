@@ -1961,6 +1961,7 @@ pub fn render_canvas_view(
         let lbl = match lang {
             Lang::Ru => "Отпустите, чтобы добавить карточку на холст",
             Lang::En => "Drop to add file card to canvas",
+            Lang::Zh => "松开以将文件卡片添加到画布",
         };
         let g =
             ctx.fonts_mut(|f| f.layout_no_wrap(lbl.to_string(), font_medium(12.0), p.accent_text));

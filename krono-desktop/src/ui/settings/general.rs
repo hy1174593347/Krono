@@ -34,7 +34,11 @@ pub(super) fn render_general_tab(
                     p,
                     "settings_lang_seg",
                     &mut chosen,
-                    &[(Lang::Ru, None, "Русский"), (Lang::En, None, "English")],
+                    &[
+                        (Lang::Ru, None, "Русский"),
+                        (Lang::En, None, "English"),
+                        (Lang::Zh, None, "中文"),
+                    ],
                 ) {
                     cfg.language = chosen;
                     actions.push(ShellAction::ConfigChanged.into());
@@ -201,10 +205,15 @@ pub(super) fn render_general_tab(
                 ui.add_space(4.0);
                 ui.horizontal_wrapped(|ui| {
                     ui.spacing_mut().item_spacing = vec2(6.0, 5.0);
-                    for (id, ru, en) in crate::config::STUDY_LANGUAGE_PRESETS {
-                        let lbl = if lang == Lang::Ru { *ru } else { *en };
+                    for (id, ru, en, zh) in crate::config::STUDY_LANGUAGE_PRESETS {
+                        let lbl = match lang {
+                            Lang::Ru => *ru,
+                            Lang::En => *en,
+                            Lang::Zh => *zh,
+                        };
                         let active = cfg.study_language.eq_ignore_ascii_case(id)
-                            || cfg.study_language.eq_ignore_ascii_case(ru);
+                            || cfg.study_language.eq_ignore_ascii_case(ru)
+                            || cfg.study_language == *zh;
                         let btn = egui::Button::new(
                             egui::RichText::new(lbl)
                                 .font(font_medium(11.5))

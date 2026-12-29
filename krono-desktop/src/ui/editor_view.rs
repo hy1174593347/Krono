@@ -2777,6 +2777,7 @@ fn plural_words_label(lang: Lang, count: usize) -> &'static str {
                 "слов"
             }
         }
+        Lang::Zh => "单词",
     }
 }
 

@@ -1148,6 +1148,7 @@ pub fn render_graph_view(
                     let folder_hdr = match lang {
                         Lang::Ru => "Папка",
                         Lang::En => "Folder",
+                        Lang::Zh => "文件夹",
                     };
                     ui.label(
                         egui::RichText::new(folder_hdr)
@@ -1218,6 +1219,7 @@ pub fn render_graph_view(
                         let reset_lbl = match lang {
                             Lang::Ru => "Сброс",
                             Lang::En => "Reset",
+                            Lang::Zh => "重置",
                         };
                         if secondary_button(ui, p, None, reset_lbl).clicked() {
                             state.filter_query.clear();
@@ -1695,6 +1697,19 @@ fn format_graph_stats_label(
                 parts.push(format!("{canvases} canvases"));
             }
             parts.push(format!("{edges} links"));
+        }
+        Lang::Zh => {
+            parts.push(format!("{notes} 篇笔记"));
+            if boards > 0 {
+                parts.push(format!("{boards} 个看板"));
+            }
+            if tables > 0 {
+                parts.push(format!("{tables} 个表格"));
+            }
+            if canvases > 0 {
+                parts.push(format!("{canvases} 个画布"));
+            }
+            parts.push(format!("{edges} 条链接"));
         }
     }
     parts.join(" · ")

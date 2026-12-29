@@ -372,6 +372,7 @@ pub fn render_markdown_editor_chunk_ex(
     let cleanup_lang = match lang {
         Lang::Ru => CleanupLang::Ru,
         Lang::En => CleanupLang::En,
+        Lang::Zh => CleanupLang::Zh,
     };
     let paste_hint_id = editor_id.with("paste_wikilink_hint");
 

@@ -318,19 +318,20 @@ pub(super) fn render_sidebar_contents(
                 let raw = modules.study_language.trim();
                 if raw.is_empty() {
                     s.sb_module_english.to_string()
-                } else if let Some((_, ru, en)) =
+                } else if let Some((_, ru, en, zh)) =
                     crate::config::STUDY_LANGUAGE_PRESETS
                         .iter()
-                        .find(|(id, ru, en)| {
+                        .find(|(id, ru, en, zh)| {
                             id.eq_ignore_ascii_case(raw)
                                 || ru.eq_ignore_ascii_case(raw)
                                 || en.eq_ignore_ascii_case(raw)
+                                || *zh == raw
                         })
                 {
-                    if lang == Lang::Ru {
-                        (*ru).to_string()
-                    } else {
-                        (*en).to_string()
+                    match lang {
+                        Lang::Ru => (*ru).to_string(),
+                        Lang::En => (*en).to_string(),
+                        Lang::Zh => (*zh).to_string(),
                     }
                 } else {
                     raw.to_string()

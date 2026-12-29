@@ -33,9 +33,13 @@ pub struct VocabEntry {
     pub en: String,
     pub ru: String,
     #[serde(default)]
+    pub zh: String,
+    #[serde(default)]
     pub example_en: String,
     #[serde(default)]
     pub example_ru: String,
+    #[serde(default)]
+    pub example_zh: String,
     #[serde(default)]
     pub tag: String,
     #[serde(default)]
@@ -447,8 +451,10 @@ pub fn add_entry_if_new(
     doc: &mut EnglishVocabDoc,
     en: &str,
     ru: &str,
+    zh: &str,
     example_en: &str,
     example_ru: &str,
+    example_zh: &str,
     tag: &str,
     today_day: i64,
 ) -> bool {
@@ -470,8 +476,10 @@ pub fn add_entry_if_new(
         id,
         en: en_trim.to_string(),
         ru: ru_trim.to_string(),
+        zh: zh.trim().to_string(),
         example_en: example_en.trim().to_string(),
         example_ru: example_ru.trim().to_string(),
+        example_zh: example_zh.trim().to_string(),
         tag: tag.trim().to_string(),
         status: WordStatus::New,
         interval_days: 0,
@@ -523,8 +531,10 @@ pub fn import_from_collection_doc(col: &CollectionDoc, today_day: i64) -> Vec<Vo
             id: format!("v_{}", idx + 1),
             en: en.to_string(),
             ru,
+            zh: String::new(),
             example_en,
             example_ru: String::new(),
+            example_zh: String::new(),
             tag: "imported".to_string(),
             status,
             interval_days,
@@ -547,8 +557,10 @@ mod tests {
             id: "v_1".into(),
             en: en.into(),
             ru: "тест".into(),
+            zh: String::new(),
             example_en: "This is a test.".into(),
             example_ru: "Это тест.".into(),
+            example_zh: String::new(),
             tag: "core".into(),
             status: WordStatus::New,
             interval_days: 0,
@@ -676,8 +688,10 @@ mod tests {
             &mut doc,
             "time",
             "время",
+            "",
             "Time flies.",
             "Время летит.",
+            "",
             "core",
             10
         ));
@@ -685,6 +699,8 @@ mod tests {
             &mut doc,
             "TIME",
             "время",
+            "",
+            "",
             "",
             "",
             "core",

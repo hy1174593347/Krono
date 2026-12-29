@@ -452,10 +452,13 @@ pub(super) fn network_error_message(kind: io::ErrorKind, lang: Lang) -> &'static
     match (kind, lang) {
         (TimedOut | WouldBlock, Lang::Ru) => "Время ожидания ответа истекло",
         (TimedOut | WouldBlock, Lang::En) => "Request timed out",
+        (TimedOut | WouldBlock, Lang::Zh) => "请求超时",
         (NetworkUnreachable | NetworkDown | HostUnreachable, Lang::Ru) => "Сеть недоступна",
         (NetworkUnreachable | NetworkDown | HostUnreachable, Lang::En) => "Network unavailable",
+        (NetworkUnreachable | NetworkDown | HostUnreachable, Lang::Zh) => "网络不可用",
         (_, Lang::Ru) => "Ошибка подключения",
         (_, Lang::En) => "Connection error",
+        (_, Lang::Zh) => "连接错误",
     }
 }
 
@@ -957,6 +960,7 @@ fn format_openlibrary_error(err: ureq::Error, lang: Lang) -> String {
     match (err, lang) {
         (ureq::Error::Status(code, _), Lang::Ru) => format!("Ошибка OpenLibrary (HTTP {code})"),
         (ureq::Error::Status(code, _), Lang::En) => format!("OpenLibrary error (HTTP {code})"),
+        (ureq::Error::Status(code, _), Lang::Zh) => format!("OpenLibrary 错误（HTTP {code}）"),
         (ureq::Error::Transport(t), _) => {
             format!("OpenLibrary — {}", transport_error_message(&t, lang))
         }

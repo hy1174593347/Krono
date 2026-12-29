@@ -173,8 +173,10 @@ pub(super) fn render_tmdb_result_row(
                 let kind_lbl = match (item.kind, lang) {
                     (TmdbMediaKind::Movie, Lang::Ru) => "Фильм",
                     (TmdbMediaKind::Movie, Lang::En) => "Movie",
+                    (TmdbMediaKind::Movie, Lang::Zh) => "电影",
                     (TmdbMediaKind::Tv, Lang::Ru) => "Сериал",
                     (TmdbMediaKind::Tv, Lang::En) => "TV",
+                    (TmdbMediaKind::Tv, Lang::Zh) => "剧集",
                 };
                 egui::Frame::NONE
                     .fill(p.accent_soft)

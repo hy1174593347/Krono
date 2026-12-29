@@ -181,11 +181,13 @@ fn purge_source_md_if_sha_matches(
         return Err(match lang {
             Lang::Ru => "Исходный .md изменился во время шифрования — оба файла сохранены".into(),
             Lang::En => "Original .md changed during encryption — both files kept".into(),
+            Lang::Zh => "加密过程中原始 .md 发生变化——两个文件均已保留".into(),
         });
     }
     purge_vault_file(vault_dir, path).map_err(|e| match lang {
         Lang::Ru => format!("Заметка зашифрована, но не удалось удалить исходный .md: {e}"),
         Lang::En => format!("Note encrypted, but failed to delete original .md: {e}"),
+        Lang::Zh => format!("笔记已加密，但删除原始 .md 失败：{e}"),
     })
 }
 
@@ -273,6 +275,7 @@ impl KronoApp {
                             .into()
                     }
                     Lang::En => "Failed to save encrypted note — vault lock cancelled".into(),
+                    Lang::Zh => "加密笔记保存失败——已取消保险库锁定".into(),
                 };
                 self.push_toast(msg, ToastKind::Error);
                 return;
@@ -313,6 +316,7 @@ impl KronoApp {
         let msg: String = match self.config.language {
             Lang::Ru => "Сейф заблокирован — ключи и открытый текст очищены из памяти".into(),
             Lang::En => "Vault locked — keys and plaintext wiped from RAM".into(),
+            Lang::Zh => "保险库已锁定——密钥和明文已从内存中清除".into(),
         };
         self.push_toast(msg, ToastKind::Info);
     }
@@ -373,6 +377,7 @@ impl KronoApp {
             let msg: String = match lang {
                 Lang::Ru => "Не удалось открыть буфер обмена".into(),
                 Lang::En => "Failed to open clipboard".into(),
+                Lang::Zh => "无法打开剪贴板".into(),
             };
             self.push_toast(msg, ToastKind::Error);
             return;
@@ -408,6 +413,7 @@ impl KronoApp {
         let msg: String = match lang {
             Lang::Ru => "Секрет скопирован (очистится через 15 с)".into(),
             Lang::En => "Secret copied (auto-clears in 15s)".into(),
+            Lang::Zh => "密码已复制（15 秒后自动清除）".into(),
         };
         self.push_toast(msg, ToastKind::Info);
     }
@@ -526,6 +532,7 @@ impl KronoApp {
                 return Err(match lang {
                     Lang::Ru => "Исходный .md изменён на диске — шифрование отменено".into(),
                     Lang::En => "Original .md changed on disk — encryption cancelled".into(),
+                    Lang::Zh => "磁盘上的原始 .md 已变化——加密已取消".into(),
                 });
             }
         }
@@ -537,6 +544,7 @@ impl KronoApp {
                 CreateEncryptedError::AlreadyExists => match lang {
                     Lang::Ru => "Зашифрованный файл уже существует — исходный .md сохранён".into(),
                     Lang::En => "Encrypted file already exists — original .md kept".into(),
+                    Lang::Zh => "加密文件已存在——已保留原始 .md".into(),
                 },
                 CreateEncryptedError::Other(e) => e,
             })?;
@@ -547,6 +555,7 @@ impl KronoApp {
             return Err(match lang {
                 Lang::Ru => "Зашифрованный файл пуст или не записан — исходный .md сохранён".into(),
                 Lang::En => "Encrypted file is empty or missing — original .md kept".into(),
+                Lang::Zh => "加密文件为空或未写入——已保留原始 .md".into(),
             });
         }
 
@@ -602,6 +611,7 @@ impl KronoApp {
         let msg = match lang {
             Lang::Ru => "Заметка зашифрована (.md.enc)",
             Lang::En => "Note encrypted (.md.enc)",
+            Lang::Zh => "笔记已加密（.md.enc）",
         };
         self.push_toast(msg, ToastKind::Success);
         Ok(())
@@ -620,6 +630,7 @@ impl KronoApp {
                     self.vault_crypto.modal_error = Some(match lang {
                         Lang::Ru => "Введите мастер-пароль.".into(),
                         Lang::En => "Enter master password.".into(),
+                        Lang::Zh => "请输入主密码。".into(),
                     });
                     return;
                 }
@@ -650,6 +661,7 @@ impl KronoApp {
                         self.vault_crypto.modal_error = Some(match lang {
                             Lang::Ru => "Неверный пароль или повреждённый файл.".into(),
                             Lang::En => "Wrong password or corrupted encrypted file.".into(),
+                            Lang::Zh => "密码错误或加密文件已损坏。".into(),
                         });
                     }
                 }
@@ -670,6 +682,7 @@ impl KronoApp {
                         self.vault_crypto.modal_error = Some(match lang {
                             Lang::Ru => "Введите мастер-пароль.".into(),
                             Lang::En => "Enter master password.".into(),
+                            Lang::Zh => "请输入主密码。".into(),
                         });
                         return;
                     }
@@ -678,6 +691,7 @@ impl KronoApp {
                         self.vault_crypto.modal_error = Some(match lang {
                             Lang::Ru => "Пароли не совпадают.".into(),
                             Lang::En => "Passwords do not match.".into(),
+                            Lang::Zh => "两次输入的密码不一致。".into(),
                         });
                         return;
                     }
@@ -753,6 +767,7 @@ impl KronoApp {
                     Lang::En => {
                         "Could not find an available filename for the encrypted note.".into()
                     }
+                    Lang::Zh => "未能找到可用的加密笔记文件名。".into(),
                 });
             }
             CryptoModalKind::EncryptExisting { path } => {
@@ -774,6 +789,7 @@ impl KronoApp {
                     self.vault_crypto.modal_error = Some(match lang {
                         Lang::Ru => "Введите мастер-пароль.".into(),
                         Lang::En => "Enter master password.".into(),
+                        Lang::Zh => "请输入主密码。".into(),
                     });
                     return;
                 }
@@ -782,6 +798,7 @@ impl KronoApp {
                     self.vault_crypto.modal_error = Some(match lang {
                         Lang::Ru => "Пароли не совпадают.".into(),
                         Lang::En => "Passwords do not match.".into(),
+                        Lang::Zh => "两次输入的密码不一致。".into(),
                     });
                     return;
                 }

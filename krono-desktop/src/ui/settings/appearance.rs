@@ -699,6 +699,10 @@ pub(super) fn render_appearance_tab(
                 "Frame Rate Mode",
                 "144/240 Hz and Uncapped disable VSync (restart required)",
             ),
+            Lang::Zh => (
+                "帧率模式",
+                "144/240 Hz 和 Uncapped 会关闭垂直同步（需要重启）",
+            ),
         };
         setting_row(ui, p, fps_title, fps_desc, 300.0, |ui| {
             ui.horizontal(|ui| {
@@ -735,6 +739,10 @@ pub(super) fn render_appearance_tab(
             Lang::En => (
                 "FPS Overlay",
                 "Show compact FPS and frame CPU time in the corner",
+            ),
+            Lang::Zh => (
+                "FPS 悬浮层",
+                "在窗口角落显示紧凑的 FPS 和每帧 CPU 时间",
             ),
         };
         setting_row(ui, p, ov_title, ov_desc, 56.0, |ui| {

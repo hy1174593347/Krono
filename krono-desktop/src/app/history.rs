@@ -18,6 +18,7 @@ fn unsupported_history(path: &str, lang: Lang) -> Option<&'static str> {
                 "Восстановление из истории для зашифрованных и служебных файлов не поддерживается."
             }
             Lang::En => "Restoring history for encrypted or non-Markdown files is not supported.",
+            Lang::Zh => "加密文件与非 Markdown 文件暂不支持从历史恢复。",
         })
 }
 
@@ -141,6 +142,7 @@ impl KronoApp {
             self.history.commits_error = Some(match lang {
                 Lang::Ru => "Репозиторий GitHub не настроен.".into(),
                 Lang::En => "GitHub repository is not configured.".into(),
+                Lang::Zh => "GitHub 仓库未配置。".into(),
             });
             return;
         }
@@ -151,6 +153,7 @@ impl KronoApp {
             self.history.commits_error = Some(match lang {
                 Lang::Ru => "Токен GitHub не найден в связке ключей.".into(),
                 Lang::En => "GitHub token not found in keychain.".into(),
+                Lang::Zh => "钥匙串中未找到 GitHub 令牌。".into(),
             });
             return;
         };
@@ -181,6 +184,7 @@ impl KronoApp {
             self.history.content_error = Some(match lang {
                 Lang::Ru => "Токен GitHub не найден.".into(),
                 Lang::En => "GitHub token not found.".into(),
+                Lang::Zh => "未找到 GitHub 令牌。".into(),
             });
             return;
         };
@@ -201,6 +205,7 @@ impl KronoApp {
                     String::from_utf8(bytes).map_err(|_| match lang {
                         Lang::Ru => "Файл в этой ревизии не является UTF-8 текстом.".into(),
                         Lang::En => "File at this revision is not valid UTF-8 text.".into(),
+                        Lang::Zh => "此版本的文件不是有效的 UTF-8 文本。".into(),
                     })
                 });
             let _ = tx.send((path_owned, sha_owned, res));
@@ -287,6 +292,7 @@ impl KronoApp {
                 let msg: String = match lang {
                     Lang::Ru => "Версия заметки восстановлена".into(),
                     Lang::En => "Note version restored".into(),
+                    Lang::Zh => "笔记版本已恢复".into(),
                 };
                 self.push_toast(msg, ToastKind::Success);
             }

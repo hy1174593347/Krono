@@ -682,6 +682,12 @@ pub(super) fn render_canvas_hud_panels(
                                     "Distribute ↕",
                                     "Distribute evenly vertically",
                                 ),
+                                Lang::Zh => (
+                                    "分布 ↔",
+                                    "水平均匀分布",
+                                    "分布 ↕",
+                                    "垂直均匀分布",
+                                ),
                             };
                             if secondary_button(ui, p, None, dist_h_lbl)
                                 .on_hover_text(dist_h_tip)

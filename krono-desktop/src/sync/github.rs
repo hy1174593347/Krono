@@ -276,6 +276,9 @@ fn local_changed_error(rel_path: &str, lang: Lang) -> String {
         Lang::En => {
             format!("'{rel_path}' changed on disk during sync. Sync was cancelled; please retry.")
         }
+        Lang::Zh => {
+            format!("同步过程中 '{rel_path}' 在磁盘上发生了变更。同步已取消，请重试。")
+        }
     }
 }
 
@@ -765,6 +768,7 @@ pub(crate) fn format_transport_error(t: &ureq::Transport, service: &str, lang: L
     match lang {
         Lang::Ru => format!("Не удалось связаться с {service} ({}).", reason.0),
         Lang::En => format!("Could not reach {service} ({}).", reason.1),
+        Lang::Zh => format!("无法连接 {service}（{}）。", reason.1),
     }
 }
 
@@ -772,6 +776,7 @@ fn format_body_read_err(lang: Lang) -> String {
     match lang {
         Lang::Ru => "Не удалось прочитать ответ GitHub.".into(),
         Lang::En => "Could not read the GitHub response.".into(),
+        Lang::Zh => "无法读取 GitHub 响应。".into(),
     }
 }
 
@@ -840,6 +845,7 @@ impl HttpErrorDetails {
             let message = match lang {
                 Lang::Ru => format!("Ошибка {code}: превышен лимит запросов GitHub API."),
                 Lang::En => format!("HTTP {code}: GitHub API rate limit exceeded."),
+                Lang::Zh => format!("HTTP {code}：GitHub API 请求频率超限。"),
             };
             let hint = match (lang, self.retry_after, reset) {
                 (Lang::Ru, Some(seconds), _) => format!("Повторите через {seconds} сек."),
@@ -852,6 +858,9 @@ impl HttpErrorDetails {
                 }
                 (Lang::Ru, None, None) => "Попробуйте позже.".into(),
                 (Lang::En, None, None) => "Try again later.".into(),
+                (Lang::Zh, Some(seconds), _) => format!("{seconds} 秒后重试。"),
+                (Lang::Zh, None, Some(time)) => format!("限额将于 {} (UTC) 重置。", time.format("%H:%M")),
+                (Lang::Zh, None, None) => "请稍后再试。".into(),
             };
             return format!("{message} {hint}");
         }
@@ -859,12 +868,14 @@ impl HttpErrorDetails {
             401 => match lang {
                 Lang::Ru => "Ошибка 401: неверный или истёкший GitHub Token.".into(),
                 Lang::En => "HTTP 401: Invalid or expired GitHub token.".into(),
+                Lang::Zh => "HTTP 401：GitHub Token 无效或已过期。".into(),
             },
             403 => match lang {
                 Lang::Ru => {
                     "Ошибка 403: нет прав доступа (проверьте Contents: Read and write).".into()
                 }
                 Lang::En => "HTTP 403: Access denied (verify Contents: Read and write).".into(),
+                Lang::Zh => "HTTP 403：访问被拒绝（请检查 Contents: Read and write 权限）。".into(),
             },
             404 => match lang {
                 Lang::Ru => {
@@ -873,6 +884,9 @@ impl HttpErrorDetails {
                 }
                 Lang::En => {
                     "HTTP 404: Repository or branch not found (or token lacks access).".into()
+                }
+                Lang::Zh => {
+                    "HTTP 404：未找到仓库或分支（也可能是 Token 无访问权限）。".into()
                 }
             },
             _ => {
@@ -891,6 +905,7 @@ impl HttpErrorDetails {
                 let status = match lang {
                     Lang::Ru => format!("Ошибка GitHub HTTP {code}"),
                     Lang::En => format!("GitHub HTTP {code}"),
+                    Lang::Zh => format!("GitHub HTTP {code}"),
                 };
                 if detail.is_empty() {
                     status
@@ -1168,6 +1183,7 @@ pub(crate) fn parse_owner_repo(repo_input: &str, lang: Lang) -> Result<(String, 
     normalize_github_repo(repo_input).ok_or_else(|| match lang {
         Lang::Ru => "Укажите репозиторий в формате owner/repo или ссылку GitHub.".into(),
         Lang::En => "Specify repository as owner/repo or a GitHub URL.".into(),
+        Lang::Zh => "请以 owner/repo 格式或 GitHub 链接指定仓库。".into(),
     })
 }
 
@@ -1177,6 +1193,7 @@ pub fn test_connection(repo_input: &str, token: &str, lang: Lang) -> Result<Repo
         return Err(match lang {
             Lang::Ru => "Укажите GitHub Personal Access Token.".into(),
             Lang::En => "Please provide a GitHub Personal Access Token.".into(),
+            Lang::Zh => "请提供 GitHub 个人访问令牌（PAT）。".into(),
         });
     }
     let (owner, repo) = parse_owner_repo(repo_input, lang)?;
@@ -1193,6 +1210,7 @@ pub fn test_connection(repo_input: &str, token: &str, lang: Lang) -> Result<Repo
         return Err(match lang {
             Lang::Ru => "У токена нет прав на запись (push) в этот репозиторий.".into(),
             Lang::En => "This token does not have push permission to the repository.".into(),
+            Lang::Zh => "此 Token 没有该仓库的推送（push）权限。".into(),
         });
     }
 
@@ -1252,12 +1270,16 @@ pub(crate) fn check_mass_delete_guard(
             Lang::En => {
                 "The vault appears empty or unreadable. Remote file deletion was blocked.".into()
             }
+            Lang::Zh => {
+                "保险库看起来为空或不可读。已阻止删除远程文件。".into()
+            }
         });
     }
     if base_count >= 10 && (delete_remote_count as u128) * 100 >= (base_count as u128) * 80 {
         return Err(match lang {
             Lang::Ru => format!("Синхронизация остановлена: операция удалила бы {delete_remote_count} из {base_count} синхронизированных файлов на GitHub."),
             Lang::En => format!("Sync stopped because it would delete {delete_remote_count} of {base_count} synced files from GitHub."),
+            Lang::Zh => format!("同步已停止：该操作将删除 GitHub 上 {base_count} 个已同步文件中的 {delete_remote_count} 个。"),
         });
     }
     Ok(())
@@ -1276,6 +1298,7 @@ pub fn sync_with_github(
         return Err(match lang {
             Lang::Ru => "Не задан GitHub Token в настройках.".into(),
             Lang::En => "GitHub token is not configured in settings.".into(),
+            Lang::Zh => "设置中未配置 GitHub Token。".into(),
         });
     }
     let branch = branch.trim();
@@ -1283,6 +1306,7 @@ pub fn sync_with_github(
         return Err(match lang {
             Lang::Ru => "Не задана ветка GitHub.".into(),
             Lang::En => "GitHub branch cannot be empty.".into(),
+            Lang::Zh => "GitHub 分支不能为空。".into(),
         });
     }
 
@@ -1680,6 +1704,7 @@ pub fn sync_with_github(
     Err(match lang {
         Lang::Ru => "Ветка на GitHub изменилась во время синхронизации. Повторите попытку.".into(),
         Lang::En => "GitHub branch moved concurrently during sync. Please retry.".into(),
+        Lang::Zh => "同步过程中 GitHub 分支发生了变化，请重试。".into(),
     })
 }
 
@@ -1745,6 +1770,7 @@ fn fetch_remote_tree(api: &GitHubApi<'_>, root_tree_sha: &str) -> Result<RemoteT
                     "Каталог в репозитории слишком велик (GitHub API обрезал дерево файлов).".into()
                 }
                 Lang::En => "Repository directory tree was truncated by GitHub API.".into(),
+                Lang::Zh => "仓库目录树过大（GitHub API 截断了文件树）。".into(),
             });
         }
         let mut subtrees = Vec::new();

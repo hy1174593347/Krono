@@ -293,6 +293,7 @@ fn format_scenes_count(n: usize, lang: Lang) -> String {
         },
         Lang::En if n == 1 => "scene",
         Lang::En => "scenes",
+        Lang::Zh => "场",
     };
     format!("{n} {word}")
 }

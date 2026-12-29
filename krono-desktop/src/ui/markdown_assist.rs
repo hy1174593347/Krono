@@ -111,10 +111,12 @@ pub fn builtin_slash_commands(lang: Lang, trigger_ch: char) -> Vec<SlashCommand>
     let table_ins = match lang {
         Lang::Ru => "| Колонка 1 | Колонка 2 |\n| --- | --- |\n|  |  |",
         Lang::En => "| Column 1 | Column 2 |\n| --- | --- |\n|  |  |",
+        Lang::Zh => "| 列 1 | 列 2 |\n| --- | --- |\n|  |  |",
     };
     let ext_link = match lang {
         Lang::Ru => "[текст](https://)",
         Lang::En => "[label](https://)",
+        Lang::Zh => "[文字](https://)",
     };
     let now = chrono::Local::now();
     let today_str = now.format("%Y-%m-%d").to_string();
@@ -137,6 +139,7 @@ pub fn builtin_slash_commands(lang: Lang, trigger_ch: char) -> Vec<SlashCommand>
             match lang {
                 Lang::Ru => "Заголовок H1",
                 Lang::En => "Heading 1",
+                Lang::Zh => "标题 H1",
             },
             "# ",
             &["h1", "heading", "title", "заг", "заголовок", "1"],
@@ -150,6 +153,7 @@ pub fn builtin_slash_commands(lang: Lang, trigger_ch: char) -> Vec<SlashCommand>
             match lang {
                 Lang::Ru => "Подзаголовок H2",
                 Lang::En => "Heading 2",
+                Lang::Zh => "标题 H2",
             },
             "## ",
             &["h2", "heading2", "section", "заг2", "раздел", "подзаг", "2"],
@@ -163,6 +167,7 @@ pub fn builtin_slash_commands(lang: Lang, trigger_ch: char) -> Vec<SlashCommand>
             match lang {
                 Lang::Ru => "Заголовок H3",
                 Lang::En => "Heading 3",
+                Lang::Zh => "标题 H3",
             },
             "### ",
             &["h3", "heading3", "sub", "заг3", "3"],
@@ -176,6 +181,7 @@ pub fn builtin_slash_commands(lang: Lang, trigger_ch: char) -> Vec<SlashCommand>
             match lang {
                 Lang::Ru => "Чек-лист",
                 Lang::En => "To-do list",
+                Lang::Zh => "待办清单",
             },
             "- [ ] ",
             &["todo", "task", "check", "чек", "задач", "[]"],
@@ -189,6 +195,7 @@ pub fn builtin_slash_commands(lang: Lang, trigger_ch: char) -> Vec<SlashCommand>
             match lang {
                 Lang::Ru => "Маркированный список",
                 Lang::En => "Bulleted list",
+                Lang::Zh => "无序列表",
             },
             "- ",
             &["list", "bullet", "ul", "список", "марк", "пункт"],
@@ -202,6 +209,7 @@ pub fn builtin_slash_commands(lang: Lang, trigger_ch: char) -> Vec<SlashCommand>
             match lang {
                 Lang::Ru => "Нумерованный список",
                 Lang::En => "Numbered list",
+                Lang::Zh => "有序列表",
             },
             "1. ",
             &["num", "ol", "ordered", "1.", "нум", "поряд"],
@@ -215,6 +223,7 @@ pub fn builtin_slash_commands(lang: Lang, trigger_ch: char) -> Vec<SlashCommand>
             match lang {
                 Lang::Ru => "Цитата",
                 Lang::En => "Quote",
+                Lang::Zh => "引用",
             },
             "> ",
             &["quote", "blockquote", "цит", "цитата"],
@@ -228,6 +237,7 @@ pub fn builtin_slash_commands(lang: Lang, trigger_ch: char) -> Vec<SlashCommand>
             match lang {
                 Lang::Ru => "Блок кода",
                 Lang::En => "Code block",
+                Lang::Zh => "代码块",
             },
             "```",
             &["code", "fence", "snippet", "код", "блок"],
@@ -241,6 +251,7 @@ pub fn builtin_slash_commands(lang: Lang, trigger_ch: char) -> Vec<SlashCommand>
             match lang {
                 Lang::Ru => "Таблица Markdown",
                 Lang::En => "Table",
+                Lang::Zh => "Markdown 表格",
             },
             "| | |",
             &["table", "таб", "таблица"],
@@ -254,6 +265,7 @@ pub fn builtin_slash_commands(lang: Lang, trigger_ch: char) -> Vec<SlashCommand>
             match lang {
                 Lang::Ru => "Разделитель",
                 Lang::En => "Divider",
+                Lang::Zh => "分隔线",
             },
             "---",
             &["hr", "divider", "line", "разд", "линия", "---"],
@@ -267,6 +279,7 @@ pub fn builtin_slash_commands(lang: Lang, trigger_ch: char) -> Vec<SlashCommand>
             match lang {
                 Lang::Ru => "Сегодняшняя дата",
                 Lang::En => "Today's date",
+                Lang::Zh => "今天日期",
             },
             "YYYY-MM-DD",
             &["date", "today", "дата", "сегодня"],
@@ -280,6 +293,7 @@ pub fn builtin_slash_commands(lang: Lang, trigger_ch: char) -> Vec<SlashCommand>
             match lang {
                 Lang::Ru => "Текущее время",
                 Lang::En => "Current time",
+                Lang::Zh => "当前时间",
             },
             "HH:MM",
             &["time", "clock", "hour", "время", "час", "тайм"],
@@ -293,6 +307,7 @@ pub fn builtin_slash_commands(lang: Lang, trigger_ch: char) -> Vec<SlashCommand>
             match lang {
                 Lang::Ru => "Дата и время",
                 Lang::En => "Date & time",
+                Lang::Zh => "日期时间",
             },
             "YYYY-MM-DD HH:MM",
             &[
@@ -313,6 +328,7 @@ pub fn builtin_slash_commands(lang: Lang, trigger_ch: char) -> Vec<SlashCommand>
             match lang {
                 Lang::Ru => "Ссылка на заметку",
                 Lang::En => "Wikilink [[…]]",
+                Lang::Zh => "双向链接 [[…]]",
             },
             "[[]]",
             &["link", "wiki", "ссыл", "ссылка", "замет"],
@@ -326,6 +342,7 @@ pub fn builtin_slash_commands(lang: Lang, trigger_ch: char) -> Vec<SlashCommand>
             match lang {
                 Lang::Ru => "Внешняя ссылка",
                 Lang::En => "External link",
+                Lang::Zh => "外部链接",
             },
             "[](url)",
             &["url", "http", "web", "внеш", "адрес"],
@@ -339,6 +356,7 @@ pub fn builtin_slash_commands(lang: Lang, trigger_ch: char) -> Vec<SlashCommand>
             match lang {
                 Lang::Ru => "Вставить картинку",
                 Lang::En => "Insert image",
+                Lang::Zh => "插入图片",
             },
             "![](assets/…)",
             &["image", "img", "pic", "photo", "карт", "фото", "изобр"],
@@ -352,6 +370,7 @@ pub fn builtin_slash_commands(lang: Lang, trigger_ch: char) -> Vec<SlashCommand>
             match lang {
                 Lang::Ru => "Доска задач (Kanban)",
                 Lang::En => "Task Board (Kanban)",
+                Lang::Zh => "任务看板（Kanban）",
             },
             "![[…board.json]]",
             &["kanban", "board", "task", "доск", "канбан", "задач"],

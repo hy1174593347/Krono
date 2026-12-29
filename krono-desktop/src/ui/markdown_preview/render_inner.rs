@@ -141,6 +141,7 @@ pub(super) fn render_markdown_preview_inner(
                             .on_hover_text(match lang {
                                 Lang::Ru => "Свернуть / Развернуть раздел",
                                 Lang::En => "Collapse / Expand section",
+                                Lang::Zh => "折叠 / 展开章节",
                             })
                             .clicked()
                         {

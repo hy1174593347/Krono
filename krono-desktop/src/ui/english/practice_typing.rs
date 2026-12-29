@@ -178,9 +178,14 @@ pub(super) fn render_typing_body(
                     .color(p.text_secondary),
             );
         }
-        if !entry.example_ru.is_empty() {
+        let example_trans = if lang == Lang::Zh && !entry.example_zh.is_empty() {
+            entry.example_zh.as_str()
+        } else {
+            entry.example_ru.as_str()
+        };
+        if !example_trans.is_empty() {
             ui.label(
-                RichText::new(&entry.example_ru)
+                RichText::new(example_trans)
                     .font(font_body(12.0))
                     .color(p.text_muted),
             );

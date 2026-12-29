@@ -31,6 +31,8 @@ pub enum PracticeDirection {
     #[default]
     EnToRu,
     RuToEn,
+    /// English → Chinese (available when the interface language is Chinese).
+    EnToZh,
 }
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]

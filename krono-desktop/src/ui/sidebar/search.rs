@@ -143,8 +143,8 @@ pub(super) fn is_system_root_folder(top_seg: &str, modules: &SidebarModulesState
     root == language
         || crate::config::STUDY_LANGUAGE_PRESETS
             .iter()
-            .any(|&(id, ru, en)| {
-                let aliases = [id, ru, en];
+            .any(|&(id, ru, en, zh)| {
+                let aliases = [id, ru, en, zh];
                 aliases.iter().any(|alias| {
                     alias.eq_ignore_ascii_case(root) || normalize_folder_key(alias) == root
                 }) && aliases

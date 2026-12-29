@@ -1342,7 +1342,65 @@ pub fn setup_fonts(ctx: &egui::Context) {
         }
     }
 
+    // CJK fallback: IBM Plex has no Chinese glyphs, so append a system CJK font
+    // to every text family as a last-resort fallback (egui falls back per glyph).
+    if let Some(cjk_bytes) = load_system_cjk_fallback_font() {
+        fonts.font_data.insert(
+            "system_cjk_fallback".to_owned(),
+            std::sync::Arc::new(FontData::from_owned(cjk_bytes)),
+        );
+        for family in [
+            FontFamily::Proportional,
+            FontFamily::Monospace,
+            FontFamily::Name("medium".into()),
+            FontFamily::Name("semibold".into()),
+            FontFamily::Name("bold".into()),
+            FontFamily::Name("serif_semibold".into()),
+            FontFamily::Name("serif_bold".into()),
+        ] {
+            fonts
+                .families
+                .entry(family)
+                .or_default()
+                .push("system_cjk_fallback".to_owned());
+        }
+    }
+
     ctx.set_fonts(fonts);
+}
+
+fn load_system_cjk_fallback_font() -> Option<Vec<u8>> {
+    #[cfg(target_os = "windows")]
+    let candidates: &[&str] = &[
+        // Microsoft YaHei (regular).
+        r"C:\Windows\Fonts\msyh.ttc",
+        // SimSun as a fallback.
+        r"C:\Windows\Fonts\simsun.ttc",
+    ];
+    #[cfg(target_os = "macos")]
+    let candidates: &[&str] = &[
+        "/System/Library/Fonts/PingFang.ttc",
+        "/System/Library/Fonts/Supplemental/Songti.ttc",
+        "/Library/Fonts/Arial Unicode.ttf",
+    ];
+    #[cfg(all(unix, not(target_os = "macos")))]
+    let candidates: &[&str] = &[
+        "/usr/share/fonts/opentype/noto/NotoSansCJK-Regular.ttc",
+        "/usr/share/fonts/noto-cjk/NotoSansCJK-Regular.ttc",
+        "/usr/share/fonts/truetype/noto/NotoSansCJK-Regular.ttc",
+        "/usr/share/fonts/google-noto-cjk/NotoSansCJK-Regular.ttc",
+    ];
+    #[cfg(not(any(target_os = "windows", unix)))]
+    let candidates: &[&str] = &[];
+
+    for path in candidates {
+        if let Ok(bytes) = std::fs::read(path) {
+            if !bytes.is_empty() {
+                return Some(bytes);
+            }
+        }
+    }
+    None
 }
 
 fn load_system_ipa_fallback_font() -> Option<Vec<u8>> {

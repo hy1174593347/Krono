@@ -187,6 +187,7 @@ pub fn render_vault_crypto_modal(
                         let hint = match lang {
                             Lang::Ru => "Будет использован активный ключ сейфа",
                             Lang::En => "Will use the active vault key",
+                            Lang::Zh => "将使用当前激活的保险库密钥",
                         };
                         ui.label(
                             egui::RichText::new(hint)

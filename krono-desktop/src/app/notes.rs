@@ -1189,6 +1189,7 @@ impl KronoApp {
                     let msg = match self.config.language {
                         Lang::Ru => format!("Создана заметка «{target}»"),
                         Lang::En => format!("Created note \"{target}\""),
+                        Lang::Zh => format!("已创建笔记「{target}」"),
                     };
                     self.push_toast(msg, ToastKind::Info);
                 }

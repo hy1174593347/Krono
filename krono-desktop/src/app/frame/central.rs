@@ -1008,6 +1008,7 @@ impl KronoApp {
                 let drop_lbl = match lang {
                     Lang::Ru => "Открыть справа в Split View",
                     Lang::En => "Drop to open in Split View",
+                    Lang::Zh => "拖放到此处以在分屏中打开",
                 };
                 let g = ctx.fonts_mut(|f| {
                     f.layout_no_wrap(

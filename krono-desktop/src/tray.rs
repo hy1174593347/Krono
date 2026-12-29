@@ -121,6 +121,7 @@ impl SystemTrayHandle {
         let scratch_base = match lang {
             Lang::Ru => "Быстрый захват",
             Lang::En => "Scratchpad",
+            Lang::Zh => "快速速记",
         };
         let label_scratch = if hotkey_label.is_empty() {
             scratch_base.to_string()
@@ -130,6 +131,7 @@ impl SystemTrayHandle {
         let (label_daily, label_show, label_quit) = match lang {
             Lang::Ru => ("Сегодняшний дневник", "Открыть Krono", "Выход"),
             Lang::En => ("Today's Daily Note", "Show Krono", "Quit"),
+            Lang::Zh => ("今日日记", "显示 Krono", "退出"),
         };
 
         let item_scratch = MenuItem::new(label_scratch, true, None);

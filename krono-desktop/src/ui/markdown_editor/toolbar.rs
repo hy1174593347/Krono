@@ -248,6 +248,7 @@ impl super::DocSelection {
                     match lang {
                         Lang::En => CleanupLang::En,
                         Lang::Ru => CleanupLang::Ru,
+                        Lang::Zh => CleanupLang::Zh,
                     },
                 );
                 if cleaned == body[range.clone()] {
@@ -358,6 +359,7 @@ pub(super) fn apply_toolbar_format(
     let table_tpl = match lang {
         Lang::Ru => "| Колонка 1 | Колонка 2 |\n| --- | --- |\n|  |  |",
         Lang::En => "| Column 1 | Column 2 |\n| --- | --- |\n|  |  |",
+        Lang::Zh => "| 列 1 | 列 2 |\n| --- | --- |\n|  |  |",
     };
     let date_str = today.format_iso();
     let (prefix, suffix, line_prefix) = format_markers(fmt, table_tpl, &date_str);

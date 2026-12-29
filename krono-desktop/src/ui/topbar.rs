@@ -873,6 +873,7 @@ fn render_folder_breadcrumbs(
                                     egui::RichText::new(match lang {
                                         Lang::Ru => "Пустая папка",
                                         Lang::En => "Empty folder",
+                                        Lang::Zh => "空文件夹",
                                     })
                                     .font(font_body(12.0))
                                     .color(p.text_muted),

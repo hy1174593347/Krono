@@ -841,6 +841,7 @@ pub fn render_delete_modal(
                 match lang {
                     Lang::Ru => "Удалить папку и переместить все вложенные заметки и коллекции в корзину (.trash)?",
                     Lang::En => "Delete this folder and move all contained notes and collections to .trash?",
+                    Lang::Zh => "删除此文件夹，并将其中所有笔记和集合移入回收站（.trash）？",
                 }
             } else {
                 s.delete_dialog_confirm

@@ -2,6 +2,7 @@
 pub enum CleanupLang {
     Ru,
     En,
+    Zh,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -388,6 +389,8 @@ fn transform_prose_segment(
     let (open_q, close_q) = match lang {
         CleanupLang::Ru => ('«', '»'),
         CleanupLang::En => ('“', '”'),
+        // Simplified Chinese uses the same curly double quotes as English.
+        CleanupLang::Zh => ('“', '”'),
     };
     let mut out = String::with_capacity(dashed.len() + 4);
     for ch in dashed.chars() {

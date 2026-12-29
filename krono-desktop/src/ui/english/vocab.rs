@@ -275,6 +275,7 @@ pub(super) fn render_vocab(
                 q.is_empty()
                     || e.en.to_lowercase().contains(&q)
                     || e.ru.to_lowercase().contains(&q)
+                    || e.zh.to_lowercase().contains(&q)
                     || e.tag.to_lowercase().contains(&q)
             })
             .map(|(i, _)| i)
@@ -537,18 +538,28 @@ fn render_vocab_row(
                                 .font(font_semibold(13.5))
                                 .color(p.text_primary),
                         );
+                        let row_trans = if lang == Lang::Zh && !entry.zh.is_empty() {
+                            entry.zh.as_str()
+                        } else {
+                            entry.ru.as_str()
+                        };
                         ui.label(RichText::new("—").font(font_body(13.0)).color(p.text_muted));
                         ui.label(
-                            RichText::new(&entry.ru)
+                            RichText::new(row_trans)
                                 .font(font_body(13.0))
                                 .color(p.text_secondary),
                         );
                     });
                     if !entry.example_en.is_empty() {
-                        let ex_line = if entry.example_ru.is_empty() {
+                        let ex_trans = if lang == Lang::Zh && !entry.example_zh.is_empty() {
+                            entry.example_zh.as_str()
+                        } else {
+                            entry.example_ru.as_str()
+                        };
+                        let ex_line = if ex_trans.is_empty() {
                             entry.example_en.clone()
                         } else {
-                            format!("{} — {}", entry.example_en, entry.example_ru)
+                            format!("{} — {}", entry.example_en, ex_trans)
                         };
                         ui.add(
                             egui::Label::new(

@@ -414,6 +414,12 @@ impl KronoApp {
                             if info.private { "private" } else { "public" },
                             info.default_branch
                         ),
+                        Lang::Zh => format!(
+                            "已连接 {}（{}，默认分支：{}）",
+                            info.full_name,
+                            if info.private { "私有" } else { "公开" },
+                            info.default_branch
+                        ),
                     };
                     self.settings_ui.test_feedback = Some((true, msg.clone()));
                     self.push_toast(msg, ToastKind::Success);
@@ -604,6 +610,7 @@ impl KronoApp {
         let conflict_label = match self.config.language {
             Lang::Ru => "конфликты",
             Lang::En => "conflicts",
+            Lang::Zh => "冲突",
         };
         let msg = format!(
             "GitHub Sync: +{} / ↓{} / -{removed} · {conflict_label}: {}",

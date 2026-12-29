@@ -45,6 +45,7 @@ pub(super) fn render_practice(
             &[
                 (PracticeDirection::EnToRu, "EN → RU"),
                 (PracticeDirection::RuToEn, "RU → EN"),
+                (PracticeDirection::EnToZh, "EN → 中文"),
             ],
             &mut state.practice_dir,
         ) {
@@ -218,9 +219,14 @@ pub(super) fn render_practice(
         state.reset_practice_card();
     }
 
+    let answer_trans = if lang == Lang::Zh && !entry.zh.is_empty() {
+        entry.zh.as_str()
+    } else {
+        entry.ru.as_str()
+    };
     let (prompt, answer) = match state.practice_dir {
-        PracticeDirection::EnToRu => (entry.en.as_str(), entry.ru.as_str()),
-        PracticeDirection::RuToEn => (entry.ru.as_str(), entry.en.as_str()),
+        PracticeDirection::EnToRu | PracticeDirection::EnToZh => (entry.en.as_str(), answer_trans),
+        PracticeDirection::RuToEn => (answer_trans, entry.en.as_str()),
     };
 
     let (progress_done, progress_total) =
@@ -364,9 +370,14 @@ fn render_flashcard_body(
                     .color(p.text_primary),
             );
         }
-        if !entry.example_ru.is_empty() {
+        let example_trans = if lang == Lang::Zh && !entry.example_zh.is_empty() {
+            entry.example_zh.as_str()
+        } else {
+            entry.example_ru.as_str()
+        };
+        if !example_trans.is_empty() {
             ui.label(
-                RichText::new(&entry.example_ru)
+                RichText::new(example_trans)
                     .font(font_body(12.5))
                     .color(p.text_secondary),
             );

@@ -326,6 +326,13 @@ pub fn note_preset_body(
                 "# {title}\n\n**Attendees:** \n\n## Agenda\n- \n\n## Key Decisions\n- \n\n## Action Items\n- [ ] \n"
             ),
         ),
+        ("meeting", Lang::Zh) => (
+            None,
+            vec!["meeting".into()],
+            format!(
+                "# {title}\n\n**参会人员：** \n\n## 议程\n- \n\n## 决定与共识\n- \n\n## 待办任务\n- [ ] \n"
+            ),
+        ),
         ("concept", Lang::Ru) => (
             None,
             vec!["idea".into()],
@@ -340,6 +347,13 @@ pub fn note_preset_body(
                 "# {title}\n\n## Core Idea\n> \n\n## Key Points\n- \n\n## Questions & Links\nRelated: [[]]\n"
             ),
         ),
+        ("concept", Lang::Zh) => (
+            None,
+            vec!["idea".into()],
+            format!(
+                "# {title}\n\n## 核心想法\n> \n\n## 关键要点\n- \n\n## 疑问与关联\n另见：[[]]\n"
+            ),
+        ),
         ("script", Lang::Ru) => (
             None,
             vec!["draft".into()],
@@ -352,6 +366,13 @@ pub fn note_preset_body(
             vec!["draft".into()],
             format!(
                 "# {title}\n\n## Opening Hook\n\n## Outline\n1. Intro\n2. Deep Dive\n3. Summary & CTA\n\n## Draft\n\n\n## Pre-publish Checklist\n- [ ] Fact check\n- [ ] Title & Thumbnail\n"
+            ),
+        ),
+        ("script", Lang::Zh) => (
+            None,
+            vec!["draft".into()],
+            format!(
+                "# {title}\n\n## 开场钩子（前 15 秒）\n\n## 结构\n1. 引入\n2. 主体内容\n3. 总结与行动号召\n\n## 文稿草稿\n\n\n## 发布前检查清单\n- [ ] 核对要点\n- [ ] 封面与标题\n"
             ),
         ),
         ("english_lesson", _) => {
@@ -427,6 +448,13 @@ fn weekday_label(lang: Lang, date: SimpleDate) -> &'static str {
         (Lang::En, 4) => "Friday",
         (Lang::En, 5) => "Saturday",
         (Lang::En, _) => "Sunday",
+        (Lang::Zh, 0) => "星期一",
+        (Lang::Zh, 1) => "星期二",
+        (Lang::Zh, 2) => "星期三",
+        (Lang::Zh, 3) => "星期四",
+        (Lang::Zh, 4) => "星期五",
+        (Lang::Zh, 5) => "星期六",
+        (Lang::Zh, _) => "星期日",
     }
 }
 
@@ -754,6 +782,20 @@ pub fn ensure_starter_vault(vault_dir: &Path, lang: Lang) -> Result<(), String> 
                 "---\ntitle: Roadmap\nstatus: Todo\ntags: planning, release\n---\n\n# Product Roadmap\n\n- [x] Custom vector UI system and bundled typography\n- [x] Instant Dark / Light themes and RU / EN localization\n- [ ] Connect your private GitHub repository in Settings\n\nSee technical notes in [[Architecture]].\n",
             ),
         ],
+        Lang::Zh => &[
+            (
+                "welcome.md",
+                "---\ntitle: 欢迎使用 Krono\nstatus: In Progress\ntags: krono, pkm, guide\n---\n\n# 欢迎使用 Krono\n\n一个快速的原生笔记与任务工作区，无需 Electron 或 WebView——基于 OpenGL、SQLite FTS5 和纯 Markdown 文件构建。\n\n## v0.2 亮点\n- [x] 原生 **Obsidian Ink** 与 **Nordic Paper** 主题\n- [x] 与私有 GitHub 仓库直接三方同步\n- [ ] 使用 `[[wikilinks]]` 连接想法\n\n> 按 `Ctrl+K`（macOS 上为 `Cmd+K`）打开命令面板。\n\n查看 [[Architecture]] 和 [[projects/roadmap|路线图]]。\n",
+            ),
+            (
+                "architecture.md",
+                "---\ntitle: Architecture\nstatus: Done\ntags: rust, sqlite, github\n---\n\n# Krono 架构\n\n所有笔记都以带 YAML frontmatter 的纯 `.md` 文件保存，全文搜索与链接图谱缓存于本地 `.krono/index.db`。\n\n## 通过 GitHub 私有同步\nKrono 使用 **Git Data API**（Blobs + Trees + Commits）实现确定性三方合并，无需 VPS 或本地 `git` 命令行。\n\n```rust\nlet blob_sha = krono_core::hash::git_blob_sha1(content.as_bytes());\n```\n\n返回 [[欢迎使用 Krono]]。\n",
+            ),
+            (
+                "projects/roadmap.md",
+                "---\ntitle: 路线图\nstatus: Todo\ntags: planning, release\n---\n\n# 产品路线图\n\n- [x] 自定义矢量 UI 系统与内置字体排印\n- [x] 即时切换 Dark / Light 主题以及 RU / EN / 中文本地化\n- [ ] 在设置中连接你的私有 GitHub 仓库\n\n技术细节见 [[Architecture]]。\n",
+            ),
+        ],
     };
 
     for (rel, body) in notes {
@@ -825,6 +867,7 @@ pub fn ensure_daily_hubs_for_date(
             let heading = match lang {
                 Lang::Ru => format!("# {year_title}\n\n## Месяцы\n{month_bullet}\n"),
                 Lang::En => format!("# {year_title}\n\n## Months\n{month_bullet}\n"),
+                Lang::Zh => format!("# {year_title}\n\n## 月份\n{month_bullet}\n"),
             };
             (
                 NoteDocument {
@@ -864,6 +907,9 @@ pub fn ensure_daily_hubs_for_date(
                 Lang::En => {
                     format!("# {month_title}\n\nYear: [[{year_title}]]\n\n## Days\n{day_bullet}\n")
                 }
+                Lang::Zh => format!(
+                    "# {month_title}\n\n年份：[[{year_title}]]\n\n## 本月日期\n{day_bullet}\n"
+                ),
             };
             (
                 NoteDocument {
@@ -946,6 +992,9 @@ pub fn create_daily_note_with_template(
             ),
             Lang::En => format!(
                 "# {title}\n\nMonth: [[{month_title}]]\n\n## Focus Today\n- [ ] \n\n## Notes\n\n\n## Daily Reflection\n- Wins:\n- Tomorrow's priority:\n"
+            ),
+            Lang::Zh => format!(
+                "# {title}\n\n月份：[[{month_title}]]\n\n## 今日计划\n- [ ] \n\n## 笔记\n\n\n## 每日总结\n- 今天做得好的地方：\n- 明天要改进的地方：\n"
             ),
         }
     };
@@ -1532,6 +1581,7 @@ pub fn migrate_diary_hierarchy(vault_dir: &Path, lang: Lang) -> Result<usize, St
             let month_lbl = match lang {
                 Lang::Ru => format!("Месяц: {month_tag}"),
                 Lang::En => format!("Month: {month_tag}"),
+                Lang::Zh => format!("月份：{month_tag}"),
             };
             if let Some(first_nl) = doc.body.find('\n') {
                 let first_line = doc.body[..first_nl].trim_start();

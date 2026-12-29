@@ -294,6 +294,7 @@ fn check_latest_release(
             match lang {
                 Lang::Ru => format!("Не удалось проверить обновления: {reason}"),
                 Lang::En => format!("Failed to check for updates: {reason}"),
+                Lang::Zh => format!("检查更新失败：{reason}"),
             }
         })?;
 
@@ -301,6 +302,7 @@ fn check_latest_release(
         std::io::ErrorKind::InvalidData => match lang {
             Lang::Ru => "Некорректный список релизов".to_string(),
             Lang::En => "Invalid release list".to_string(),
+            Lang::Zh => "发布列表格式无效".to_string(),
         },
         kind => network_error_message(kind, lang).to_string(),
     })?;
@@ -374,6 +376,7 @@ pub(crate) fn verify_downloaded_asset(
         return Err(match lang {
             Lang::Ru => "Скачанный файл обновления пуст".into(),
             Lang::En => "Downloaded update file is empty".into(),
+            Lang::Zh => "下载的更新文件为空".into(),
         });
     }
     if expected_size == 0 || bytes.len() as u64 != expected_size {
@@ -386,12 +389,17 @@ pub(crate) fn verify_downloaded_asset(
                 "Downloaded update size mismatch (expected {expected_size} B, got {} B)",
                 bytes.len()
             ),
+            Lang::Zh => format!(
+                "下载文件的大小不符（预期 {expected_size} 字节，实际 {} 字节）",
+                bytes.len()
+            ),
         });
     }
     let Some(expected_sha) = expected_sha256.map(str::trim).filter(|s| !s.is_empty()) else {
         return Err(match lang {
             Lang::Ru => "Релиз не содержит контрольную сумму SHA-256 — автоустановка заблокирована. Скачайте релиз вручную со страницы GitHub.".into(),
             Lang::En => "Release is missing a SHA-256 digest — automatic install blocked. Please download the release manually from GitHub.".into(),
+            Lang::Zh => "发布版本缺少 SHA-256 校验和 — 自动安装已锁定，请前往 GitHub 手动下载。".into(),
         });
     };
     let actual_sha = sha256_hex(bytes);
@@ -404,6 +412,11 @@ pub(crate) fn verify_downloaded_asset(
             ),
             Lang::En => format!(
                 "SHA-256 checksum mismatch (expected {}, got {})",
+                &expected_sha[..12.min(expected_sha.len())],
+                &actual_sha[..12.min(actual_sha.len())]
+            ),
+            Lang::Zh => format!(
+                "SHA-256 校验和不符（预期 {}，实际 {}）",
                 &expected_sha[..12.min(expected_sha.len())],
                 &actual_sha[..12.min(actual_sha.len())]
             ),
@@ -481,10 +494,12 @@ pub(crate) fn verify_ed25519_signature(
     let sig = decode_ed25519_signature(sig_bytes).map_err(|e| match lang {
         Lang::Ru => format!("Некорректная подпись релиза: {e}"),
         Lang::En => format!("Invalid release signature: {e}"),
+        Lang::Zh => format!("发布签名无效：{e}"),
     })?;
     verifying_key.verify(message, &sig).map_err(|_| match lang {
         Lang::Ru => "Криптографическая подпись SHA256SUMS.sig не прошла проверку.".into(),
         Lang::En => "SHA256SUMS.sig cryptographic signature verification failed.".into(),
+        Lang::Zh => "SHA256SUMS.sig 密码学签名验证失败。".into(),
     })
 }
 
@@ -509,6 +524,9 @@ pub(crate) fn verify_release_provenance(
             Lang::En => {
                 "Build has no release signing key configured — automatic install blocked.".into()
             }
+            Lang::Zh => {
+                "构建版本未配置发布签名密钥 — 自动安装已锁定。".into()
+            }
         });
     }
 
@@ -517,6 +535,7 @@ pub(crate) fn verify_release_provenance(
             match lang {
                 Lang::Ru => "Релиз не содержит файл SHA256SUMS для проверки подписи.".into(),
                 Lang::En => "Release is missing SHA256SUMS for signature verification.".into(),
+                Lang::Zh => "发布版本缺少 SHA256SUMS 文件用于签名验证。".into(),
             }
         })?;
         let sig = sig_bytes.ok_or_else(|| -> String {
@@ -525,6 +544,7 @@ pub(crate) fn verify_release_provenance(
                     "Релиз не содержит подпись SHA256SUMS.sig — автоустановка заблокирована.".into()
                 }
                 Lang::En => "Release is missing SHA256SUMS.sig — automatic install blocked.".into(),
+                Lang::Zh => "发布版本缺少 SHA256SUMS.sig 签名 — 自动安装已锁定。".into(),
             }
         })?;
         verify_ed25519_signature(pk, sums, sig, lang)?;
@@ -533,6 +553,7 @@ pub(crate) fn verify_release_provenance(
         let sha = parse_sha256sums(sums_text, asset_name).ok_or_else(|| match lang {
             Lang::Ru => format!("Файл '{asset_name}' не найден в подписанном SHA256SUMS."),
             Lang::En => format!("Asset '{asset_name}' not found in signed SHA256SUMS."),
+            Lang::Zh => format!("已签名的 SHA256SUMS 中未找到文件 '{asset_name}'。"),
         })?;
         Some(sha)
     } else if let Some(sums) = sums_bytes {
@@ -551,6 +572,7 @@ pub(crate) fn verify_release_provenance(
             return Err(match lang {
                 Lang::Ru => "Контрольная сумма GitHub API не совпадает с SHA256SUMS.".into(),
                 Lang::En => "GitHub API digest does not match SHA256SUMS.".into(),
+                Lang::Zh => "GitHub API 校验和与 SHA256SUMS 不一致。".into(),
             });
         }
     }
@@ -614,6 +636,7 @@ fn download_and_apply_update(
         return Err(match lang {
             Lang::Ru => "Релиз не содержит контрольную сумму SHA-256 — автоустановка заблокирована. Скачайте релиз вручную со страницы GitHub.".into(),
             Lang::En => "Release is missing a SHA-256 digest — automatic install blocked. Please download the release manually from GitHub.".into(),
+            Lang::Zh => "发布版本缺少 SHA-256 校验和 — 自动安装已锁定，请前往 GitHub 手动下载。".into(),
         });
     }
     if update.asset_size == 0 || update.asset_size > MAX_UPDATE_DOWNLOAD_BYTES {
@@ -623,6 +646,7 @@ fn download_and_apply_update(
                 update.asset_size
             ),
             Lang::En => format!("Invalid update asset size ({} B)", update.asset_size),
+            Lang::Zh => format!("更新文件大小无效（{} 字节）", update.asset_size),
         });
     }
 
@@ -640,6 +664,7 @@ fn download_and_apply_update(
             match lang {
                 Lang::Ru => format!("Ошибка скачивания обновления: {reason}"),
                 Lang::En => format!("Failed to download update: {reason}"),
+                Lang::Zh => format!("下载更新失败：{reason}"),
             }
         })?;
 
@@ -723,6 +748,7 @@ fn apply_downloaded_package(
             return Ok(UpdateApplyOutcome::LaunchedInstallerExitApp(match lang {
                 Lang::Ru => "Запущен установщик обновления…".into(),
                 Lang::En => "Launching update installer…".into(),
+                Lang::Zh => "正在启动更新安装程序…".into(),
             }));
         }
     }
@@ -741,6 +767,7 @@ fn apply_downloaded_package(
                         return Ok(UpdateApplyOutcome::ReplacedAppImageExitApp(match lang {
                             Lang::Ru => "AppImage обновлён, перезапуск…".into(),
                             Lang::En => "AppImage updated, restarting…".into(),
+                            Lang::Zh => "AppImage 已更新，正在重启…".into(),
                         }));
                     }
                 }
@@ -760,6 +787,7 @@ fn apply_downloaded_package(
                     "Образ .dmg открыт в Finder — перетащите Krono.app в Applications".into()
                 }
                 Lang::En => "Opened .dmg in Finder — drag Krono.app into Applications".into(),
+                Lang::Zh => "已在访达中打开 .dmg — 请将 Krono.app 拖入应用程序文件夹".into(),
             }));
         }
     }
@@ -770,6 +798,7 @@ fn apply_downloaded_package(
     Ok(UpdateApplyOutcome::OpenedPackage(match lang {
         Lang::Ru => format!("Обновление скачано: {}", dest_path.display()),
         Lang::En => format!("Update downloaded: {}", dest_path.display()),
+        Lang::Zh => format!("更新已下载：{}", dest_path.display()),
     }))
 }
 

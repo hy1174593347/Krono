@@ -822,9 +822,9 @@ pub fn render_command_palette(
                                     }
                                 }
                                 for (mode_prefix, mode_lbl) in [
-                                    (">", match lang { Lang::Ru => "> команды", Lang::En => "> cmds" }),
-                                    ("@", match lang { Lang::Ru => "@ заголовки", Lang::En => "@ headings" }),
-                                    ("+ ", match lang { Lang::Ru => "+ задача", Lang::En => "+ task" }),
+                                    (">", match lang { Lang::Ru => "> команды", Lang::En => "> cmds", Lang::Zh => "> 命令" }),
+                                    ("@", match lang { Lang::Ru => "@ заголовки", Lang::En => "@ headings", Lang::Zh => "@ 标题" }),
+                                    ("+ ", match lang { Lang::Ru => "+ задача", Lang::En => "+ task", Lang::Zh => "+ 任务" }),
                                 ] {
                                     let chip = ui.add(
                                         egui::Button::new(
@@ -1028,6 +1028,7 @@ pub fn render_command_palette(
                                                                 match lang {
                                                                     Lang::Ru => "ЗАГОЛОВКИ ЗАМЕТКИ",
                                                                     Lang::En => "NOTE HEADINGS",
+                                                                    Lang::Zh => "笔记标题",
                                                                 },
                                                             );
                                                             ui.add_space(4.0);
@@ -1399,11 +1400,13 @@ pub fn render_command_palette(
                                                     match lang {
                                                         Lang::Ru => "Введите текст задачи после «+ »…".to_string(),
                                                         Lang::En => "Type a task after \"+ \"…".to_string(),
+                                                        Lang::Zh => "在 \"+ \" 后输入任务内容…".to_string(),
                                                     }
                                                 } else {
                                                     match lang {
                                                         Lang::Ru => format!("Добавить в сегодня: {text}"),
                                                         Lang::En => format!("Add to Today: {text}"),
+                                                        Lang::Zh => format!("添加到今日：{text}"),
                                                     }
                                                 };
                                                 let g = ui.painter().layout_no_wrap(
@@ -1509,6 +1512,7 @@ pub fn render_command_palette(
                                     egui::RichText::new(match lang {
                                         Lang::Ru => "Создать",
                                         Lang::En => "New",
+                                        Lang::Zh => "新建",
                                     })
                                     .font(font_body(11.5))
                                     .color(p.text_muted),
@@ -1565,6 +1569,7 @@ fn render_palette_preview_pane(
                             egui::RichText::new(match lang {
                                 Lang::Ru => "Выберите элемент слева",
                                 Lang::En => "Select an item on the left",
+                                Lang::Zh => "请在左侧选择条目",
                             })
                             .font(font_body(12.5))
                             .color(p.text_muted),
@@ -1599,6 +1604,7 @@ fn render_palette_preview_pane(
                                     egui::RichText::new(match lang {
                                         Lang::Ru => "Зашифрованная заметка — содержимое скрыто",
                                         Lang::En => "Encrypted note — content hidden",
+                                        Lang::Zh => "加密笔记 — 内容已隐藏",
                                     })
                                     .font(font_body(12.0))
                                     .color(p.text_muted),
@@ -1658,6 +1664,7 @@ fn render_palette_preview_pane(
                                     egui::RichText::new(match lang {
                                         Lang::Ru => "Пустая заметка",
                                         Lang::En => "Empty note",
+                                        Lang::Zh => "空笔记",
                                     })
                                     .font(font_body(12.0))
                                     .color(p.text_muted),
@@ -1742,6 +1749,7 @@ fn render_palette_preview_pane(
                                 egui::RichText::new(match lang {
                                     Lang::Ru => "Нажмите ↵ чтобы выполнить команду",
                                     Lang::En => "Press ↵ to run command",
+                                    Lang::Zh => "按 ↵ 执行命令",
                                 })
                                 .font(font_body(12.0))
                                 .color(p.text_muted),
@@ -1752,6 +1760,7 @@ fn render_palette_preview_pane(
                                 egui::RichText::new(match lang {
                                     Lang::Ru => "Быстрая задача в ежедневник",
                                     Lang::En => "Quick task to Today's daily note",
+                                    Lang::Zh => "快速添加任务到今日笔记",
                                 })
                                 .font(font_semibold(13.5))
                                 .color(p.text_primary),

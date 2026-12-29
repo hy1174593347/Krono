@@ -761,6 +761,9 @@ fn render_task_row(
                         (Lang::En, TaskRecurrence::Daily) => "↻ daily",
                         (Lang::En, TaskRecurrence::Weekly) => "↻ weekly",
                         (Lang::En, TaskRecurrence::Monthly) => "↻ monthly",
+                        (Lang::Zh, TaskRecurrence::Daily) => "↻ 每天",
+                        (Lang::Zh, TaskRecurrence::Weekly) => "↻ 每周",
+                        (Lang::Zh, TaskRecurrence::Monthly) => "↻ 每月",
                     };
                     mini_pill(ui, p.bg_hover, p.text_secondary, lbl);
                 }

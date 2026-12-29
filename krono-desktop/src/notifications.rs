@@ -69,10 +69,10 @@ impl TaskNotificationTracker {
             return None;
         }
 
-        let summary = if lang == Lang::Ru {
-            format!("Krono: задачи на сегодня ({})", fresh.len())
-        } else {
-            format!("Krono: due tasks ({})", fresh.len())
+        let summary = match lang {
+            Lang::Ru => format!("Krono: задачи на сегодня ({})", fresh.len()),
+            Lang::En => format!("Krono: due tasks ({})", fresh.len()),
+            Lang::Zh => format!("Krono：今日待办任务（{}）", fresh.len()),
         };
         let body = if fresh.len() == 1 {
             fresh[0].clean_text.clone()

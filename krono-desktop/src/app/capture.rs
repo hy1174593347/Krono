@@ -276,6 +276,7 @@ impl KronoApp {
                 let fallback = match lang {
                     Lang::Ru => "Быстрая заметка",
                     Lang::En => "Quick Note",
+                    Lang::Zh => "快速笔记",
                 };
                 let (title, body) = split_scratchpad_note(&raw, fallback);
                 let existing: HashSet<String> =

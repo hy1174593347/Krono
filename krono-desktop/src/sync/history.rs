@@ -49,6 +49,7 @@ pub fn fetch_file_commits(
         return Err(match lang {
             Lang::Ru => "Укажите GitHub Token в настройках синхронизации.".into(),
             Lang::En => "Configure a GitHub Token in Sync settings.".into(),
+            Lang::Zh => "请在同步设置中配置 GitHub Token。".into(),
         });
     }
     let (owner, repo) = parse_owner_repo(repo_input, lang)?;
@@ -62,6 +63,7 @@ pub fn fetch_file_commits(
     let items: Vec<GhCommitListItem> = resp.into_json().map_err(|e| match lang {
         Lang::Ru => format!("Ошибка разбора ответа GitHub: {e}"),
         Lang::En => format!("Failed to parse GitHub commits response: {e}"),
+        Lang::Zh => format!("解析 GitHub 提交列表响应失败：{e}"),
     })?;
 
     Ok(parse_gh_commits(items))
@@ -123,6 +125,7 @@ pub fn fetch_file_at_ref(
         return Err(match lang {
             Lang::Ru => "Укажите GitHub Token в настройках синхронизации.".into(),
             Lang::En => "Configure a GitHub Token in Sync settings.".into(),
+            Lang::Zh => "请在同步设置中配置 GitHub Token。".into(),
         });
     }
     let (owner, repo) = parse_owner_repo(repo_input, lang)?;
@@ -136,6 +139,7 @@ pub fn fetch_file_at_ref(
     let body: GhContentsResp = resp.into_json().map_err(|e| match lang {
         Lang::Ru => format!("Ошибка разбора содержимого файла GitHub: {e}"),
         Lang::En => format!("Failed to parse GitHub contents response: {e}"),
+        Lang::Zh => format!("解析 GitHub 文件内容响应失败：{e}"),
     })?;
 
     decode_gh_contents_response(body, lang)
@@ -154,12 +158,14 @@ fn decode_gh_contents_response(body: GhContentsResp, lang: Lang) -> Result<Vec<u
             return Err(match lang {
                 Lang::Ru => format!("Неподдерживаемая кодировка GitHub: {enc}"),
                 Lang::En => format!("Unsupported GitHub encoding: {enc}"),
+                Lang::Zh => format!("不支持的 GitHub 编码：{enc}"),
             });
         }
         None => {
             return Err(match lang {
                 Lang::Ru => "Отсутствует кодировка содержимого файла GitHub.".into(),
                 Lang::En => "Missing GitHub file content encoding.".into(),
+                Lang::Zh => "GitHub 文件内容缺少编码信息。".into(),
             });
         }
     }
@@ -169,11 +175,13 @@ fn decode_gh_contents_response(body: GhContentsResp, lang: Lang) -> Result<Vec<u
             "Содержимое файла GitHub отсутствует (возможно, файл превышает 1 МБ).".to_string()
         }
         Lang::En => "GitHub file content is missing (file may exceed 1 MiB).".to_string(),
+        Lang::Zh => "GitHub 文件内容缺失（文件可能超过 1 MiB）。".to_string(),
     })?;
     let clean_b64 = raw_b64.replace(['\n', '\r'], "");
     BASE64.decode(clean_b64.as_bytes()).map_err(|e| match lang {
         Lang::Ru => format!("Ошибка декодирования base64: {e}"),
         Lang::En => format!("Base64 decode failed: {e}"),
+        Lang::Zh => format!("Base64 解码失败：{e}"),
     })
 }
 
