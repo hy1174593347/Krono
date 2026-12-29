@@ -320,6 +320,7 @@ impl KronoApp {
 
     pub(super) fn poll_background_events(&mut self, ctx: &egui::Context) {
         self.refresh_sync_vault_epoch();
+        self.poll_git_events(ctx);
         if let Some((target, epoch, rx)) = self.pending_image_pick.take() {
             match rx.try_recv() {
                 Ok(Some(src_path)) if self.is_image_pick_target_current(&target, Some(epoch)) => {
@@ -998,6 +999,66 @@ impl KronoApp {
     pub(super) fn handle_sync_action(&mut self, ctx: &egui::Context, action: SyncAction) {
         match action {
             SyncAction::SyncNow => self.trigger_sync(ctx),
+            SyncAction::GitCommit { push } => self.git_commit_now(ctx, push),
+            SyncAction::GitRefresh => {
+                self.git_ui.status_checked_at = None;
+                self.git_refresh_status(ctx);
+            }
+            SyncAction::GitPull => self.git_pull_now(ctx),
+            SyncAction::GitPush => self.git_push_now(ctx),
+            SyncAction::GitFetch => self.git_fetch_now(ctx),
+            SyncAction::GitStash => self.git_stash_now(ctx),
+            SyncAction::GitStashesLoad => {
+                self.git_load_stashes(ctx);
+            }
+            SyncAction::GitStashApply { index, pop } => {
+                self.git_stash_action(ctx, index, pop);
+            }
+            SyncAction::GitStashDrop { index } => {
+                self.git_stash_drop(ctx, index);
+            }
+            SyncAction::GitBranchesLoad => {
+                self.git_load_branches(ctx);
+            }
+            SyncAction::GitCheckout { branch } => {
+                self.git_checkout(ctx, branch);
+            }
+            SyncAction::GitDeleteBranch { branch } => {
+                self.git_delete_branch(ctx, branch);
+            }
+            SyncAction::GitCreateBranch => {
+                self.git_create_branch(ctx);
+            }
+            SyncAction::GitTagsLoad => {
+                self.git_load_tags(ctx);
+            }
+            SyncAction::GitRemotesLoad => {
+                self.git_load_remotes(ctx);
+            }
+            SyncAction::GitWorktreesLoad => {
+                self.git_load_worktrees(ctx);
+            }
+            SyncAction::GitLogLoad => {
+                self.git_load_log(ctx);
+            }
+            SyncAction::GitPullFrom { remote, branch } => {
+                self.git_pull_from_now(ctx, &remote, &branch);
+            }
+            SyncAction::GitPushTo { remote, branch } => {
+                self.git_push_to_now(ctx, &remote, &branch);
+            }
+            SyncAction::GitFetchRemote { remote } => {
+                self.git_fetch_remote_now(ctx, &remote);
+            }
+            SyncAction::GitRemoteAdd { name, url } => {
+                self.git_remote_add_now(ctx, &name, &url);
+            }
+            SyncAction::GitRemoteRemove { name } => {
+                self.git_remote_remove_now(ctx, &name);
+            }
+            SyncAction::GitDiscard { all } => {
+                self.git_discard_now(ctx, all);
+            }
             SyncAction::TestGitHubConnection => {
                 let _ = self.config.save();
                 match load_github_token() {

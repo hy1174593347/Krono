@@ -209,6 +209,35 @@ pub enum VaultAction {
 #[derive(Clone, Debug)]
 pub enum SyncAction {
     SyncNow,
+    GitCommit { push: bool },
+    GitRefresh,
+    GitPull,
+    GitPush,
+    GitFetch,
+    GitStash,
+    GitStashesLoad,
+    GitStashApply { index: usize, pop: bool },
+    GitStashDrop { index: usize },
+    GitBranchesLoad,
+    GitCheckout { branch: String },
+    GitDeleteBranch { branch: String },
+    GitCreateBranch,
+    GitTagsLoad,
+    GitRemotesLoad,
+    GitWorktreesLoad,
+    GitLogLoad,
+    /// winc parity: pull from a chosen remote/branch.
+    GitPullFrom { remote: String, branch: String },
+    /// winc parity: push the current branch to a chosen remote.
+    GitPushTo { remote: String, branch: String },
+    /// winc parity: fetch from one remote.
+    GitFetchRemote { remote: String },
+    /// winc parity: add a remote (name + url).
+    GitRemoteAdd { name: String, url: String },
+    /// winc parity: remove a remote by name.
+    GitRemoteRemove { name: String },
+    /// winc parity: discard checked (or all) changes.
+    GitDiscard { all: bool },
     TestGitHubConnection,
     SaveGitHubToken,
     DeleteGitHubToken,
@@ -261,6 +290,8 @@ pub enum ShellAction {
     OpenSidebarModule(SidebarModule),
     ToggleSidebarModules,
     CopyText(String),
+    /// Open a directory in the system file manager (winc "Open folder").
+    OpenInFolder(String),
     ConfigChanged,
     OpenGraphForNode(String),
     OpenImageLightbox(String),

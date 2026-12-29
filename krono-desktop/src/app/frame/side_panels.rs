@@ -11,8 +11,9 @@ use crate::ui::{
 use eframe::egui;
 use krono_core::daily::SimpleDate;
 
-fn build_sidebar_modules_state(config: &AppConfig) -> SidebarModulesState {
+fn build_sidebar_modules_state(config: &AppConfig, git_repo_present: bool) -> SidebarModulesState {
     SidebarModulesState {
+        git_repo_present,
         show_block: config.show_sidebar_modules,
         show_media_library: config.show_module_media_library,
         show_english: config.show_module_english,
@@ -53,7 +54,7 @@ impl KronoApp {
             return;
         }
         let mut sb_w = self.config.sidebar_width;
-        let modules = build_sidebar_modules_state(&self.config);
+        let modules = build_sidebar_modules_state(&self.config, self.git_ui.repo_present);
         let mut pages_ui = PagesTreeUiState {
             vault_revision: self.vault.vault_revision,
             filter: &mut self.sidebar.pages_filter,
@@ -151,7 +152,7 @@ impl KronoApp {
         actions: &mut Vec<UiAction>,
     ) {
         if layout == LayoutClass::Compact && drawer_sidebar_t > 0.02 {
-            let modules = build_sidebar_modules_state(&self.config);
+            let modules = build_sidebar_modules_state(&self.config, self.git_ui.repo_present);
             let mut pages_ui = PagesTreeUiState {
                 vault_revision: self.vault.vault_revision,
                 filter: &mut self.sidebar.pages_filter,

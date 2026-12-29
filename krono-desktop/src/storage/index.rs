@@ -3084,6 +3084,8 @@ mod tests {
             "",
             "",
             "",
+            "",
+            "",
             1,
         );
         let (modified, size) = crate::storage::vault::save_english_vocab(&dir, rel, &doc).unwrap();
@@ -3100,7 +3102,17 @@ mod tests {
         idx.save_sync_state(&base).unwrap();
         assert_eq!(idx.count_unsynced_changes(), 0);
 
-        krono_core::english::add_entry_if_new(&mut doc, "ephemeral", "мимолётный", "", "", "", 2);
+        krono_core::english::add_entry_if_new(
+            &mut doc,
+            "ephemeral",
+            "мимолётный",
+            "",
+            "",
+            "",
+            "",
+            "",
+            2,
+        );
         let (m2, s2) = crate::storage::vault::save_english_vocab(&dir, rel, &doc).unwrap();
         assert!(m2 >= modified);
         assert!(s2 > size);

@@ -53,12 +53,14 @@ pub(super) fn render_lessons(
                         (LessonsSort::ByTitle, s.sb_sort_title),
                     ] {
                         let active = state.lessons_sort == sort_val;
+                        let fg = if active { p.accent_text } else { p.text_secondary };
+                        // Pre-measure the label so the button keeps a stable
+                        // width when egui swaps to the `hovered` visuals.
+                        let galley = ui
+                            .painter()
+                            .layout_no_wrap(lbl.to_string(), font_medium(11.5), fg);
                         let btn = egui::Button::new(
-                            RichText::new(lbl).font(font_medium(11.5)).color(if active {
-                                p.accent_text
-                            } else {
-                                p.text_secondary
-                            }),
+                            RichText::new(lbl).font(font_medium(11.5)).color(fg),
                         )
                         .fill(if active {
                             p.accent_soft
@@ -67,7 +69,7 @@ pub(super) fn render_lessons(
                         })
                         .stroke(Stroke::NONE)
                         .corner_radius(CornerRadius::same(6))
-                        .min_size(vec2(0.0, 26.0));
+                        .min_size(vec2(galley.size().x + 21.0, 26.0));
                         if ui
                             .add(btn)
                             .on_hover_cursor(CursorIcon::PointingHand)
@@ -308,18 +310,22 @@ fn render_lesson_card(
                     }
                     ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
                         if new_vocab_count > 0 {
+                            let imp_lbl = format!(
+                                "+{new_vocab_count} {}",
+                                s.eng_lesson_import_btn
+                            );
+                            let imp_g = ui
+                                .painter()
+                                .layout_no_wrap(imp_lbl.clone(), font_medium(10.5), p.accent_text);
                             let imp_btn = egui::Button::new(
-                                RichText::new(format!(
-                                    "+{new_vocab_count} {}",
-                                    s.eng_lesson_import_btn
-                                ))
-                                .font(font_medium(10.5))
-                                .color(p.accent_text),
+                                RichText::new(imp_lbl)
+                                    .font(font_medium(10.5))
+                                    .color(p.accent_text),
                             )
                             .fill(p.accent_soft)
                             .stroke(Stroke::NONE)
                             .corner_radius(CornerRadius::same(5))
-                            .min_size(vec2(0.0, 20.0));
+                            .min_size(vec2(imp_g.size().x + 21.0, 20.0));
                             if ui
                                 .add(imp_btn)
                                 .on_hover_cursor(CursorIcon::PointingHand)

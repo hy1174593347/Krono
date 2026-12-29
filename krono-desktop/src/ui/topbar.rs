@@ -562,6 +562,14 @@ pub fn render_topbar(
                                         .color(p.text_primary),
                                 );
                             }
+                            ViewMode::Git => {
+                                ui.add_space(6.0);
+                                ui.label(
+                                    egui::RichText::new(s.git_panel_title)
+                                        .font(font_medium(13.5))
+                                        .color(p.text_primary),
+                                );
+                            }
                         }
                     },
                 );
@@ -1028,6 +1036,7 @@ fn render_mobile_topbar(
         | ViewMode::Overview
         | ViewMode::Storyboard
         | ViewMode::English
+        | ViewMode::Git
         | ViewMode::Settings => 40.0,
     };
     let left_w = (ui.available_width() - right_reserve).max(64.0);
@@ -1170,6 +1179,13 @@ fn render_mobile_topbar(
                                 .color(p.text_primary),
                         );
                     }
+                    ViewMode::Git => {
+                        ui.label(
+                            egui::RichText::new(s.git_panel_title)
+                                .font(font_medium(15.5))
+                                .color(p.text_primary),
+                        );
+                    }
                 }
             },
         );
@@ -1249,6 +1265,7 @@ fn render_mobile_topbar(
                 | ViewMode::Overview
                 | ViewMode::Storyboard
                 | ViewMode::English
+                | ViewMode::Git
                 | ViewMode::Settings => {
                     render_mob_sync(ui, actions);
                 }

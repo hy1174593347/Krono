@@ -28,6 +28,7 @@ pub mod embedded_board;
 pub mod empty_state;
 pub mod english;
 pub mod floating_note;
+pub mod git_panel;
 pub mod graph_view;
 pub mod history_view;
 pub mod icons;
@@ -102,6 +103,7 @@ pub enum ViewMode {
     Canvas,
     Storyboard,
     English,
+    Git,
     Settings,
 }
 
@@ -264,6 +266,7 @@ pub enum SidebarModule {
     MediaLibrary,
     English,
     Storyboard,
+    Git,
 }
 
 #[derive(Clone, Debug)]
@@ -277,6 +280,7 @@ pub struct SidebarModulesState {
     pub nav_graph: bool,
     pub nav_overview: bool,
     pub custom_titlebar: bool,
+    pub git_repo_present: bool,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]

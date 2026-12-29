@@ -358,6 +358,17 @@ pub(super) fn render_sidebar_contents(
         {
             actions.push(ShellAction::OpenSidebarModule(SidebarModule::Storyboard).into());
         }
+        if modules.git_repo_present {
+            if space_row(
+                ui,
+                "mod_git",
+                Icon::GitHub,
+                s.sb_module_git,
+                view_mode == ViewMode::Git,
+            ) {
+                actions.push(ShellAction::OpenSidebarModule(SidebarModule::Git).into());
+            }
+        }
     }
 
     ui.add_space(6.0);

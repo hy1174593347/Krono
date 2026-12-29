@@ -93,12 +93,14 @@ pub fn render_english_hub(
                                 (EnglishTab::Map, s.eng_tab_map),
                             ] {
                                 let active = state.tab == tab_val;
+                                let fg = if active { p.accent_text } else { p.text_secondary };
+                                // Pre-measure the label so the button keeps a stable
+                                // width when egui swaps to the `hovered` visuals.
+                                let galley = ui
+                                    .painter()
+                                    .layout_no_wrap(lbl.to_string(), font_medium(12.0), fg);
                                 let btn = egui::Button::new(
-                                    RichText::new(lbl).font(font_medium(12.0)).color(if active {
-                                        p.accent_text
-                                    } else {
-                                        p.text_secondary
-                                    }),
+                                    RichText::new(lbl).font(font_medium(12.0)).color(fg),
                                 )
                                 .fill(if active {
                                     p.accent_soft
@@ -107,7 +109,7 @@ pub fn render_english_hub(
                                 })
                                 .stroke(Stroke::NONE)
                                 .corner_radius(CornerRadius::same(6))
-                                .min_size(vec2(0.0, 26.0));
+                                .min_size(vec2(galley.size().x + 20.0 + 1.0, 26.0));
                                 if ui
                                     .add(btn)
                                     .on_hover_cursor(CursorIcon::PointingHand)

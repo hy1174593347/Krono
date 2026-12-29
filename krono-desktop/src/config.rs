@@ -317,6 +317,8 @@ pub struct AppConfig {
     pub auto_sync_on_start: bool,
     #[serde(default)]
     pub auto_sync_after_save: bool,
+    #[serde(default)]
+    pub git_auto_sync: bool,
     #[serde(default = "default_true")]
     pub auto_check_updates: bool,
     #[serde(default = "default_true")]
@@ -567,6 +569,7 @@ impl Default for AppConfig {
             legacy_github_token: String::new(),
             auto_sync_on_start: false,
             auto_sync_after_save: false,
+            git_auto_sync: false,
             auto_check_updates: true,
             include_prerelease_updates: true,
             task_notifications: true,

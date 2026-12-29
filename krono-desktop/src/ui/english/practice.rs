@@ -96,15 +96,19 @@ pub(super) fn render_practice(
                 && state.free_practice
                 && !state.doc.entries.is_empty()
             {
+                let exit_lbl = format!("{} ×", s.eng_free_practice_badge);
+                let exit_g = ui
+                    .painter()
+                    .layout_no_wrap(exit_lbl.clone(), font_medium(11.5), p.accent_text);
                 let exit_btn = egui::Button::new(
-                    RichText::new(format!("{} ×", s.eng_free_practice_badge))
+                    RichText::new(exit_lbl)
                         .font(font_medium(11.5))
                         .color(p.accent_text),
                 )
                 .fill(p.accent_soft)
                 .stroke(Stroke::NONE)
                 .corner_radius(CornerRadius::same(7))
-                .min_size(vec2(0.0, 28.0));
+                .min_size(vec2(exit_g.size().x + 23.0, 28.0));
                 if ui
                     .add(exit_btn)
                     .on_hover_cursor(CursorIcon::PointingHand)

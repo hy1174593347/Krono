@@ -245,6 +245,13 @@ pub(super) fn render_packs_modal(
                                                     } else {
                                                         s.eng_packs_preview_show
                                                     };
+                                                    let toggle_g = ui
+                                                        .painter()
+                                                        .layout_no_wrap(
+                                                            toggle_lbl.to_string(),
+                                                            font_medium(11.0),
+                                                            p.accent_text,
+                                                        );
                                                     let toggle_btn = egui::Button::new(
                                                         RichText::new(toggle_lbl)
                                                             .font(font_medium(11.0))
@@ -252,7 +259,7 @@ pub(super) fn render_packs_modal(
                                                     )
                                                     .fill(Color32::TRANSPARENT)
                                                     .stroke(Stroke::NONE)
-                                                    .min_size(vec2(0.0, 20.0));
+                                                    .min_size(vec2(toggle_g.size().x + 21.0, 20.0));
                                                     if ui
                                                         .add(toggle_btn)
                                                         .on_hover_cursor(CursorIcon::PointingHand)

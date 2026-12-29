@@ -1442,6 +1442,17 @@ pub fn apply_theme(ctx: &egui::Context, preset: ThemePreset, accent: AccentPrese
 }
 
 pub fn apply_palette(ctx: &egui::Context, p: &ThemePalette) {
+    // Pin egui's theme preference to match our palette so that popups, combo
+    // menus and native `egui::Window`s (which pick the active style via the
+    // system theme) always render with the Krono theme instead of falling
+    // back to the default light/dark visuals.
+    ctx.options_mut(|o| {
+        o.theme_preference = if p.is_dark {
+            egui::ThemePreference::Dark
+        } else {
+            egui::ThemePreference::Light
+        };
+    });
     let mut style = (*ctx.global_style()).clone();
 
     style.spacing.item_spacing = egui::vec2(8.0, 6.0);
@@ -1540,7 +1551,10 @@ pub fn apply_palette(ctx: &egui::Context, p: &ThemePalette) {
     v.text_cursor.off_duration = 0.45;
 
     style.visuals = v;
-    ctx.set_global_style(style);
+    // Write the same style into both the dark and light slots: whichever one
+    // egui considers "active" for a popup/area, the result matches the palette.
+    ctx.set_global_style(style.clone());
+    ctx.all_styles_mut(|s| *s = style.clone());
 }
 
 #[cfg(test)]

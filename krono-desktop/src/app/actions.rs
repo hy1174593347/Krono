@@ -362,6 +362,14 @@ impl KronoApp {
                 self.note.copied_code_at = Some(Instant::now());
                 ctx.copy_text(text);
             }
+            ShellAction::OpenInFolder(path) => {
+                #[cfg(target_os = "windows")]
+                let _ = std::process::Command::new("explorer").arg(&path).spawn();
+                #[cfg(target_os = "macos")]
+                let _ = std::process::Command::new("open").arg(&path).spawn();
+                #[cfg(all(unix, not(target_os = "macos")))]
+                let _ = std::process::Command::new("xdg-open").arg(&path).spawn();
+            }
             ShellAction::ConfigChanged => {
                 self.config.ui_zoom = crate::config::AppConfig::clamp_ui_zoom(self.config.ui_zoom);
                 ctx.set_zoom_factor(self.config.ui_zoom);

@@ -58,6 +58,7 @@ mod collections;
 pub(crate) mod english;
 mod export;
 mod frame;
+pub(crate) mod git;
 pub(crate) mod history;
 mod index_refresh;
 pub(crate) mod mru;
@@ -327,6 +328,7 @@ pub struct KronoApp {
     index: VaultIndex,
     watcher: VaultWatcher,
     sync_worker: SyncWorker,
+    pub(crate) git_ui: git::GitUiState,
     pub(crate) index_refresh_worker: index_refresh::IndexRefreshWorker,
 
     pub(crate) vault: VaultCaches,
@@ -597,6 +599,7 @@ impl KronoApp {
             index,
             watcher,
             sync_worker,
+            git_ui: Default::default(),
             index_refresh_worker,
             vault: VaultCaches::default(),
             note: ActiveNoteState::default(),
@@ -1734,6 +1737,7 @@ mod tests {
                 index,
                 watcher,
                 sync_worker: SyncWorker::new(),
+            git_ui: Default::default(),
                 index_refresh_worker: index_refresh::IndexRefreshWorker::new(ctx.clone()),
                 vault: VaultCaches::default(),
                 note: ActiveNoteState::default(),
