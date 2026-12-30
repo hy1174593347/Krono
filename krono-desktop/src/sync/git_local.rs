@@ -432,7 +432,9 @@ pub fn commit_paths(
     // Status paths are repo-root-relative; rewrite them relative to the
     // vault directory in case the repo root is above it.
     let resolved = to_workdir_paths(work_dir, paths);
-    let mut args: Vec<&str> = vec!["add", "-A", "--"];
+    // `-f`: a path already tracked but covered by .gitignore is otherwise
+    // silently skipped by `git add`, leaving the panel stuck showing it.
+    let mut args: Vec<&str> = vec!["add", "-f", "-A", "--"];
     for p in &resolved {
         args.push(p);
     }
@@ -447,7 +449,9 @@ pub fn commit_paths(
 
 /// `git add -A` followed by `git commit -m message`. Returns the number of committed files.
 pub fn commit_all(work_dir: &Path, message: &str) -> Result<usize, String> {
-    run_git(work_dir, &["add", "-A"])?;
+    // `-f`: tracked-but-ignored files (e.g. legacy .krono entries) must be
+    // stageable, otherwise `git add -A` skips them silently.
+    run_git(work_dir, &["add", "-f", "-A"])?;
     let before = run_git(work_dir, &["rev-parse", "HEAD"]).unwrap_or_default();
     run_git(work_dir, &["commit", "-m", message, "--quiet"])?;
     let after = run_git(work_dir, &["rev-parse", "HEAD"]).unwrap_or_default();
