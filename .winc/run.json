@@ -1,0 +1,58 @@
+{
+  // 调试配置的每项需要 name 和 type。去掉行首的斜杠即可使用这个示例。
+  // "debug": [
+  //   {
+  //     "name": "main",
+  //     "type": "lldb",
+  //     "build": "clang -g main.c -o main.out",
+  //     "program": "main.out",
+  //     "args": [],
+  //     "cwd": "."
+  //   }
+  // ],
+  // 每项需要 name 和 command（或 dependsOn）；args、cwd、env、dependsOrder 为可选项。
+  "configurations": [
+    {
+      "name": "run krono-desktop",
+      "command": "cargo run -p krono-desktop",
+      "args": [],
+      "cwd": ".",
+      "env": {}
+    },
+    {
+      "name": "run krono-mcp",
+      "command": "cargo run -p krono-mcp",
+      "args": [],
+      "cwd": ".",
+      "env": {}
+    },
+    {
+      "name": "check",
+      "command": "cargo check",
+      "args": [],
+      "cwd": ".",
+      "env": {}
+    },
+    {
+      "name": "build",
+      "command": "cargo build --release -p krono-desktop",
+      "args": [],
+      "cwd": ".",
+      "env": {}
+    },
+    {
+      "name": "clean",
+      "command": "cargo clean -p krono-desktop",
+      "args": [],
+      "cwd": ".",
+      "env": {}
+    },
+    {
+      "name": "test",
+      "command": "cargo test",
+      "args": [],
+      "cwd": ".",
+      "env": {}
+    }
+  ]
+}
