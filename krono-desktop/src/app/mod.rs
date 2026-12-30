@@ -452,7 +452,6 @@ impl KronoApp {
             has_github_token()
         };
 
-        let mut warm_startup_reconcile = false;
         let (mut index, index_recovered) = if first_run_open {
             match VaultIndex::open_in_memory_checked() {
                 Ok(idx) => (idx, false),
@@ -466,9 +465,12 @@ impl KronoApp {
             let (mut idx, rec) = VaultIndex::open_or_recover(&config.vault_dir)?;
             let is_warm_cache =
                 !rec && !is_shot_mode && idx.list_notes().is_ok_and(|notes| !notes.is_empty());
-            if is_warm_cache {
-                warm_startup_reconcile = true;
-            } else {
+            // Read-only startup for an existing vault: when the index is
+            // already warm, use it as-is. No startup reconcile job — that
+            // rewrote `.krono/index.db` on every program open. The index
+            // is refreshed lazily on user edits or an explicit refresh.
+            if !is_warm_cache {
+                // Cold/empty index: build it once from disk.
                 let _ = idx.sync_from_disk(&config.vault_dir);
             }
             (idx, rec)
@@ -502,27 +504,7 @@ impl KronoApp {
         }
 
         let watcher = VaultWatcher::spawn(config.vault_dir.clone(), cc.egui_ctx.clone());
-        let mut index_refresh_worker = index_refresh::IndexRefreshWorker::new(cc.egui_ctx.clone());
-        if warm_startup_reconcile {
-            match index.snapshot_index_fingerprints() {
-                Ok(existing) => {
-                    index_refresh_worker.schedule(index_refresh::IndexRefreshJob {
-                        job_id: 0,
-                        vault_epoch: watcher.vault_epoch(),
-                        base_mutation_seq: index.mutation_seq(),
-                        vault_dir: config.vault_dir.clone(),
-                        existing,
-                        hinted_paths: Vec::new(),
-                        force_full_hash_check: false,
-                        reload_active_docs: true,
-                        from_github_sync: false,
-                    });
-                }
-                Err(_) => {
-                    let _ = index.sync_from_disk(&config.vault_dir);
-                }
-            }
-        }
+        let index_refresh_worker = index_refresh::IndexRefreshWorker::new(cc.egui_ctx.clone());
         let mut sync_worker = SyncWorker::new();
         let mut update_worker = UpdateWorker::new();
         let tray = SystemTrayHandle::start(cc.egui_ctx.clone(), config.language);

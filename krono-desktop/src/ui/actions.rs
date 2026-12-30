@@ -40,6 +40,8 @@ pub enum NoteAction {
         delta: isize,
     },
     OpenOrCreateDailyNote(SimpleDate),
+    /// Right-click on a calendar day: delete the daily note for that date.
+    DeleteDailyNote(SimpleDate),
     OpenTodayNote,
     ToggleCalendar,
     SetTagFilter(Option<String>),
@@ -173,6 +175,12 @@ pub enum VaultAction {
     StartRename(String),
     DuplicateNote(String),
     RequestDelete(String),
+    /// Restore a `.trash` entry back into the vault.
+    TrashRestore(String),
+    /// Permanently delete a `.trash` entry.
+    TrashPurge(String),
+    /// Empty the whole `.trash` directory.
+    TrashEmptyAll,
     TogglePin(String),
     ToggleFolder(String),
     ApplyVaultDir(String),
@@ -238,6 +246,7 @@ pub enum SyncAction {
     GitRemoteRemove { name: String },
     /// winc parity: discard checked (or all) changes.
     GitDiscard { all: bool },
+    GitRevertFiles { paths: Vec<String> },
     TestGitHubConnection,
     SaveGitHubToken,
     DeleteGitHubToken,

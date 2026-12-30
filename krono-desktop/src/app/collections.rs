@@ -1467,6 +1467,16 @@ impl KronoApp {
                 self.view_mode = ViewMode::Git;
                 self.previous_view_mode = ViewMode::Git;
             }
+            crate::ui::SidebarModule::Trash => {
+                if !self.ensure_flushed_or_toast() {
+                    return;
+                }
+                if self.view_mode != ViewMode::Trash {
+                    self.input.view_anim_at = Some(std::time::Instant::now());
+                }
+                self.view_mode = ViewMode::Trash;
+                self.previous_view_mode = ViewMode::Trash;
+            }
         }
     }
 }

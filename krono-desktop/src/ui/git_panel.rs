@@ -9,11 +9,14 @@ use crate::i18n::{strings, Lang};
 use crate::sync::git_local::{self, BranchInfo, GitChange, GitRepoStatus};
 use crate::ui::empty_state::{glass_frame, GlassTier};
 use eframe::egui::{
-    self, pos2, vec2, Color32, CornerRadius, CursorIcon, Layout, Margin, Rect, RichText, Stroke, Ui,
+    self, pos2, vec2, Color32, CornerRadius, CursorIcon, Id, Layout, Margin, Rect, RichText,
+    Stroke, Ui,
 };
 
 pub struct GitPanelCtx<'a> {
     pub busy: bool,
+    /// True while a revert job is in flight (per-file revert buttons disabled).
+    pub revert_busy: bool,
     pub git_auto_sync: &'a mut bool,
     pub lang: Lang,
     pub repo_name: String,
@@ -260,7 +263,7 @@ fn render_header(
         let mut pending_menu: Option<Rect> = None;
         ui.with_layout(Layout::right_to_left(egui::Align::Center), |ui| {
             let btn = egui::Button::new(
-                RichText::new("\u{22ee}")
+                RichText::new("\u{00b7}\u{00b7}\u{00b7}")
                     .font(font_semibold(14.0))
                     .color(if menu_open { p.accent } else { p.text_secondary }),
             )
@@ -493,7 +496,6 @@ fn menu_ops(snap: MenuSnap, git_ui: &mut crate::app::git::GitUiState) -> MenuOps
     }
 }
 
-const MENU_WIDTH: f32 = 272.0;
 
 /// Build the full winc-style menu (order matches winc's `commit_more_menu`).
 fn build_command_menu(s: &crate::i18n::Strings, ops: &MenuOps) -> Vec<MenuEntrySpec> {
@@ -807,6 +809,62 @@ fn build_command_menu(s: &crate::i18n::Strings, ops: &MenuOps) -> Vec<MenuEntryS
 }
 
 /// Row height: taller when the entry carries a subtitle line.
+/// Natural width of one menu level: the widest row (title, subtitle or
+/// arrow column included), clamped to sane bounds. This replaces the old
+/// fixed MENU_WIDTH so the menu is only as wide as its content (winc-style).
+fn menu_level_width(ectx: &egui::Context, entries: &[MenuEntrySpec]) -> f32 {
+    let mut w: f32 = 120.0;
+    for entry in entries {
+        if entry.separator {
+            continue;
+        }
+        let t = ectx
+            .fonts_mut(|f| {
+                f.layout_no_wrap(entry.label.clone(), font_medium(12.5), Color32::WHITE)
+            })
+            .size()
+            .x;
+        // Width is driven by the TITLE only: subtitles (URLs etc.) never
+        // widen the menu — they are ellipsized at draw time instead.
+        let indent = if entry.checked || !entry.children.is_empty() {
+            30.0
+        } else {
+            12.0
+        };
+        let arrow = if entry.children.is_empty() { 0.0 } else { 22.0 };
+        let need = (indent + t + 10.0 + arrow).ceil();
+        w = w.max(need);
+    }
+    w.clamp(110.0, 320.0)
+}
+
+/// Ellipsize `text` so its galley width fits within `max_w`.
+fn ellipsize_to_width(ectx: &egui::Context, text: &str, font_id: egui::FontId, max_w: f32) -> String {
+    let fits = |s: &str| {
+        ectx.fonts_mut(|f| f.layout_no_wrap(s.to_string(), font_id.clone(), egui::Color32::WHITE))
+            .size()
+            .x
+            <= max_w
+    };
+    if fits(text) {
+        return text.to_string();
+    }
+    let mut lo = 0usize;
+    let mut hi = text.chars().count();
+    while lo < hi {
+        let mid = (lo + hi + 1) / 2;
+        let cand: String = text.chars().take(mid).collect();
+        if fits(&cand) {
+            lo = mid;
+        } else {
+            hi = mid - 1;
+        }
+    }
+    let mut out: String = text.chars().take(lo).collect();
+    out.push('\u{2026}');
+    out
+}
+
 fn menu_row_height(entry: &MenuEntrySpec) -> f32 {
     if entry.separator {
         9.0
@@ -932,10 +990,14 @@ fn draw_menu_level(
     let area_id = egui::Id::unique((menu_id, path.clone()));
     let order = egui::Order::Foreground;
     let total_h: f32 = entries.iter().map(menu_row_height).sum::<f32>() + 8.0;
+    // Content-based width (winc-style): each level is only as wide as its
+    // widest row, not a fixed MENU_WIDTH.
+    let menu_w = menu_level_width(ectx, entries);
     let wa = crate::ui::motion::with_alpha;
 
     let mut draw_rows = |ui: &mut Ui| {
-        ui.set_width(MENU_WIDTH);
+        ui.set_width(menu_w);
+        ui.set_max_width(menu_w);
         for (idx, entry) in entries.iter().enumerate() {
             if entry.separator {
                 ui.add_space(4.0);
@@ -952,7 +1014,7 @@ fn draw_menu_level(
             };
             let (rect, resp) = ui
                 .push_id(("git_menu_row", menu_id, row_path.clone()), |ui| {
-                    ui.allocate_exact_size(vec2(MENU_WIDTH - 8.0, h), egui::Sense::click())
+                    ui.allocate_exact_size(vec2(menu_w - 8.0, h), egui::Sense::click())
                 })
                 .inner;
             let hovered = entry.enabled && resp.hovered();
@@ -999,11 +1061,9 @@ fn draw_menu_level(
             let sub_g = if entry.subtitle.is_empty() {
                 None
             } else {
-                Some(ui.painter().layout_no_wrap(
-                    entry.subtitle.clone(),
-                    font_body(10.5),
-                    p.text_muted,
-                ))
+                let max_w = (rect.max.x - text_x - 6.0).max(40.0);
+                let shown = ellipsize_to_width(ectx, &entry.subtitle, font_body(10.5), max_w);
+                Some(ui.painter().layout_no_wrap(shown, font_body(10.5), p.text_muted))
             };
             let block_h =
                 title_g.size().y + sub_g.as_ref().map_or(0.0, |g| g.size().y + 2.0);
@@ -1047,14 +1107,17 @@ fn draw_menu_level(
                     let screen = ectx.viewport_rect();
                     let child_h: f32 =
                         entry.children.iter().map(menu_row_height).sum::<f32>() + 8.0;
-                    // Place the submenu right of the hovered row, aligned with
-                    // its top edge (flush against the highlight), so it never
-                    // covers the parent menu's own rows.
-                    let child_x = if rect.max.x + MENU_WIDTH + 8.0 <= screen.max.x {
-                        rect.max.x + 4.0
+                    let child_w = menu_level_width(ectx, &entry.children);
+                    // Place the submenu to the RIGHT of the parent menu
+                    // (level x origin), aligned with the hovered row's top
+                    // edge. When the right side has no room on screen, flip
+                    // to the LEFT of the parent menu instead.
+                    let menu_left = pos.x;
+                    let menu_right = pos.x + menu_w;
+                    let child_x = if menu_right + child_w + 8.0 <= screen.max.x {
+                        menu_right + 4.0
                     } else {
-                        // No room on the right: flip to the left of the menu.
-                        (rect.min.x - MENU_WIDTH - 4.0).max(screen.min.x + 4.0)
+                        (menu_left - child_w - 4.0).max(screen.min.x + 4.0)
                     };
                     let child_y = rect.min.y
                         .min((screen.max.y - child_h - 8.0).max(screen.min.y + 4.0))
@@ -1077,16 +1140,19 @@ fn draw_menu_level(
         }
     };
 
+    let frame = egui::Frame::popup(&egui::Style::default())
+        .fill(p.bg_elevated)
+        .stroke(Stroke::new(1.0, p.border_subtle))
+        .corner_radius(CornerRadius::same(10))
+        .inner_margin(Margin::same(4))
+        .shadow(p.shadow_elevated);
+    let frame_margin = frame.inner_margin + frame.outer_margin;
+    let area_w = menu_w + (frame_margin.left + frame_margin.right) as f32;
     egui::Area::new(area_id)
         .order(order)
         .fixed_pos(pos)
         .show(ectx, |ui| {
-            let frame = egui::Frame::popup(&egui::Style::default())
-                .fill(p.bg_elevated)
-                .stroke(Stroke::new(1.0, p.border_subtle))
-                .corner_radius(CornerRadius::same(10))
-                .inner_margin(Margin::same(4))
-                .shadow(p.shadow_elevated);
+            ui.set_width(area_w);
             frame.show(ui, |ui| {
                 if total_h > 460.0 {
                     egui::ScrollArea::vertical()
@@ -1155,8 +1221,9 @@ fn render_command_menu(
     }
 
     let entries = build_command_menu(s, ops);
-    let menu_x = (anchor.center().x - MENU_WIDTH * 0.5)
-        .clamp(screen.min.x + 8.0, screen.max.x - MENU_WIDTH - 8.0);
+    let top_w = menu_level_width(ectx, &entries);
+    let menu_x = (anchor.center().x - top_w * 0.5)
+        .clamp(screen.min.x + 8.0, screen.max.x - top_w - 8.0);
     let menu_pos = pos2(menu_x, anchor.max.y + 6.0);
     let mut path: Vec<usize> = Vec::new();
     draw_menu_level(
@@ -1694,7 +1761,7 @@ fn render_changes_view(
     let shown_status: Option<GitRepoStatus> =
         sorted_status.or_else(|| ctx.git_ui.status.clone());
 
-    let list_area = |ui: &mut Ui, ctx: &mut GitPanelCtx<'_>, _actions: &mut Vec<UiAction>| {
+    let list_area = |ui: &mut Ui, ctx: &mut GitPanelCtx<'_>, actions: &mut Vec<UiAction>| {
         egui::ScrollArea::vertical()
             .auto_shrink([false, true])
             .max_height(430.0)
@@ -1723,6 +1790,7 @@ fn render_changes_view(
                         p,
                         st,
                         ctx,
+                        actions,
                         &s.git_changes,
                         st.changes.len(),
                         true,
@@ -1735,11 +1803,42 @@ fn render_changes_view(
                         p,
                         st,
                         ctx,
+                        actions,
                         &s.git_untracked_files,
                         st.untracked.len(),
                         false,
                     );
                 }
+                // winc-style bulk revert of the current checkbox selection.
+                let selected_revert_paths: Vec<String> = {
+                    let keep = |c: &GitChange| !ctx.git_ui.deselected.contains(&c.path);
+                    st.changes
+                        .iter()
+                        .filter(|c| keep(c))
+                        .map(|c| c.repo_path.clone())
+                        .chain(
+                            st.untracked
+                                .iter()
+                                .filter(|c| keep(c))
+                                .map(|c| c.path.clone()),
+                        )
+                        .collect()
+                };
+                ui.add_space(4.0);
+                ui.horizontal(|ui| {
+                    let resp = secondary_button(
+                        ui,
+                        p,
+                        Some(Icon::Undo),
+                        &s.git_revert_selected
+                            .replace("{n}", &selected_revert_paths.len().to_string()),
+                    );
+                    if resp.clicked() && !selected_revert_paths.is_empty() && !ctx.revert_busy {
+                        actions.push(SyncAction::GitRevertFiles {
+                            paths: selected_revert_paths,
+                        } .into());
+                    }
+                });
             });
     };
 
@@ -1928,6 +2027,7 @@ fn render_group(
     p: &ThemePalette,
     st: &GitRepoStatus,
     ctx: &mut GitPanelCtx<'_>,
+    actions: &mut Vec<UiAction>,
     title: &str,
     count: usize,
     with_numstat: bool,
@@ -1981,6 +2081,16 @@ fn render_group(
     ui.add_space(2.0);
 
     for ch in items {
+        let s = strings(ctx.lang);
+        let ectx = ui.ctx().clone();
+        let repo_path = ch.repo_path.clone();
+        let path_label = ch.path.clone();
+
+        // Row hit area (covers the full row so hover/right-click work
+        // anywhere on the line, winc-style).
+        let row_rect = ui.available_rect_before_wrap();
+        let row_hovered = ui.rect_contains_pointer(row_rect);
+
         ui.horizontal(|ui| {
             ui.add_space(14.0);
             let mut selected = !ctx.git_ui.deselected.contains(&ch.path);
@@ -2035,7 +2145,121 @@ fn render_group(
                         }
                     }
                 }
+                // Per-file revert button (winc parity): restores this
+                // file to HEAD.
+                let revert_btn = icon_button(
+                    ui,
+                    p,
+                    Icon::Undo,
+                    s.git_revert,
+                    row_hovered && !ctx.revert_busy,
+                );
+                if revert_btn.clicked() && !ctx.revert_busy {
+                    actions.push(SyncAction::GitRevertFiles {
+                        paths: vec![repo_path.clone()],
+                    } .into());
+                }
             });
         });
+
+        // Right-click on the row opens the revert context menu.
+        let ctx_open_id = Id::unique("git_row_ctx_open");
+        if row_hovered {
+            if ui.input(|i| i.pointer.secondary_clicked()) {
+                let pos = ui
+                    .input(|i| i.pointer.latest_pos())
+                    .unwrap_or_else(|| row_rect.min);
+                ectx.data_mut(|d| {
+                    d.insert_temp(
+                        ctx_open_id,
+                        GitRowMenuOpen {
+                            repo_path: repo_path.clone(),
+                            path_label: path_label.clone(),
+                            pos,
+                        },
+                    )
+                });
+            }
+        }
+
+        let open_menu = ectx.data(|d| d.get_temp::<GitRowMenuOpen>(ctx_open_id));
+        if let Some(menu) = open_menu {
+            if menu.repo_path != repo_path {
+                // This row is not the menu owner: nothing to draw here.
+                continue;
+            }
+            let pos = menu.pos;
+            let screen = ectx.viewport_rect();
+
+            // Full-viewport click catcher BELOW interactive widgets: a
+            // click anywhere outside the menu closes it, while clicks on
+            // rows / buttons still reach their widgets.
+            let bg_resp = egui::Area::new(Id::unique("git_row_ctx_bg"))
+                .order(egui::Order::Background)
+                .fixed_pos(screen.min)
+                .show(&ectx, |ui| ui.allocate_rect(screen, egui::Sense::click()))
+                .inner;
+            if bg_resp.clicked() {
+                ectx.data_mut(|d| d.remove::<GitRowMenuOpen>(ctx_open_id));
+                continue;
+            }
+
+            egui::Area::new(Id::unique("git_row_ctx_menu"))
+                .order(egui::Order::Foreground)
+                .fixed_pos(pos + vec2(4.0, 4.0))
+                .show(&ectx, |ui| {
+                    let frame = egui::Frame::popup(&egui::Style::default())
+                        .fill(p.bg_elevated)
+                        .stroke(Stroke::new(1.0, p.border_subtle))
+                        .inner_margin(Margin::symmetric(4, 4));
+                    frame.show(ui, |ui| {
+                        ui.label(
+                            RichText::new(&menu.path_label)
+                                .font(font_mono(11.5))
+                                .color(p.text_muted),
+                        );
+                        ui.add_space(2.0);
+                        let revert_one = ui.button(
+                            RichText::new(s.git_revert).font(font_body(12.5)),
+                        );
+                        if revert_one.clicked() && !ctx.revert_busy {
+                            actions.push(SyncAction::GitRevertFiles {
+                                paths: vec![menu.repo_path.clone()],
+                            } .into());
+                            ectx.data_mut(|d| d.remove::<GitRowMenuOpen>(ctx_open_id));
+                        }
+                        let revert_sel = ui.button(
+                            RichText::new(s.git_revert_selected).font(font_body(12.5)),
+                        );
+                        if revert_sel.clicked() && !ctx.revert_busy {
+                            let keep = |c: &GitChange| {
+                                !ctx.git_ui.deselected.contains(&c.path)
+                            };
+                            let paths: Vec<String> = st
+                                .changes
+                                .iter()
+                                .filter(|c| keep(c))
+                                .map(|c| c.repo_path.clone())
+                                .chain(
+                                    st.untracked
+                                        .iter()
+                                        .filter(|c| keep(c))
+                                        .map(|c| c.path.clone()),
+                                )
+                                .collect();
+                            actions.push(SyncAction::GitRevertFiles { paths }.into());
+                            ectx.data_mut(|d| d.remove::<GitRowMenuOpen>(ctx_open_id));
+                        }
+                    });
+                });
+        }
     }
+}
+
+/// Payload describing which change row owns the open context menu.
+#[derive(Clone)]
+struct GitRowMenuOpen {
+    repo_path: String,
+    path_label: String,
+    pos: egui::Pos2,
 }

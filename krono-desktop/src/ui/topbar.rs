@@ -570,6 +570,18 @@ pub fn render_topbar(
                                         .color(p.text_primary),
                                 );
                             }
+                            ViewMode::Trash => {
+                                ui.add_space(6.0);
+                                let (ir, _) =
+                                    ui.allocate_exact_size(vec2(14.0, 14.0), Sense::hover());
+                                draw_icon(ui.painter(), ir, Icon::Trash, p.accent_text);
+                                ui.add_space(4.0);
+                                ui.label(
+                                    egui::RichText::new(s.sb_module_trash)
+                                        .font(font_medium(13.5))
+                                        .color(p.text_primary),
+                                );
+                            }
                         }
                     },
                 );
@@ -1037,6 +1049,7 @@ fn render_mobile_topbar(
         | ViewMode::Storyboard
         | ViewMode::English
         | ViewMode::Git
+        | ViewMode::Trash
         | ViewMode::Settings => 40.0,
     };
     let left_w = (ui.available_width() - right_reserve).max(64.0);
@@ -1186,6 +1199,16 @@ fn render_mobile_topbar(
                                 .color(p.text_primary),
                         );
                     }
+                    ViewMode::Trash => {
+                        if icon_button(ui, p, Icon::ArrowLeft, s.back_btn, false).clicked() {
+                            actions.push(ShellAction::MobileShowNotesList.into());
+                        }
+                        ui.label(
+                            egui::RichText::new(s.sb_module_trash)
+                                .font(font_medium(15.5))
+                                .color(p.text_primary),
+                        );
+                    }
                 }
             },
         );
@@ -1266,6 +1289,7 @@ fn render_mobile_topbar(
                 | ViewMode::Storyboard
                 | ViewMode::English
                 | ViewMode::Git
+                | ViewMode::Trash
                 | ViewMode::Settings => {
                     render_mob_sync(ui, actions);
                 }

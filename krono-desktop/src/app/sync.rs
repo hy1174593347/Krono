@@ -1059,6 +1059,9 @@ impl KronoApp {
             SyncAction::GitDiscard { all } => {
                 self.git_discard_now(ctx, all);
             }
+            SyncAction::GitRevertFiles { paths } => {
+                self.git_revert_now(ctx, paths);
+            }
             SyncAction::TestGitHubConnection => {
                 let _ = self.config.save();
                 match load_github_token() {

@@ -338,6 +338,9 @@ pub struct AppConfig {
     pub show_module_english: bool,
     #[serde(default)]
     pub show_module_storyboard: bool,
+    /// Show the Git space in the sidebar. Off by default.
+    #[serde(default)]
+    pub show_module_git: bool,
     #[serde(default)]
     pub tmdb_language: String,
     #[serde(default = "default_study_language")]
@@ -581,6 +584,7 @@ impl Default for AppConfig {
             show_module_media_library: true,
             show_module_english: true,
             show_module_storyboard: false,
+            show_module_git: false,
             tmdb_language: String::new(),
             study_language: default_study_language(),
             ui_zoom: default_ui_zoom(),

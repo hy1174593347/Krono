@@ -53,7 +53,7 @@ impl KronoApp {
                     bottom: 4,
                 },
                 ViewMode::Table | ViewMode::Tasks => Margin::symmetric(12, 10),
-                ViewMode::Storyboard | ViewMode::English | ViewMode::Git => Margin::symmetric(12, 10),
+                ViewMode::Storyboard | ViewMode::English | ViewMode::Git | ViewMode::Trash => Margin::symmetric(12, 10),
                 ViewMode::Settings => Margin::symmetric(10, 10),
             },
             LayoutClass::Compact => match self.view_mode {
@@ -66,7 +66,7 @@ impl KronoApp {
                     bottom: 6,
                 },
                 ViewMode::Table | ViewMode::Tasks => Margin::same(16),
-                ViewMode::Storyboard | ViewMode::English | ViewMode::Git => Margin::symmetric(16, 12),
+                ViewMode::Storyboard | ViewMode::English | ViewMode::Git | ViewMode::Trash => Margin::symmetric(16, 12),
                 ViewMode::Settings => Margin::symmetric(16, 14),
             },
             LayoutClass::Desktop => match self.view_mode {
@@ -79,7 +79,7 @@ impl KronoApp {
                     bottom: 6,
                 },
                 ViewMode::Table | ViewMode::Tasks => Margin::same(22),
-                ViewMode::Storyboard | ViewMode::English | ViewMode::Git => Margin::symmetric(20, 14),
+                ViewMode::Storyboard | ViewMode::English | ViewMode::Git | ViewMode::Trash => Margin::symmetric(20, 14),
                 ViewMode::Settings => Margin::symmetric(24, 20),
             },
         }
@@ -381,6 +381,16 @@ impl KronoApp {
             ViewMode::Settings => {
                 self.render_central_settings_mode(ui, cctx, tab_anim_t, last_sync_info, actions);
             }
+            ViewMode::Trash => {
+                crate::ui::trash_view::render_trash_view(
+                    ui,
+                    ctx,
+                    &cctx.palette,
+                    cctx.lang,
+                    &self.config.vault_dir,
+                    actions,
+                );
+            }
             ViewMode::Git => {
                 let repo_name = self
                     .config
@@ -389,8 +399,10 @@ impl KronoApp {
                     .map(|s| s.to_string_lossy().to_string())
                     .unwrap_or_else(|| "git".to_string());
                 let repo_path = self.config.vault_dir.to_string_lossy().to_string();
+                let revert_busy = self.git_ui.busy;
                 let mut gctx = crate::ui::git_panel::GitPanelCtx {
                     busy: self.git_ui.busy,
+                    revert_busy,
                     git_auto_sync: &mut self.config.git_auto_sync,
                     lang: self.config.language,
                     repo_name,

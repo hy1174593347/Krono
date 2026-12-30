@@ -19,6 +19,7 @@ fn space_roots_follow_modules_and_folder_preference() {
         nav_overview: true,
         custom_titlebar: true,
         git_repo_present: false,
+        show_git: true,
     };
     let roots = [
         "daily",

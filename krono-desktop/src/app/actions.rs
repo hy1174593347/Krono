@@ -1,8 +1,8 @@
 use super::KronoApp;
 use crate::i18n::Lang;
 use crate::ui::{
-    components::ToastKind, markdown_preview::hash_str, CreateItemKind, NavTarget, SettingsTab,
-    ShellAction, UiAction, ViewMode,
+    collection::CollectionEditorState, components::ToastKind, markdown_preview::hash_str,
+    CreateItemKind, NavTarget, SettingsTab, ShellAction, UiAction, ViewMode,
 };
 use eframe::egui;
 use krono_core::markdown::{extract_embedded_boards, extract_headings};
@@ -13,6 +13,18 @@ use crate::ui::{
     actions::ActionPane, command_palette::PaletteOutcome, editor_view::editor_pane_id,
     CollectionAction, TaskAction, VaultAction,
 };
+
+/// Whether the currently open collection is the Media Library collection
+/// (same detection heuristics as `open_sidebar_module`).
+fn is_media_library_collection(state: &CollectionEditorState) -> bool {
+    let t = state.doc.title.to_lowercase();
+    let p = state.path.as_deref().unwrap_or("").to_lowercase();
+    t.contains("кинотек")
+        || t.contains("media library")
+        || t.contains("媒体库")
+        || p.contains("media")
+        || p.contains("кинотек")
+}
 
 impl KronoApp {
     /// Remembers the caret/selection before the palette takes focus.
@@ -314,7 +326,25 @@ impl KronoApp {
             ShellAction::CloseSettings => {
                 if self.view_mode == ViewMode::Settings {
                     self.input.view_anim_at = Some(Instant::now());
-                    self.view_mode = if self.previous_view_mode == ViewMode::Settings {
+                    // If the page we would go back to has its sidebar/module
+                    // toggle switched off meanwhile, land on the home page
+                    // instead of the stale module view.
+                    let back_visible = match self.previous_view_mode {
+                        ViewMode::Git => self.config.show_module_git,
+                        ViewMode::Storyboard => self.config.show_module_storyboard,
+                        ViewMode::English => self.config.show_module_english,
+                        // Media Library opens as a Collection (ViewMode::Collection).
+                        // Only fall back to home when the back target IS the
+                        // media library collection and its toggle is off.
+                        ViewMode::Collection => {
+                            self.config.show_module_media_library
+                                || !is_media_library_collection(&self.active_collection)
+                        }
+                        _ => true,
+                    };
+                    self.view_mode = if self.previous_view_mode == ViewMode::Settings
+                        || !back_visible
+                    {
                         ViewMode::Editor
                     } else {
                         self.previous_view_mode
@@ -396,6 +426,10 @@ impl KronoApp {
                 }
                 if !self.config.show_module_english && self.view_mode == ViewMode::English {
                     let _ = self.flush_unsaved_documents();
+                    self.view_mode = ViewMode::Editor;
+                    self.previous_view_mode = ViewMode::Editor;
+                }
+                if !self.config.show_module_git && self.view_mode == ViewMode::Git {
                     self.view_mode = ViewMode::Editor;
                     self.previous_view_mode = ViewMode::Editor;
                 }

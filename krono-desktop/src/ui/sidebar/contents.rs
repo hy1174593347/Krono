@@ -358,7 +358,7 @@ pub(super) fn render_sidebar_contents(
         {
             actions.push(ShellAction::OpenSidebarModule(SidebarModule::Storyboard).into());
         }
-        if modules.git_repo_present {
+        if modules.git_repo_present && modules.show_git {
             if space_row(
                 ui,
                 "mod_git",
@@ -368,6 +368,15 @@ pub(super) fn render_sidebar_contents(
             ) {
                 actions.push(ShellAction::OpenSidebarModule(SidebarModule::Git).into());
             }
+        }
+        if space_row(
+            ui,
+            "mod_trash",
+            Icon::Trash,
+            s.sb_module_trash,
+            view_mode == ViewMode::Trash,
+        ) {
+            actions.push(ShellAction::OpenSidebarModule(SidebarModule::Trash).into());
         }
     }
 

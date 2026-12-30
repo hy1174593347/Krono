@@ -346,6 +346,10 @@ pub fn collect_status(work_dir: &Path) -> Result<GitRepoStatus, String> {
                     if s.is_empty() {
                         None
                     } else {
+                        // Trailing slash so `strip_prefix` on porcelain
+                        // paths ("Krono/daily/…") yields a vault-relative
+                        // path without a leading "/" separator.
+                        s.push('/');
                         Some(s)
                     }
                 }

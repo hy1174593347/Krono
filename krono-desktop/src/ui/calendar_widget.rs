@@ -374,8 +374,15 @@ fn render_calendar_frame(
                             );
                         }
 
-                        if resp.on_hover_cursor(CursorIcon::PointingHand).clicked() {
+                        let mut cell_resp = resp.on_hover_cursor(CursorIcon::PointingHand);
+                        if has_entry {
+                            cell_resp = cell_resp.on_hover_text(s.diary_day_delete_hint);
+                        }
+                        if cell_resp.clicked() {
                             actions.push(NoteAction::OpenOrCreateDailyNote(date).into());
+                        }
+                        if has_entry && cell_resp.secondary_clicked() {
+                            actions.push(NoteAction::DeleteDailyNote(date).into());
                         }
                     }
                 });

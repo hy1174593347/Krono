@@ -19,6 +19,7 @@ pub mod canvas;
 pub mod code_highlight;
 pub mod collection;
 pub mod collection_board;
+pub mod trash_view;
 pub mod collection_gallery;
 pub mod command_palette;
 pub mod components;
@@ -104,6 +105,8 @@ pub enum ViewMode {
     Storyboard,
     English,
     Git,
+    /// Trash viewer: lists the contents of the vault `.trash` directory.
+    Trash,
     Settings,
 }
 
@@ -267,6 +270,7 @@ pub enum SidebarModule {
     English,
     Storyboard,
     Git,
+    Trash,
 }
 
 #[derive(Clone, Debug)]
@@ -281,6 +285,7 @@ pub struct SidebarModulesState {
     pub nav_overview: bool,
     pub custom_titlebar: bool,
     pub git_repo_present: bool,
+    pub show_git: bool,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]

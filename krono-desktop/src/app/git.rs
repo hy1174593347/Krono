@@ -28,6 +28,7 @@ pub enum GitJobEvent {
     RemoteAdd(Result<String, String>),
     RemoteRemove(Result<String, String>),
     Discard(Result<String, String>),
+    Revert(Result<String, String>),
     AutoSync(Result<(usize, String, String), String>),
 }
 
@@ -373,6 +374,59 @@ impl KronoApp {
         });
     }
 
+    pub(super) fn git_revert_now(&mut self, ctx: &egui::Context, paths: Vec<String>) {
+        if !self.git_ui.repo_present || self.git_ui.rx.is_some() || paths.is_empty() {
+            return;
+        }
+        // Split tracked (checkout) from untracked (clean) paths: an
+        // untracked path is not in the index, so `git checkout --` on it
+        // would fail with a pathspec error.
+        let (tracked, untracked): (Vec<String>, Vec<String>) =
+            match self.git_ui.status.as_ref() {
+                Some(st) => {
+                    // Map both path forms (vault-relative display path and
+                    // repo-root-relative porcelain path) to the canonical
+                    // vault-relative path, which is what `git clean`
+                    // resolves against its cwd (the vault directory).
+                    let find_untracked = |p: &str| -> Option<String> {
+                        st.untracked.iter().find_map(|c| {
+                            (c.path == p || c.repo_path == p)
+                                .then(|| c.path.trim_start_matches('/').to_string())
+                        })
+                    };
+                    let mut tracked: Vec<String> = Vec::new();
+                    let mut untracked: Vec<String> = Vec::new();
+                    for p in &paths {
+                        match find_untracked(p) {
+                            Some(clean_path) => untracked.push(clean_path),
+                            None => tracked.push(p.clone()),
+                        }
+                    }
+                    (tracked, untracked)
+                }
+                None => (paths.clone(), Vec::new()),
+            };
+        let vault_dir = self.config.vault_dir.clone();
+        self.git_ui.busy = true;
+        self.spawn_git_job(ctx, move || {
+            let mut err: Option<String> = None;
+            if !tracked.is_empty() {
+                if let Err(e) = git_local::discard(&vault_dir, &tracked, false) {
+                    err = Some(e);
+                }
+            }
+            for p in &untracked {
+                if let Err(e) = git_local::run_git(&vault_dir, &["clean", "-fd", "--", p]) {
+                    err = Some(e);
+                }
+            }
+            match err {
+                None => GitJobEvent::Revert(Ok(String::new())),
+                Some(e) => GitJobEvent::Revert(Err(e)),
+            }
+        });
+    }
+
     pub(super) fn git_discard_now(&mut self, ctx: &egui::Context, all: bool) {
         if !self.git_ui.repo_present || self.git_ui.rx.is_some() {
             return;
@@ -649,6 +703,15 @@ impl KronoApp {
                 self.refresh_git_status_after_mutation(ctx);
             }
             GitJobEvent::Discard(Err(err)) => self.git_ui.last_error = Some(err),
+            GitJobEvent::Revert(Ok(_)) => {
+                self.git_ui.last_error = None;
+                self.push_toast(s.git_reverted.to_string(), ToastKind::Success);
+                self.refresh_git_status_after_mutation(ctx);
+            }
+            GitJobEvent::Revert(Err(err)) => {
+                self.push_toast(translate_git_error(&err, lang), ToastKind::Error);
+                self.git_ui.last_error = Some(err);
+            }
             GitJobEvent::Log(Ok(text)) => {
                 self.git_ui.last_error = None;
                 self.git_ui.log_text = text;

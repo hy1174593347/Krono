@@ -1242,6 +1242,18 @@ impl KronoApp {
                 self.responsive.drawer_sidebar_open = false;
                 self.view_mode = ViewMode::Editor;
             }
+            NoteAction::DeleteDailyNote(date) => {
+                // Resolve the actual on-disk path (nested or legacy layout)
+                // from the indexed notes; fall back to the current layout.
+                let target = self
+                    .vault
+                    .notes
+                    .iter()
+                    .find(|n| krono_core::daily::parse_daily_note_path(&n.path) == Some(date))
+                    .map(|n| n.path.clone())
+                    .unwrap_or_else(|| daily_note_rel_path(date));
+                self.modals.delete_target = Some(target);
+            }
             NoteAction::OpenTodayNote => {
                 let today = today_local();
                 self.sidebar.calendar_year = today.year;
