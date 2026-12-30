@@ -2,13 +2,16 @@
 Type=Application
 Name=Krono
 GenericName=Knowledge Workspace
+GenericName[zh]=知识工作区
 GenericName[ru]=База знаний и заметок
 Comment=Local-first Markdown workspace, Kanban boards, Canvas, Knowledge Graph & GitHub Sync
+Comment[zh]=本地优先的 Markdown 工作区：看板、Canvas、知识图谱与 GitHub 同步
 Comment[ru]=Локальные заметки в Markdown, таблицы, канбан-доски, Canvas, граф и синхронизация с GitHub
 Exec=krono-desktop
 Icon=krono
 Terminal=false
 Categories=Office;Utility;TextEditor;
 Keywords=markdown;notes;knowledge;diary;kanban;wiki;
+Keywords[zh]=markdown;笔记;知识;日记;看板;wiki;媒体库;
 StartupNotify=true
 StartupWMClass=krono-desktop

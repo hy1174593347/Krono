@@ -30,5 +30,7 @@ if command -v gtk-update-icon-cache >/dev/null 2>&1; then
   gtk-update-icon-cache -f -t "${HOME}/.local/share/icons/hicolor" || true
 fi
 
+echo "✓ Krono 已安装到 ${BIN_DIR}/krono-desktop"
+echo "请确保 ${HOME}/.local/bin 已加入 PATH 环境变量。"
 echo "Krono installed to ${BIN_DIR}/krono-desktop"
 echo "Make sure ${HOME}/.local/bin is in your PATH."
