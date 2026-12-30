@@ -32,7 +32,12 @@ pub(crate) fn record_matches_media_category(rec: &RecordItem, category: Option<&
     }
 }
 
-pub(crate) fn ensure_media_type_option(doc: &mut CollectionDoc, opt_id: &str, is_ru: bool) {
+pub(crate) fn ensure_media_type_option(
+    doc: &mut CollectionDoc,
+    opt_id: &str,
+    is_ru: bool,
+    is_zh: bool,
+) {
     let Some(col) = doc.columns.iter_mut().find(|c| c.id == "media_type") else {
         return;
     };
@@ -40,10 +45,46 @@ pub(crate) fn ensure_media_type_option(doc: &mut CollectionDoc, opt_id: &str, is
         return;
     }
     let (label, color) = match opt_id {
-        "book" => (if is_ru { "Книга" } else { "Book" }, ColorToken::Teal),
-        "game" => (if is_ru { "Игра" } else { "Game" }, ColorToken::Amber),
-        "course" => (if is_ru { "Курс" } else { "Course" }, ColorToken::Green),
-        "other" => (if is_ru { "Другое" } else { "Other" }, ColorToken::Slate),
+        "book" => (
+            if is_ru {
+                "Книга"
+            } else if is_zh {
+                "书籍"
+            } else {
+                "Book"
+            },
+            ColorToken::Teal,
+        ),
+        "game" => (
+            if is_ru {
+                "Игра"
+            } else if is_zh {
+                "游戏"
+            } else {
+                "Game"
+            },
+            ColorToken::Amber,
+        ),
+        "course" => (
+            if is_ru {
+                "Курс"
+            } else if is_zh {
+                "课程"
+            } else {
+                "Course"
+            },
+            ColorToken::Green,
+        ),
+        "other" => (
+            if is_ru {
+                "Другое"
+            } else if is_zh {
+                "其他"
+            } else {
+                "Other"
+            },
+            ColorToken::Slate,
+        ),
         _ => (opt_id, ColorToken::Slate),
     };
     col.options.push(SelectOption {

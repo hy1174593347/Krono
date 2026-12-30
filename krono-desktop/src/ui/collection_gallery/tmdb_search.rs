@@ -518,7 +518,7 @@ pub(super) fn render_tmdb_search_modal(
                             if let Some(status_opt) = add_status {
                                 let title = state.tmdb_ui.manual_title.trim().to_string();
                                 let mt = state.tmdb_ui.manual_type.clone();
-                                ensure_media_type_option(&mut state.doc, &mt, is_ru);
+                                ensure_media_type_option(&mut state.doc, &mt, is_ru, lang == Lang::Zh);
                                 let rec_id = state.doc.add_record(
                                     &title,
                                     Some(("status", status_opt)),

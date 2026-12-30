@@ -184,7 +184,10 @@ impl KronoApp {
         match read_collection_with_sha(&self.config.vault_dir, rel_path) {
             Ok((mut doc, mut modified, _, _, blob_sha)) => {
                 self.set_doc_baseline_sha(rel_path, blob_sha);
-                if doc.localize_media_library_in_place(self.config.language == Lang::Ru) {
+                if doc.localize_media_library_in_place(
+                    self.config.language == Lang::Ru,
+                    self.config.language == Lang::Zh,
+                ) {
                     let _write_guard = self.watcher.scoped_write();
                     if let Ok((m, sz)) = save_collection(&self.config.vault_dir, rel_path, &doc) {
                         modified = m;
@@ -1185,6 +1188,7 @@ impl KronoApp {
             &mut self.active_collection.doc,
             "book",
             is_ru,
+            self.config.language == Lang::Zh,
         );
         let rec_id = self.active_collection.doc.add_record(
             &item.title,

@@ -2054,7 +2054,7 @@ pub fn normalize_genre_label(raw: &str, is_ru: bool) -> String {
 
 impl CollectionDoc {
     /// Localizes legacy English labels/saved views and normalizes genres in a Media Library doc in-place.
-    pub fn localize_media_library_in_place(&mut self, is_ru: bool) -> bool {
+    pub fn localize_media_library_in_place(&mut self, is_ru: bool, is_zh: bool) -> bool {
         let is_media = self
             .columns
             .iter()
@@ -2065,15 +2065,14 @@ impl CollectionDoc {
         let mut changed = false;
         let expected_title = if is_ru {
             "Кинотека"
+        } else if is_zh {
+            "媒体库"
         } else {
             "Media Library"
         };
-        let alt_title = if is_ru {
-            "Media Library"
-        } else {
-            "Кинотека"
-        };
-        if self.title == alt_title {
+        if self.title != expected_title
+            && (self.title == "Media Library" || self.title == "Кинотека" || self.title == "媒体库")
+        {
             self.title = expected_title.to_string();
             changed = true;
         }
@@ -2090,6 +2089,20 @@ impl CollectionDoc {
                     "review" => Some("Мини-отзыв"),
                     "note_link" => Some("Заметка"),
                     "poster_path" => Some("Постер"),
+                    _ => None,
+                }
+            } else if is_zh {
+                match col.id.as_str() {
+                    "media_type" => Some("类别"),
+                    "status" => Some("状态"),
+                    "rating" => Some("评分"),
+                    "year" => Some("年份"),
+                    "genres" => Some("类型"),
+                    "director" => Some("导演 / 创作者"),
+                    "progress" => Some("进度"),
+                    "review" => Some("短评"),
+                    "note_link" => Some("评测笔记"),
+                    "poster_path" => Some("海报"),
                     _ => None,
                 }
             } else {
@@ -2125,6 +2138,20 @@ impl CollectionDoc {
                             "dropped" => Some("Бросил"),
                             _ => None,
                         }
+                    } else if is_zh {
+                        match opt.id.as_str() {
+                            "movie" => Some("电影"),
+                            "tv" => Some("剧集"),
+                            "book" => Some("书籍"),
+                            "game" => Some("游戏"),
+                            "course" => Some("课程"),
+                            "other" => Some("其他"),
+                            "watchlist" => Some("想看"),
+                            "watching" => Some("在看"),
+                            "watched" => Some("看过"),
+                            "dropped" => Some("弃坑"),
+                            _ => None,
+                        }
                     } else {
                         match opt.id.as_str() {
                             "movie" => Some("Movie"),
@@ -2151,6 +2178,13 @@ impl CollectionDoc {
                     "view_watchlist" => Some("Хочу посмотреть"),
                     "view_watching" => Some("Смотрю"),
                     "view_favorites" => Some("Избранное (8+)"),
+                    _ => None,
+                }
+            } else if is_zh {
+                match sv.id.as_str() {
+                    "view_watchlist" => Some("想看"),
+                    "view_watching" => Some("在看"),
+                    "view_favorites" => Some("收藏（8+）"),
                     _ => None,
                 }
             } else {
@@ -2673,7 +2707,7 @@ mod tests {
                 FieldValue::Text("Drama, драма, Sci-Fi".into()),
             );
         }
-        assert!(doc.localize_media_library_in_place(true));
+        assert!(doc.localize_media_library_in_place(true, false));
         assert_eq!(doc.title, "Кинотека");
         assert_eq!(doc.saved_views[0].name, "Хочу посмотреть");
         assert_eq!(doc.saved_views[2].name, "Избранное (8+)");
@@ -2686,7 +2720,7 @@ mod tests {
             Some("Драма, Фантастика")
         );
 
-        assert!(doc.localize_media_library_in_place(false));
+        assert!(doc.localize_media_library_in_place(false, false));
         assert_eq!(doc.title, "Media Library");
         assert_eq!(doc.saved_views[0].name, "Watchlist");
         assert_eq!(doc.saved_views[2].name, "Favorites (8+)");
@@ -2698,6 +2732,19 @@ mod tests {
                 .as_deref(),
             Some("Drama, Sci-Fi")
         );
+
+        assert!(doc.localize_media_library_in_place(false, true));
+        assert_eq!(doc.title, "媒体库");
+        assert_eq!(doc.saved_views[0].name, "想看");
+        assert_eq!(doc.saved_views[2].name, "收藏（8+）");
+        let mt_col = doc.columns.iter().find(|c| c.id == "media_type").unwrap();
+        assert_eq!(mt_col.name, "类别");
+        let movie_opt = mt_col.options.iter().find(|o| o.id == "movie").unwrap();
+        assert_eq!(movie_opt.label, "电影");
+        let status_col = doc.columns.iter().find(|c| c.id == "status").unwrap();
+        assert_eq!(status_col.name, "状态");
+        let watched_opt = status_col.options.iter().find(|o| o.id == "watched").unwrap();
+        assert_eq!(watched_opt.label, "看过");
     }
 
     #[test]

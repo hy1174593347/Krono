@@ -2,7 +2,7 @@ use super::state::{StoryboardCardSummary, StoryboardEditorState, StoryboardLibra
 use super::{format_scenes_count, shot_kind_color};
 use crate::i18n::{strings, Lang, Strings};
 use crate::storage::index::CollectionMeta;
-use crate::ui::components::{hairline_h, icon_button, styled_text_input};
+use crate::ui::components::{hairline_h, styled_text_input};
 use crate::ui::icons::{draw_icon, Icon};
 use crate::ui::motion::{anim_bool_eased, lerp_color, with_alpha};
 use crate::ui::theme::{font_body, font_medium, font_semibold, ThemePalette};
@@ -259,7 +259,7 @@ fn render_library_card(
     let bg = lerp_color(p.bg_elevated, p.bg_hover, hov_t);
     let stroke_col = lerp_color(p.border_subtle, with_alpha(p.accent, 0.50), hov_t);
 
-    let mut action_clicked = false;
+    let mut action_btn_rects: Option<(Rect, Rect)> = None;
     let frame_resp = egui::Frame::NONE
         .fill(bg)
         .stroke(Stroke::new(1.0, stroke_col))
@@ -389,19 +389,24 @@ fn render_library_card(
                     pos2(inner.right() - 52.0, inner.bottom() - 20.0),
                     pos2(inner.right(), inner.bottom()),
                 );
-                let mut act_ui = ui.new_child(
-                    egui::UiBuilder::new()
-                        .max_rect(act_r)
-                        .layout(Layout::left_to_right(Align::Center)),
-                );
-                act_ui.spacing_mut().item_spacing.x = 2.0;
-                if icon_button(&mut act_ui, p, Icon::Trash, s.sb_ctx_delete, false).clicked() {
-                    actions.push(StoryboardAction::DeleteStoryboard(sb.path.clone()).into());
-                    action_clicked = true;
-                }
-                if icon_button(&mut act_ui, p, Icon::Copy, s.sb_ctx_duplicate, false).clicked() {
-                    actions.push(StoryboardAction::DuplicateStoryboard(sb.path.clone()).into());
-                    action_clicked = true;
+                let btn = vec2(25.0, 20.0);
+                let r_del =
+                    Rect::from_min_size(pos2(act_r.right() - 52.0, act_r.bottom() - btn.y), btn);
+                let r_dup = Rect::from_min_size(pos2(r_del.right() + 2.0, r_del.top()), btn);
+                action_btn_rects = Some((r_del, r_dup));
+                for (br, icon) in [(r_del, Icon::Trash), (r_dup, Icon::Copy)] {
+                    let hov = ui.rect_contains_pointer(br);
+                    if hov {
+                        ui.painter()
+                            .rect_filled(br, CornerRadius::same(5), p.bg_selected);
+                    }
+                    let icon_rect = Rect::from_center_size(br.center(), vec2(13.0, 13.0));
+                    draw_icon(
+                        ui.painter(),
+                        icon_rect,
+                        icon,
+                        if hov { p.text_primary } else { p.text_secondary },
+                    );
                 }
             }
         });
@@ -426,7 +431,18 @@ fn render_library_card(
         }
     });
 
-    if !action_clicked && resp.on_hover_cursor(CursorIcon::PointingHand).clicked() {
-        actions.push(StoryboardAction::OpenStoryboard(sb.path.clone()).into());
+    let resp = resp.on_hover_cursor(CursorIcon::PointingHand);
+    if resp.clicked() {
+        let pos = resp.interact_pointer_pos();
+        let rects = action_btn_rects.as_ref();
+        let on_del = pos.is_some_and(|pt| rects.is_some_and(|(a, _)| a.contains(pt)));
+        let on_dup = pos.is_some_and(|pt| rects.is_some_and(|(_, b)| b.contains(pt)));
+        if on_del {
+            actions.push(StoryboardAction::DeleteStoryboard(sb.path.clone()).into());
+        } else if on_dup {
+            actions.push(StoryboardAction::DuplicateStoryboard(sb.path.clone()).into());
+        } else {
+            actions.push(StoryboardAction::OpenStoryboard(sb.path.clone()).into());
+        }
     }
 }

@@ -282,7 +282,10 @@ impl KronoApp {
                     && self
                         .active_collection
                         .doc
-                        .localize_media_library_in_place(self.config.language == Lang::Ru)
+                        .localize_media_library_in_place(
+                            self.config.language == Lang::Ru,
+                            self.config.language == Lang::Zh,
+                        )
                 {
                     self.save_current_collection();
                 }
@@ -415,7 +418,10 @@ impl KronoApp {
                     && self
                         .active_collection
                         .doc
-                        .localize_media_library_in_place(self.config.language == Lang::Ru)
+                        .localize_media_library_in_place(
+                            self.config.language == Lang::Ru,
+                            self.config.language == Lang::Zh,
+                        )
                 {
                     self.save_current_collection();
                 }

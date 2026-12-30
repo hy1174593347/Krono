@@ -21,7 +21,7 @@
 </p>
 
 <p>
-  <a href="README.md">English</a> &nbsp;·&nbsp; <strong>Русский</strong> &nbsp;·&nbsp; <a href="docs/mcp.md">Локальный AI MCP</a> &nbsp;·&nbsp; <a href="ARCHITECTURE.md">Архитектура</a> &nbsp;·&nbsp; <a href="CHANGELOG.md">История версий</a>
+  <a href="README.md">中文</a> &nbsp;·&nbsp; <a href="README.en.md">English</a> &nbsp;·&nbsp; <strong>Русский</strong> &nbsp;·&nbsp; <a href="docs/mcp.md">Локальный AI MCP</a> &nbsp;·&nbsp; <a href="ARCHITECTURE.md">Архитектура</a> &nbsp;·&nbsp; <a href="CHANGELOG.md">История версий</a>
 </p>
 
 <br />

@@ -50,6 +50,8 @@ struct CreatePreset {
     desc_ru: &'static str,
     title_en: &'static str,
     desc_en: &'static str,
+    title_zh: &'static str,
+    desc_zh: &'static str,
 }
 
 fn default_preset_id(kind: CreateItemKind) -> &'static str {
@@ -71,6 +73,8 @@ fn presets_for_kind(kind: CreateItemKind) -> &'static [CreatePreset] {
                 desc_ru: "Чистый Markdown-документ",
                 title_en: "Blank Page",
                 desc_en: "Clean empty Markdown note",
+                title_zh: "空白笔记",
+                desc_zh: "干净的空白 Markdown 笔记",
             },
             CreatePreset {
                 id: "meeting",
@@ -79,6 +83,8 @@ fn presets_for_kind(kind: CreateItemKind) -> &'static [CreatePreset] {
                 desc_ru: "Участники, повестка и задачи",
                 title_en: "Meeting Notes",
                 desc_en: "Agenda, decisions & actions",
+                title_zh: "会议记录",
+                desc_zh: "议程、决定与行动项",
             },
             CreatePreset {
                 id: "concept",
@@ -87,6 +93,8 @@ fn presets_for_kind(kind: CreateItemKind) -> &'static [CreatePreset] {
                 desc_ru: "Главная мысль, тезисы и [[связи]]",
                 title_en: "Concept / Idea",
                 desc_en: "Thesis, takeaways & [[links]]",
+                title_zh: "概念 / 想法",
+                desc_zh: "论点、要点与 [[链接]]",
             },
             CreatePreset {
                 id: "script",
@@ -95,6 +103,8 @@ fn presets_for_kind(kind: CreateItemKind) -> &'static [CreatePreset] {
                 desc_ru: "Хук, структура и чек-лист",
                 title_en: "Script / Article",
                 desc_en: "Hook, outline & publish check",
+                title_zh: "脚本 / 文章",
+                desc_zh: "钩子、大纲与发布检查清单",
             },
             CreatePreset {
                 id: "english_lesson",
@@ -103,6 +113,8 @@ fn presets_for_kind(kind: CreateItemKind) -> &'static [CreatePreset] {
                 desc_ru: "Словарь, грамматика и практика",
                 title_en: "Language Lesson",
                 desc_en: "Vocabulary, grammar & practice",
+                title_zh: "语言课程",
+                desc_zh: "词汇、语法与练习",
             },
         ],
         CreateItemKind::Board => &[
@@ -113,6 +125,8 @@ fn presets_for_kind(kind: CreateItemKind) -> &'static [CreatePreset] {
                 desc_ru: "Идея · В работе · Проверка · Готово",
                 title_en: "Kanban Flow",
                 desc_en: "Idea · Progress · Review · Done",
+                title_zh: "看板流程",
+                desc_zh: "想法 · 进行中 · 审核 · 完成",
             },
             CreatePreset {
                 id: "content",
@@ -121,6 +135,8 @@ fn presets_for_kind(kind: CreateItemKind) -> &'static [CreatePreset] {
                 desc_ru: "Идеи, сценарий, съёмка, вышло",
                 title_en: "Content Plan",
                 desc_en: "Ideas, script, filming, published",
+                title_zh: "内容计划",
+                desc_zh: "创意、脚本、拍摄、发布",
             },
             CreatePreset {
                 id: "sprint",
@@ -129,6 +145,8 @@ fn presets_for_kind(kind: CreateItemKind) -> &'static [CreatePreset] {
                 desc_ru: "Бэклог, ревью и оценка в часах",
                 title_en: "Work Sprint",
                 desc_en: "Backlog, review & point estimate",
+                title_zh: "任务冲刺",
+                desc_zh: "待办、评审与工时估算",
             },
             CreatePreset {
                 id: "blank",
@@ -137,6 +155,8 @@ fn presets_for_kind(kind: CreateItemKind) -> &'static [CreatePreset] {
                 desc_ru: "3 базовые колонки без шаблонов",
                 title_en: "Clean 3-Column",
                 desc_en: "Three clean starter columns",
+                title_zh: "空白三列看板",
+                desc_zh: "三个基础起始列",
             },
         ],
         CreateItemKind::Table => &[
@@ -147,6 +167,8 @@ fn presets_for_kind(kind: CreateItemKind) -> &'static [CreatePreset] {
                 desc_ru: "Статус, детали, оценка, дата",
                 title_en: "General Tracker",
                 desc_en: "Status, notes, score, date",
+                title_zh: "通用追踪表",
+                desc_zh: "状态、详情、评分、日期",
             },
             CreatePreset {
                 id: "subscriptions",
@@ -155,6 +177,8 @@ fn presets_for_kind(kind: CreateItemKind) -> &'static [CreatePreset] {
                 desc_ru: "Категория, сумма/мес, дата",
                 title_en: "Subscriptions",
                 desc_en: "Category, monthly cost, renewal",
+                title_zh: "订阅与支出",
+                desc_zh: "类别、月度费用、续费日期",
             },
             CreatePreset {
                 id: "reading",
@@ -163,6 +187,8 @@ fn presets_for_kind(kind: CreateItemKind) -> &'static [CreatePreset] {
                 desc_ru: "Автор, статус, оценка, конспект",
                 title_en: "Reading List",
                 desc_en: "Author, progress, rating, notes",
+                title_zh: "阅读清单",
+                desc_zh: "作者、进度、评分、笔记",
             },
             CreatePreset {
                 id: "crm",
@@ -171,6 +197,8 @@ fn presets_for_kind(kind: CreateItemKind) -> &'static [CreatePreset] {
                 desc_ru: "Компания, статус, канал, шаг",
                 title_en: "Contacts / CRM",
                 desc_en: "Role, stage, channel, follow-up",
+                title_zh: "联系人 / CRM",
+                desc_zh: "角色、阶段、渠道、跟进",
             },
             CreatePreset {
                 id: "vocabulary",
@@ -179,6 +207,8 @@ fn presets_for_kind(kind: CreateItemKind) -> &'static [CreatePreset] {
                 desc_ru: "Слова, уровень и повторение",
                 title_en: "Vocabulary (SRS)",
                 desc_en: "Words, level & spaced review",
+                title_zh: "词汇表（间隔重复）",
+                desc_zh: "单词、等级与复习",
             },
             CreatePreset {
                 id: "media_library",
@@ -187,6 +217,8 @@ fn presets_for_kind(kind: CreateItemKind) -> &'static [CreatePreset] {
                 desc_ru: "Фильмы и сериалы, постеры, TMDB",
                 title_en: "Media Library",
                 desc_en: "Movies & TV, posters & TMDB",
+                title_zh: "媒体库",
+                desc_zh: "电影与剧集、海报、TMDB",
             },
         ],
         CreateItemKind::Canvas => &[
@@ -197,6 +229,8 @@ fn presets_for_kind(kind: CreateItemKind) -> &'static [CreatePreset] {
                 desc_ru: "3 секции со связанными карточками",
                 title_en: "Storyboard",
                 desc_en: "3 linked sections & flow",
+                title_zh: "分镜脚本",
+                desc_zh: "3 个关联区块与流程",
             },
             CreatePreset {
                 id: "mindmap",
@@ -205,6 +239,8 @@ fn presets_for_kind(kind: CreateItemKind) -> &'static [CreatePreset] {
                 desc_ru: "Центральная тема и 4 ветки",
                 title_en: "Mindmap",
                 desc_en: "Central node + 4 connected branches",
+                title_zh: "思维导图",
+                desc_zh: "中心节点 + 4 条分支",
             },
             CreatePreset {
                 id: "architecture",
@@ -213,6 +249,8 @@ fn presets_for_kind(kind: CreateItemKind) -> &'static [CreatePreset] {
                 desc_ru: "Клиент, логика и данные со связями",
                 title_en: "Architecture",
                 desc_en: "Client, logic & storage blocks",
+                title_zh: "架构图",
+                desc_zh: "客户端、逻辑与数据块",
             },
             CreatePreset {
                 id: "blank",
@@ -221,6 +259,8 @@ fn presets_for_kind(kind: CreateItemKind) -> &'static [CreatePreset] {
                 desc_ru: "Чистая бесконечная сетка",
                 title_en: "Blank Canvas",
                 desc_en: "Empty infinite dot canvas",
+                title_zh: "空白画布",
+                desc_zh: "空白无限点阵画布",
             },
         ],
     }
@@ -455,15 +495,15 @@ pub fn render_create_item_modal(
                                     ui.spacing_mut().item_spacing.x = gap;
                                     for pr in row {
                                         let sel = state.preset_id == pr.id;
-                                        let title = if lang == Lang::Ru {
-                                            pr.title_ru
-                                        } else {
-                                            pr.title_en
+                                        let title = match lang {
+                                            Lang::Ru => pr.title_ru,
+                                            Lang::Zh => pr.title_zh,
+                                            Lang::En => pr.title_en,
                                         };
-                                        let desc = if lang == Lang::Ru {
-                                            pr.desc_ru
-                                        } else {
-                                            pr.desc_en
+                                        let desc = match lang {
+                                            Lang::Ru => pr.desc_ru,
+                                            Lang::Zh => pr.desc_zh,
+                                            Lang::En => pr.desc_en,
                                         };
                                         let (rect, resp) = ui.allocate_exact_size(
                                             vec2(pcard_w, pcard_h),
