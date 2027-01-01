@@ -1,4 +1,7 @@
 // Auto-moved from mindmap/platform/src/spelling.rs (mod tests)
+// Tests live under tests/ now; this crate denies unwrap/expect in production
+// code, but a panicking test is exactly what we want here.
+#![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
 
         #[test]
         fn ispell_answers_line_up_with_the_words() {
