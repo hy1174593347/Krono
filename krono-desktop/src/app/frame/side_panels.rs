@@ -24,6 +24,7 @@ fn build_sidebar_modules_state(config: &AppConfig, git_repo_present: bool) -> Si
         nav_overview: config.nav_show_overview,
         custom_titlebar: config.custom_titlebar,
         show_git: config.show_module_git,
+        spaces_collapsed: config.spaces_collapsed,
     }
 }
 

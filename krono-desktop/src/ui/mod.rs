@@ -276,6 +276,8 @@ pub enum SidebarModule {
 #[derive(Clone, Debug)]
 pub struct SidebarModulesState {
     pub show_block: bool,
+    /// SPACES section is collapsed (calendar + module rows hidden).
+    pub spaces_collapsed: bool,
     pub show_media_library: bool,
     pub show_english: bool,
     pub show_storyboard: bool,

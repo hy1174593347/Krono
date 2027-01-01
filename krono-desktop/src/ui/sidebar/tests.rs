@@ -4,8 +4,11 @@ use std::collections::HashSet;
 #[test]
 fn space_roots_follow_modules_and_folder_preference() {
     use super::{
-        search::is_system_root_folder,
+        search::classify_space_root,
         tree::{build_flat_sidebar_tree, FlatSidebarRow},
+    };
+    let is_system_root_folder = |name: &str, m: &SidebarModulesState| {
+        classify_space_root(name, m).unwrap_or(false)
     };
     use crate::ui::{PagesKindFilter, PagesSortOrder, SidebarModulesState, TagFilterMode};
     let mut modules = SidebarModulesState {
@@ -20,6 +23,7 @@ fn space_roots_follow_modules_and_folder_preference() {
         custom_titlebar: true,
         git_repo_present: false,
         show_git: true,
+        spaces_collapsed: false,
     };
     let roots = [
         "daily",
@@ -84,13 +88,24 @@ fn space_roots_follow_modules_and_folder_preference() {
     );
     assert_eq!(visible(true, &modules), folders.iter().cloned().collect());
     modules.show_storyboard = false;
-    assert!(visible(false, &modules).contains("сценарии"));
+    // Module switch off: the space folder leaves the Files tree regardless
+    // of the "show space folders" preference.
+    assert!(!visible(false, &modules).contains("сценарии"));
+    assert!(!visible(true, &modules).contains("сценарии"));
     modules.study_language = "ИСПАНСКИЙ".into();
     assert!(is_system_root_folder("Spanish", &modules));
     modules.study_language.clear();
     assert!(is_system_root_folder("Англии\u{306}скии\u{306}", &modules));
     modules.show_block = false;
-    assert_eq!(visible(false, &modules).len(), roots.len() - 1);
+    // With the module block off, every space root hides from the tree even
+    // when the preference is on: only the three regular folders remain.
+    modules.show_storyboard = true;
+    // Diary has no module switch, so it stays visible whenever the
+    // preference is on; media/storyboard/language roots hide with the block
+    // off. Испанский/Spanish are no longer study languages (cleared above),
+    // so they are regular folders.
+    assert_eq!(visible(true, &modules).len(), 6);
+    assert_eq!(visible(false, &modules).len(), 5);
 }
 
 fn dummy_note(path: &str) -> NoteMeta {

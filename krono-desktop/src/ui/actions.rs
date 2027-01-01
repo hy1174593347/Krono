@@ -298,6 +298,8 @@ pub enum ShellAction {
     ToastInfo(String),
     OpenSidebarModule(SidebarModule),
     ToggleSidebarModules,
+    /// Collapse/expand the SPACES section of the sidebar.
+    ToggleSpacesCollapse,
     CopyText(String),
     /// Open a directory in the system file manager (winc "Open folder").
     OpenInFolder(String),

@@ -69,14 +69,27 @@ fn main() -> eframe::Result<()> {
     }));
 
     let initial_cfg = config::AppConfig::load();
+    let mut viewport = egui::ViewportBuilder::default()
+        .with_inner_size([1280.0, 800.0])
+        .with_min_inner_size([360.0, 560.0])
+        .with_decorations(!initial_cfg.custom_titlebar)
+        .with_icon(ui::icons::build_window_icon())
+        .with_title("Krono");
+    // Restore the window geometry saved on the previous run, clamped to
+    // sane values so a stale off-screen position cannot hide the window.
+    if let (Some(w), Some(h)) = (initial_cfg.window_width, initial_cfg.window_height) {
+        let w = w.max(360.0).min(7680.0);
+        let h = h.max(560.0).min(4320.0);
+        viewport = viewport.with_inner_size([w, h]);
+        if let (Some(x), Some(y)) = (initial_cfg.window_x, initial_cfg.window_y) {
+            let x = x.clamp(-100_000.0, 100_000.0);
+            let y = y.clamp(-100_000.0, 100_000.0);
+            viewport = viewport.with_position(egui::Pos2::new(x, y));
+        }
+    }
     let mut options = eframe::NativeOptions {
         renderer: eframe::Renderer::Glow,
-        viewport: egui::ViewportBuilder::default()
-            .with_inner_size([1280.0, 800.0])
-            .with_min_inner_size([360.0, 560.0])
-            .with_decorations(!initial_cfg.custom_titlebar)
-            .with_icon(ui::icons::build_window_icon())
-            .with_title("Krono"),
+        viewport,
         ..Default::default()
     };
     options.glow_options.vsync = matches!(

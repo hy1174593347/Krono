@@ -650,7 +650,10 @@ pub(super) fn build_flat_sidebar_tree(
     let mut canvases_n = 0usize;
     let mut filtered_count = 0usize;
     // Resolve language aliases once per distinct root, even in large vaults.
-    let filter_modules = modules.filter(|_| !show_system_folders && active_tags.is_empty());
+    // A space folder shows in the Files tree only when BOTH switches are on:
+    // the "show space folders" preference AND the folder's module toggle.
+    // With the module toggle off it stays hidden regardless of the preference.
+    let filter_modules = modules.filter(|_| active_tags.is_empty());
     let mut hidden_roots = std::collections::HashMap::<String, bool>::new();
     let mut hidden = |top: &str| {
         let Some(m) = filter_modules else {
@@ -659,7 +662,10 @@ pub(super) fn build_flat_sidebar_tree(
         if let Some(&result) = hidden_roots.get(top) {
             return result;
         }
-        let result = super::search::is_system_root_folder(top, m);
+        let result = match super::search::classify_space_root(top, m) {
+            Some(module_enabled) => !(show_system_folders && module_enabled),
+            None => false,
+        };
         hidden_roots.insert(top.to_owned(), result);
         result
     };

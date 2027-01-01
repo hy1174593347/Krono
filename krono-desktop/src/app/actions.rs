@@ -394,6 +394,10 @@ impl KronoApp {
                 }
                 let _ = self.config.save();
             }
+            ShellAction::ToggleSpacesCollapse => {
+                self.config.spaces_collapsed = !self.config.spaces_collapsed;
+                let _ = self.config.save();
+            }
             ShellAction::CopyText(text) => {
                 self.note.copied_code_hash = Some(hash_str(&text));
                 self.note.copied_code_at = Some(Instant::now());

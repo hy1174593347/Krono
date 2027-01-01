@@ -1200,6 +1200,66 @@ impl KronoApp {
         }
     }
 
+    /// Track the current window geometry; persist to config when the window
+    /// loses focus or on exit so the next launch reuses it.
+    fn track_window_geometry(
+        &mut self,
+        vp: (Option<([f32; 2], [f32; 2])>, Option<bool>),
+    ) {
+        let Some((size, pos)) = vp.0 else {
+            return;
+        };
+        let w = size[0];
+        let h = size[1];
+        let pos_x = pos[0];
+        let pos_y = pos[1];
+        let max_now = vp.1.unwrap_or(false);
+        if !(w.is_finite() && h.is_finite()) || w < 1.0 || h < 1.0 {
+            return;
+        }
+        let changed = self
+            .config
+            .window_width
+            .map(|v| (v - w).abs() > 1.0)
+            .unwrap_or(true)
+            || self
+                .config
+                .window_height
+                .map(|v| (v - h).abs() > 1.0)
+                .unwrap_or(true)
+            || self
+                .config
+                .window_x
+                .map(|v| (v - pos_x).abs() > 1.0)
+                .unwrap_or(true)
+            || self
+                .config
+                .window_y
+                .map(|v| (v - pos_y).abs() > 1.0)
+                .unwrap_or(true)
+            || self.config.window_maximized != max_now;
+        if !changed {
+            return;
+        }
+        self.config.window_width = Some(w);
+        self.config.window_height = Some(h);
+        self.config.window_x = Some(pos_x);
+        self.config.window_y = Some(pos_y);
+        self.config.window_maximized = max_now;
+        // Only write when focus is lost (or shortly after a change settles)
+        // to avoid hitting the disk on every resize frame.
+        if self.input.last_window_focused == Some(false) {
+            self.persist_window_geometry();
+        }
+    }
+
+    pub(super) fn persist_window_geometry(&mut self) {
+        if self.config.window_width.is_none() {
+            return;
+        }
+        let _ = self.config.save();
+    }
+
     fn refresh_palette_hits(&mut self) {
         if crate::ui::command_palette::parse_palette_mode(&self.cmd_palette.query)
             != crate::ui::command_palette::PaletteMode::All
@@ -1230,10 +1290,23 @@ impl eframe::App for KronoApp {
         self.input.fps_last_frame_at = Some(frame_start);
 
         let ctx = &ui.ctx().clone();
-        let (window_focused, close_requested) =
-            ctx.input(|i| (i.viewport().focused, i.viewport().close_requested()));
+        let (window_focused, close_requested, vp) = ctx.input(|i| {
+            let vp = i.viewport();
+            let rect = vp.inner_rect;
+            (
+                vp.focused,
+                vp.close_requested(),
+                (
+                    rect.map(|r| ([r.width(), r.height()], [r.min.x, r.min.y])),
+                    vp.maximized,
+                ),
+            )
+        });
         self.poll_background_events(ctx);
         self.handle_window_lifecycle(ctx, window_focused, close_requested);
+        // Remember the current window geometry for the next launch; only
+        // write when it actually changed to keep config saves rare.
+        self.track_window_geometry(vp);
         self.history
             .reset_for_path(self.note.selected_path.as_deref());
         self.poll_history_channels(ctx);
@@ -1446,6 +1519,7 @@ impl eframe::App for KronoApp {
     }
 
     fn on_exit(&mut self, _gl: Option<&eframe::glow::Context>) {
+        self.persist_window_geometry();
         let _ = self.flush_unsaved_documents();
         self.persist_scratchpad_draft();
         #[cfg(debug_assertions)]

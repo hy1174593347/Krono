@@ -341,6 +341,9 @@ pub struct AppConfig {
     /// Show the Git space in the sidebar. Off by default.
     #[serde(default)]
     pub show_module_git: bool,
+    /// SPACES section in the sidebar is collapsed.
+    #[serde(default)]
+    pub spaces_collapsed: bool,
     #[serde(default)]
     pub tmdb_language: String,
     #[serde(default = "default_study_language")]
@@ -407,6 +410,17 @@ pub struct AppConfig {
     pub frame_rate_mode: FrameRateMode,
     #[serde(default)]
     pub show_fps_overlay: bool,
+    /// Remembered window geometry, restored on the next launch.
+    #[serde(default)]
+    pub window_width: Option<f32>,
+    #[serde(default)]
+    pub window_height: Option<f32>,
+    #[serde(default)]
+    pub window_x: Option<f32>,
+    #[serde(default)]
+    pub window_y: Option<f32>,
+    #[serde(default)]
+    pub window_maximized: bool,
 }
 
 fn default_bg_art_opacity() -> f32 {
@@ -585,6 +599,7 @@ impl Default for AppConfig {
             show_module_english: true,
             show_module_storyboard: false,
             show_module_git: false,
+            spaces_collapsed: false,
             tmdb_language: String::new(),
             study_language: default_study_language(),
             ui_zoom: default_ui_zoom(),
@@ -618,6 +633,11 @@ impl Default for AppConfig {
             glass_ui_enabled: true,
             frame_rate_mode: FrameRateMode::AutoVsync,
             show_fps_overlay: false,
+            window_width: None,
+            window_height: None,
+            window_x: None,
+            window_y: None,
+            window_maximized: false,
         }
     }
 }

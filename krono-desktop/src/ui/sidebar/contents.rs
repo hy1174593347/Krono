@@ -239,13 +239,66 @@ pub(super) fn render_sidebar_contents(
     } else {
         "SPACES"
     };
-    ui.label(
-        egui::RichText::new(spaces_hdr)
-            .font(font_medium(10.0))
-            .color(p.text_secondary),
-    );
+    // Section header with a collapse/expand chevron on the right edge.
+    {
+        let row_w = ui.available_width().max(80.0);
+        let (r, resp) = ui.allocate_exact_size(vec2(row_w, 18.0), Sense::click());
+        let hov = anim_bool_eased(ctx, resp.id.with("spaces_hdr_hov"), resp.hovered(), 0.10);
+        if hov > 0.01 {
+            ui.painter().rect_filled(
+                r,
+                CornerRadius::same(5),
+                with_alpha(p.surface_hover(glass), hov),
+            );
+        }
+        let g = ui
+            .painter()
+            .layout_no_wrap(spaces_hdr.to_string(), font_medium(10.0), p.text_secondary);
+        ui.painter()
+            .galley(pos2(r.left() + 2.0, r.center().y - g.size().y * 0.5), g, p.text_secondary);
+        // Chevron icon at the right edge: down = expanded, right = collapsed.
+        let chevron_icon = if modules.spaces_collapsed {
+            Icon::ChevronRight
+        } else {
+            Icon::ChevronDown
+        };
+        draw_icon(
+            ui.painter(),
+            Rect::from_center_size(
+                pos2(r.right() - 10.0, r.center().y),
+                vec2(12.0, 12.0),
+            ),
+            chevron_icon,
+            lerp_color(p.text_secondary, p.text_primary, hov),
+        );
+        let tip_text = match lang {
+            Lang::Ru => if modules.spaces_collapsed {
+                "Развернуть раздел"
+            } else {
+                "Свернуть раздел"
+            },
+            Lang::En => if modules.spaces_collapsed {
+                "Expand section"
+            } else {
+                "Collapse section"
+            },
+            Lang::Zh => if modules.spaces_collapsed {
+                "展开此区块"
+            } else {
+                "折叠此区块"
+            },
+        };
+        if resp
+            .on_hover_cursor(CursorIcon::PointingHand)
+            .on_hover_text(tip_text)
+            .clicked()
+        {
+            actions.push(ShellAction::ToggleSpacesCollapse.into());
+        }
+    }
     ui.add_space(3.0);
 
+    if !modules.spaces_collapsed {
     render_diary_calendar(
         ctx,
         ui,
@@ -378,6 +431,7 @@ pub(super) fn render_sidebar_contents(
         ) {
             actions.push(ShellAction::OpenSidebarModule(SidebarModule::Trash).into());
         }
+    }
     }
 
     ui.add_space(6.0);
