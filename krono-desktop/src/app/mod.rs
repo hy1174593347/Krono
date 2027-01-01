@@ -613,7 +613,8 @@ impl KronoApp {
             graph_state: GraphState::default(),
             view_mode: ViewMode::Editor,
             previous_view_mode: ViewMode::Editor,
-            editor_mode: EditorMode::Edit,
+            // Notes open in the WYSIWYG reading view by default.
+            editor_mode: EditorMode::Read,
             table_ui: TableFilterUiState {
                 filter_query: vault_ui_state.table.filter_query.clone(),
                 status_filter: restored_table_status,

@@ -79,8 +79,111 @@ pub struct InNoteFindState {
     pub saved_range: Option<(usize, usize)>,
     /// Set once the user jumped to a match: closing then keeps the match, not the old caret.
     pub navigated: bool,
-    cached_key: (u64, usize, String),
+    /// Ferrite/Skrivr parity: replace row and regex mode.
+    pub show_replace: bool,
+    pub replace_with: String,
+    pub regex_mode: bool,
+    cached_key: (u64, usize, String, bool),
     cached_matches: std::sync::Arc<Vec<(usize, usize)>>,
+    cached_regex_error: Option<String>,
+}
+
+/// Byte offset of the `c`-th char of `s` (clamped to the string end).
+fn find_bar_byte_at(s: &str, c: usize) -> usize {
+    s.char_indices().nth(c).map(|(b, _)| b).unwrap_or(s.len())
+}
+
+/// Match ranges for the find bar, with optional regex mode (case-insensitive
+/// unless the pattern already carries its own `(?i)` flag). The `Err` string
+/// is a regex compile error message.
+pub fn find_note_matches_ex(
+    body: &str,
+    query: &str,
+    regex_mode: bool,
+) -> Result<Vec<(usize, usize)>, String> {
+    let q = query.trim();
+    if q.is_empty() {
+        return Ok(Vec::new());
+    }
+    if !regex_mode {
+        return Ok(find_note_matches_char_ranges(body, q));
+    }
+    let pat = if q.starts_with("(?i)") {
+        q.to_string()
+    } else {
+        format!("(?i){q}")
+    };
+    let re = regex::Regex::new(&pat).map_err(|e| e.to_string())?;
+    let mut out = Vec::new();
+    for m in re.find_iter(body) {
+        let s = body[..m.start()].chars().count();
+        let e = body[..m.end()].chars().count();
+        if e > s {
+            out.push((s, e));
+        }
+    }
+    Ok(out)
+}
+
+/// Replaces matches of `query` in `body` with `template`. `only_idx` replaces
+/// just that match (advancing semantics live in the caller); `None` replaces
+/// every match. Returns the number of replacements performed. In regex mode
+/// the template supports `$1`-style capture expansion.
+pub fn replace_note_matches(
+    body: &mut String,
+    query: &str,
+    template: &str,
+    regex_mode: bool,
+    only_idx: Option<usize>,
+) -> usize {
+    let q = query.trim();
+    if q.is_empty() {
+        return 0;
+    }
+    if regex_mode {
+        let pat = if q.starts_with("(?i)") {
+            q.to_string()
+        } else {
+            format!("(?i){q}")
+        };
+        let Ok(re) = regex::Regex::new(&pat) else {
+            return 0;
+        };
+        if let Some(idx) = only_idx {
+            let Some(m) = re.find_iter(body).nth(idx) else {
+                return 0;
+            };
+            let s = body[..m.start()].chars().count();
+            let e = body[..m.end()].chars().count();
+            let mut repl = String::new();
+            if let Some(caps) = re.captures_at(body, m.start()) {
+                caps.expand(template, &mut repl);
+            }
+            let bs = find_bar_byte_at(body, s);
+            let be = find_bar_byte_at(body, e);
+            body.replace_range(bs..be, &repl);
+            return 1;
+        }
+        let count = re.find_iter(body).count();
+        *body = re.replace_all(body, template).into_owned();
+        return count;
+    }
+    let matches = find_note_matches_char_ranges(body, q);
+    if let Some(idx) = only_idx {
+        let Some(&(s, e)) = matches.get(idx) else {
+            return 0;
+        };
+        let bs = find_bar_byte_at(body, s);
+        let be = find_bar_byte_at(body, e);
+        body.replace_range(bs..be, template);
+        return 1;
+    }
+    for &(s, e) in matches.iter().rev() {
+        let bs = find_bar_byte_at(body, s);
+        let be = find_bar_byte_at(body, e);
+        body.replace_range(bs..be, template);
+    }
+    matches.len()
 }
 
 pub fn in_note_find_id(pane_salt: &str) -> egui::Id {
@@ -658,7 +761,7 @@ fn render_in_note_find_bar(
     ui: &mut Ui,
     p: &ThemePalette,
     lang: Lang,
-    body: &str,
+    body: &mut String,
     rel_path: &str,
     pane_salt: &str,
     anchor_rect: Rect,
@@ -680,16 +783,26 @@ fn render_in_note_find_bar(
         st.saved_cursor = None;
         st.saved_range = None;
         st.navigated = false;
+        st.cached_regex_error = None;
     }
 
     let is_ru = matches!(lang, Lang::Ru);
-    let b_key = (body_fast_hash(body), body.len(), st.query.clone());
+    let b_key = (
+        body_fast_hash(body),
+        body.len(),
+        st.query.clone(),
+        st.regex_mode,
+    );
     let matches = if st.cached_key == b_key {
         st.cached_matches.clone()
     } else {
-        let computed = std::sync::Arc::new(find_note_matches_char_ranges(body, &st.query));
+        let (computed, err) = match find_note_matches_ex(body, &st.query, st.regex_mode) {
+            Ok(v) => (std::sync::Arc::new(v), None),
+            Err(e) => (std::sync::Arc::new(Vec::new()), Some(e)),
+        };
         st.cached_key = b_key;
         st.cached_matches = computed.clone();
+        st.cached_regex_error = err;
         computed
     };
     if !matches.is_empty() {
@@ -746,7 +859,9 @@ fn render_in_note_find_bar(
                             "Find in note…"
                         };
                         let has_q = !st.query.is_empty();
-                        let counter_reserve = if has_q { 132.0 } else { 88.0 };
+                        // 66px extra: the regex chip and the replace-row toggle
+                        // sit next to the counter (Ferrite/Skrivr parity).
+                        let counter_reserve = if has_q { 198.0 } else { 154.0 };
                         let input_w = (ui.available_width() - counter_reserve).max(80.0);
                         let resp = ui.add(
                             egui::TextEdit::singleline(&mut st.query)
@@ -872,8 +987,151 @@ fn render_in_note_find_bar(
                                     );
                                 }
                             }
+
+                            // Regex-mode chip (".*"), Ferrite/Skrivr parity.
+                            let (chip_rect, chip_resp) =
+                                ui.allocate_exact_size(vec2(26.0, 20.0), Sense::click());
+                            let glass =
+                                crate::ui::empty_state::get_frame_bg_art(ui.ctx()).glass_ui;
+                            let chip_bg = if st.regex_mode {
+                                crate::ui::motion::with_alpha(p.accent, 0.28)
+                            } else {
+                                p.surface_hover(glass)
+                            };
+                            ui.painter()
+                                .rect_filled(chip_rect, CornerRadius::same(5), chip_bg);
+                            ui.painter().text(
+                                chip_rect.center(),
+                                egui::Align2::CENTER_CENTER,
+                                ".*",
+                                font_mono(11.0),
+                                if st.regex_mode {
+                                    p.accent_text
+                                } else {
+                                    p.text_muted
+                                },
+                            );
+                            let chip_resp = chip_resp.on_hover_text(if is_ru {
+                                "Регулярные выражения"
+                            } else {
+                                "Regular expressions"
+                            });
+                            if chip_resp.clicked() {
+                                st.regex_mode = !st.regex_mode;
+                                st.match_idx = 0;
+                                st.scroll_pending = true;
+                                st.cached_key = Default::default();
+                            }
+
+                            let expand_resp = icon_button(
+                                ui,
+                                p,
+                                if st.show_replace {
+                                    Icon::ChevronDown
+                                } else {
+                                    Icon::ChevronRight
+                                },
+                                if is_ru {
+                                    "Найти и заменить"
+                                } else {
+                                    "Find & replace"
+                                },
+                                st.show_replace,
+                            );
+                            if expand_resp.clicked() {
+                                st.show_replace = !st.show_replace;
+                            }
                         });
                     });
+
+                    if st.show_replace {
+                        ui.add_space(2.0);
+                        let has_q2 = !st.query.is_empty();
+                        let r_hint = if is_ru {
+                            "Заменить на…"
+                        } else {
+                            "Replace with…"
+                        };
+                        ui.horizontal(|ui| {
+                            let r_id = find_id.with("replace_input");
+                            let r_resp = ui.add(
+                                egui::TextEdit::singleline(&mut st.replace_with)
+                                    .id(r_id)
+                                    .frame(egui::Frame::NONE)
+                                    .hint_text(
+                                        egui::RichText::new(r_hint)
+                                            .font(font_body(12.5))
+                                            .color(p.text_muted),
+                                    )
+                                    .font(font_body(12.5))
+                                    .text_color(p.text_primary)
+                                    .desired_width(f32::INFINITY),
+                            );
+                            focus_on_modal_open(
+                                ui.ctx(),
+                                find_id.with("replace_focus_gate"),
+                                r_resp.id,
+                            );
+                            let enter_replace = r_resp.has_focus()
+                                && ui.input(|i| i.key_pressed(egui::Key::Enter));
+                            let replace_btn = icon_button(
+                                ui,
+                                p,
+                                Icon::SwapArrows,
+                                if is_ru {
+                                    "Заменить (Enter)"
+                                } else {
+                                    "Replace (Enter)"
+                                },
+                                false,
+                            );
+                            let replace_all_btn = icon_button(
+                                ui,
+                                p,
+                                Icon::Group,
+                                if is_ru {
+                                    "Заменить всё"
+                                } else {
+                                    "Replace all"
+                                },
+                                false,
+                            );
+                            let do_replace = replace_btn.clicked()
+                                || (enter_replace && has_q2);
+                            let do_all = replace_all_btn.clicked();
+                            if do_replace || do_all {
+                                let ms = find_note_matches_ex(
+                                    body,
+                                    &st.query,
+                                    st.regex_mode,
+                                )
+                                .unwrap_or_default();
+                                if !ms.is_empty() {
+                                    let idx = if do_replace {
+                                        Some(st.match_idx.min(ms.len() - 1))
+                                    } else {
+                                        None
+                                    };
+                                    let n = replace_note_matches(
+                                        body,
+                                        &st.query,
+                                        &st.replace_with,
+                                        st.regex_mode,
+                                        idx,
+                                    );
+                                    if n > 0 {
+                                        st.cached_key = Default::default();
+                                        st.cached_matches = Default::default();
+                                        st.match_idx = st.match_idx
+                                            .min(ms.len().saturating_sub(1));
+                                        st.scroll_pending = true;
+                                        st.navigated = true;
+                                        ui.ctx().request_repaint();
+                                    }
+                                }
+                            }
+                        });
+                    }
                 });
         });
 
@@ -1229,6 +1487,25 @@ pub fn render_editor_view(
             );
             ui.add_space(14.0);
 
+            // Footer info lives at the TOP of the page so the content below
+            // keeps a fixed position when switching 源码/阅读 views (the
+            // bottom footer used to make the page jump while the content
+            // height changed between views).
+            if prefs.show_footer {
+                ui.add_space(4.0);
+                render_editor_footer(
+                    ui,
+                    p,
+                    lang,
+                    layout,
+                    rel_path,
+                    doc.body,
+                    effective_mode,
+                    editor_pane_id(prefs.pane_salt).with("footer_stats_cache"),
+                );
+                ui.add_space(10.0);
+            }
+
             let divider_pad = 12.0;
             let divider_width = 1.0;
             let gap = 2.0 * (divider_pad + ui.spacing().item_spacing.x) + divider_width;
@@ -1320,19 +1597,9 @@ pub fn render_editor_view(
                 });
             });
 
-            if prefs.show_footer {
-                ui.add_space(28.0);
-                render_editor_footer(
-                    ui,
-                    p,
-                    lang,
-                    layout,
-                    rel_path,
-                    doc.body,
-                    effective_mode,
-                    editor_pane_id(prefs.pane_salt).with("footer_stats_cache"),
-                );
-            }
+            // NOTE: the footer already rendered above the two columns
+            // (prefs.show_footer block before the divider) — a second copy
+            // here would duplicate the stats on the same page.
             minimap.map_rect
         });
         remember_size(
@@ -1423,8 +1690,19 @@ pub fn render_editor_view(
                     }
 
                     ui.add_space(16.0);
+                    // The reading view is an editable WYSIWYG editor: same
+                    // pipeline as the source view, but every syntax marker is
+                    // hidden (prefs.md_wysiwyg). The stored file stays markdown.
+                    let prefs = if effective_mode == EditorMode::Read {
+                        EditorPrefs {
+                            md_wysiwyg: true,
+                            ..prefs
+                        }
+                    } else {
+                        prefs
+                    };
                     match effective_mode {
-                        EditorMode::Edit => {
+                        EditorMode::Edit | EditorMode::Read => {
                             let ed_id = if prefs.pane_salt.is_empty() {
                                 egui::Id::unique("krono_md_editor_main")
                             } else {
@@ -2282,42 +2560,21 @@ pub fn render_editor_view(
                                 }
                             }
                         }
-                        EditorMode::Read => {
-                            if let Some(act) = render_markdown_preview(
-                                ui,
-                                p,
-                                lang,
-                                today,
-                                doc.body,
-                                prefs.font_size,
-                                prefs.heading_serif,
-                                resolved_titles,
-                                copied_code_hash,
-                                vault_dir,
-                                image_cache,
-                                embedded_boards,
-                                available_boards,
-                                embedded_notes,
-                                Some(rel_path),
-                            ) {
-                                handle_preview_action(act, &mut actions);
-                            }
-                        }
                         EditorMode::Split => {}
                     }
 
                     if prefs.show_footer && !prefs.zen_mode {
                         ui.add_space(if layout.is_mobile() { 28.0 } else { 40.0 });
                         render_editor_footer(
-                    ui,
-                    p,
-                    lang,
-                    layout,
-                    rel_path,
-                    doc.body,
-                    effective_mode,
-                    editor_pane_id(prefs.pane_salt).with("footer_stats_cache"),
-                );
+                            ui,
+                            p,
+                            lang,
+                            layout,
+                            rel_path,
+                            doc.body,
+                            effective_mode,
+                            editor_pane_id(prefs.pane_salt).with("footer_stats_cache"),
+                        );
                     }
                     ui.add_space(24.0);
                 });
@@ -3035,6 +3292,39 @@ mod tests {
         assert!(find_note_matches_char_ranges("Привет мир", "   ").is_empty());
         let m = find_note_matches_char_ranges("Привет Мир и мир!", "мир");
         assert_eq!(m, vec![(7, 10), (13, 16)]);
+    }
+
+    #[test]
+    fn find_note_matches_ex_supports_regex_mode() {
+        let body = "cat Cat dog\ncats";
+        assert_eq!(
+            find_note_matches_ex(body, "cat", false).unwrap(),
+            vec![(0, 3), (4, 7), (12, 15)]
+        );
+        // Regex mode is case-insensitive but word-boundary aware.
+        assert_eq!(
+            find_note_matches_ex(body, r"\bcat\b", true).unwrap(),
+            vec![(0, 3), (4, 7)]
+        );
+        // Invalid regex surfaces an error instead of panicking.
+        assert!(find_note_matches_ex(body, "([", true).is_err());
+    }
+
+    #[test]
+    fn replace_note_matches_plain_and_regex() {
+        let mut body = String::from("foo foo FOO");
+        assert_eq!(replace_note_matches(&mut body, "foo", "bar", false, Some(0)), 1);
+        assert_eq!(body, "bar foo FOO");
+        // Plain mode is case-insensitive, so "FOO" matches too.
+        assert_eq!(replace_note_matches(&mut body, "foo", "baz", false, None), 2);
+        assert_eq!(body, "bar baz baz");
+
+        let mut body = String::from("2024-01-02 and 2024-03-04");
+        assert_eq!(
+            replace_note_matches(&mut body, r"(\d{4})-(\d{2})-(\d{2})", "$3/$2/$1", true, None),
+            2
+        );
+        assert_eq!(body, "02/01/2024 and 04/03/2024");
     }
 
     #[test]

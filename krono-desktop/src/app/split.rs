@@ -138,7 +138,7 @@ impl KronoApp {
                             dirty: false,
                             external_conflict: false,
                             last_edit_at: None,
-                            editor_mode: EditorMode::Edit,
+                            editor_mode: EditorMode::Read,
                             new_tag_input: String::new(),
                             adding_tag: false,
                             focus_title_next: false,

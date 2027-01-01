@@ -881,7 +881,20 @@ pub fn render_live_table(
 
     let pad_x = (body_sz * 0.68).clamp(6.0, 11.0);
     let pad_y = (body_sz * 0.52).clamp(4.0, 9.0);
-    let avail_w = ui.available_width().max(120.0);
+    // The WYSIWYG code card overhangs the text column by 14 px on each side
+    // (render_chunk.rs, CARD_OVERHANG). Wrap the table in a child UI whose
+    // max_rect is shifted 14 px left and widened by 28 px, so the table and
+    // the code card share the exact same edges while the card keeps its
+    // inner whitespace.
+    const CARD_OVERHANG: f32 = 14.0;
+    let shift_rect = |ui: &Ui| {
+        let mut r = ui.available_rect_before_wrap();
+        r.min.x -= CARD_OVERHANG;
+        r.max.x += CARD_OVERHANG;
+        r
+    };
+    let shifted = shift_rect(ui);
+    let avail_w = shifted.width().max(120.0);
     let min_col_px = (avail_w / (col_count as f32 * 2.1)).clamp(52.0, 110.0);
     let char_w = (body_sz * 0.52).max(4.5);
     let min_widths: Vec<f32> = max_chars
@@ -1213,17 +1226,32 @@ pub fn render_live_table(
             });
     };
 
-    if needs_h_scroll {
-        egui::ScrollArea::horizontal()
-            .id_salt(("live_md_table_scroll", table_id))
-            .show(ui, draw_table);
-    } else {
-        draw_table(ui);
-    }
+    ui.scope_builder(
+        egui::UiBuilder::new()
+            .id_salt(("live_md_table_shift", table_id))
+            .max_rect(shifted)
+            .layout(egui::Layout::top_down(egui::Align::LEFT)),
+        |ui| {
+            if needs_h_scroll {
+                egui::ScrollArea::horizontal()
+                    .id_salt(("live_md_table_scroll", table_id))
+                    .show(ui, draw_table);
+            } else {
+                draw_table(ui);
+            }
+        },
+    );
 
-    // Quick structure actions below table
+    // Quick structure actions below table (kept aligned with the shifted
+    // table edge).
     ui.add_space(4.0);
-    ui.horizontal(|ui| {
+    let actions_rect = shift_rect(ui);
+    ui.scope_builder(
+        egui::UiBuilder::new()
+            .id_salt(("live_md_table_actions_shift", table_id))
+            .max_rect(actions_rect),
+        |ui| {
+            ui.horizontal(|ui| {
         ui.spacing_mut().item_spacing.x = 6.0;
         let add_row_lbl = t3(lang, "+ Строка", "+ Row", "+ 行");
         let add_col_lbl = t3(lang, "+ Столбец", "+ Column", "+ 列");
@@ -1267,11 +1295,13 @@ pub fn render_live_table(
             let new_c = t.col_count();
             t.insert_col(new_c);
             state.editing_cell = Some((0, new_c));
-            state.edit_buf = cell_to_edit_text(t.get_cell(0, new_c));
-            state.focus_requested = true;
-            pending_mutation = true;
-        }
-    });
+                state.edit_buf = cell_to_edit_text(t.get_cell(0, new_c));
+                state.focus_requested = true;
+                pending_mutation = true;
+            }
+            });
+        },
+    );
 
     if esc_pressed {
         state.editing_cell = None;

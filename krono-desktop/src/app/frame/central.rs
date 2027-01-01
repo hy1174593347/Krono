@@ -95,6 +95,9 @@ impl KronoApp {
             md_wikilink_autocomplete: self.config.md_wikilink_autocomplete,
             md_auto_lists: self.config.md_auto_lists,
             md_auto_pairs: self.config.md_auto_pairs,
+            // WYSIWYG (Read view) is decided by the editor mode in
+            // render_editor_view, not by a user toggle.
+            md_wysiwyg: false,
             spellcheck: self.config.editor_spellcheck,
             md_show_toolbar: self.config.md_show_toolbar && !self.zen_mode,
             editor_toolbar_mode: self.config.effective_editor_toolbar_mode(),

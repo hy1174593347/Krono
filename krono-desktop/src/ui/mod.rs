@@ -331,6 +331,10 @@ pub struct EditorPrefs {
     pub md_wikilink_autocomplete: bool,
     pub md_auto_lists: bool,
     pub md_auto_pairs: bool,
+    /// True when this pane renders the WYSIWYG reading view: every markdown
+    /// syntax marker is hidden regardless of caret position. Set by
+    /// render_editor_view from the editor mode; false in Source/Split.
+    pub md_wysiwyg: bool,
     pub spellcheck: bool,
     pub md_show_toolbar: bool,
     #[allow(dead_code)] // Consumed by the selection toolbar in Track 4C.

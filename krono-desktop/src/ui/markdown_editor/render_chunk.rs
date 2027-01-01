@@ -1,6 +1,6 @@
 use super::caret::paint_smooth_caret;
 use super::doc_selection::{doc_selection, set_doc_selection, DocSelection, SegHit};
-use super::layout::{editor_palette_hash, fast_text_hash, word_galley_rects};
+use super::layout::{editor_palette_hash, fast_text_hash, word_galley_rects, wys_block_prefix_len};
 use super::render::{draw_wavy_underline, DeferredToolbarCmd, InlineFmt};
 use super::selection::{
     current_selection_char_range, insert_standalone_block, raw_state_selection_range,
@@ -11,19 +11,22 @@ use super::toolbar::{
     prev_misspelled_span_index, step_popup_selection, toolbar_icon_chip, SpellAltPopupState,
 };
 use super::undo::{doc_undo_id, set_global_cursor_char, UndoHistRef};
-use super::{build_editor_layout_job, swap_selected_lines, ChunkContext};
+use super::{
+    build_editor_layout_job, duplicate_selected_lines, insert_or_update_toc, swap_selected_lines,
+    ChunkContext, WysMode,
+};
 use crate::config::{CustomSlashSnippet, EditorToolbarMode};
 use crate::i18n::{strings, Lang};
 use crate::spellcheck::{extract_spell_spans, SpellChecker, SpellWordSpan};
 use crate::ui::components::icon_button;
-use crate::ui::icons::Icon;
+use crate::ui::icons::{draw_icon, Icon};
 use crate::ui::markdown_assist::{
     apply_slash_replacement, apply_wikilink_replacement, char_to_byte, detect_assist_trigger,
     filter_slash_commands, filter_wikilink_candidates, handle_auto_list_on_enter, handle_auto_pair,
     render_assist_popup, AssistPopupAction, AssistTrigger,
 };
 use crate::ui::motion::with_alpha;
-use crate::ui::theme::{font_body, font_medium, ThemePalette};
+use crate::ui::theme::{font_body, font_medium, font_mono, ThemePalette};
 use crate::ui::{CollectionAction, EditorPrefs, NoteAction, ShellAction, UiAction};
 use eframe::egui;
 use eframe::egui::{pos2, vec2, CornerRadius, CursorIcon, Pos2, Rect, Sense, Stroke, Ui};
@@ -35,6 +38,14 @@ use krono_core::smart_text::{
 };
 use std::collections::HashSet;
 use std::time::Instant;
+
+/// Floating "go to line" prompt state (Ctrl+G), Ferrite/Skrivr parity.
+#[derive(Clone)]
+struct GotoLinePrompt {
+    input: String,
+    total_lines: usize,
+    error: bool,
+}
 
 #[allow(clippy::too_many_arguments)]
 pub fn render_markdown_editor_chunk_ex(
@@ -137,6 +148,9 @@ pub fn render_markdown_editor_chunk_ex(
     let mut word_nav_dir: i8 = 0; // -1 = Ctrl+Left, +1 = Ctrl+Right
     let mut word_nav_select = false;
     let mut alt_move_dir: i8 = 0; // -1 = Alt+Up, +1 = Alt+Down
+    let mut dup_line = false; // Ctrl+Shift+D duplicates the current line(s)
+    let mut run_toc = false; // Ctrl+Shift+U inserts/updates the TOC block
+    let mut goto_line = false; // Ctrl+G opens the go-to-line prompt
     let mut shortcut_fmt: Option<InlineFmt> = None;
     let mut run_smart_cleanup = false;
     let mut run_clean_html_paste = false;
@@ -176,6 +190,7 @@ pub fn render_markdown_editor_chunk_ex(
                             egui::Key::I => shortcut_fmt = Some(InlineFmt::Italic),
                             egui::Key::E => shortcut_fmt = Some(InlineFmt::Code),
                             egui::Key::L => shortcut_fmt = Some(InlineFmt::WikiLink),
+                            egui::Key::G => goto_line = true,
                             _ => continue,
                         }
                     } else if cmd && modifiers.shift && !modifiers.alt {
@@ -191,7 +206,9 @@ pub fn render_markdown_editor_chunk_ex(
                             }
                             egui::Key::M => run_smart_cleanup = true,
                             egui::Key::V => run_clean_html_paste = true,
-                            egui::Key::D => shortcut_fmt = Some(InlineFmt::TodayDate),
+                            egui::Key::D => dup_line = true,
+                            egui::Key::T => shortcut_fmt = Some(InlineFmt::TodayDate),
+                            egui::Key::U => run_toc = true,
                             egui::Key::L => shortcut_fmt = Some(InlineFmt::Task),
                             _ => continue,
                         }
@@ -248,13 +265,19 @@ pub fn render_markdown_editor_chunk_ex(
                 i.events.retain(|ev| {
                     !key_is(ev, egui::Key::ArrowUp) && !key_is(ev, egui::Key::ArrowDown)
                 });
+            } else if dup_line {
+                i.events.retain(|ev| !key_is(ev, egui::Key::D));
+            } else if run_toc {
+                i.events.retain(|ev| !key_is(ev, egui::Key::U));
+            } else if goto_line {
+                i.events.retain(|ev| !key_is(ev, egui::Key::G));
             } else if run_smart_cleanup {
                 i.events.retain(|ev| !key_is(ev, egui::Key::M));
             } else if run_clean_html_paste {
                 i.events.retain(|ev| !key_is(ev, egui::Key::V));
             } else if let Some(fmt) = shortcut_fmt {
                 let target = match fmt {
-                    InlineFmt::TodayDate => egui::Key::D,
+                    InlineFmt::TodayDate => egui::Key::T,
                     InlineFmt::Bold => egui::Key::B,
                     InlineFmt::Italic => egui::Key::I,
                     InlineFmt::Code => egui::Key::E,
@@ -366,6 +389,50 @@ pub fn render_markdown_editor_chunk_ex(
             ui.memory_mut(|m| m.request_focus(editor_id));
             changed = true;
             did_swap_lines = true;
+        }
+    }
+
+    let mut did_dup_line = false;
+    if !did_undo_redo && dup_line {
+        let (sel_a, sel_b) = raw_state_selection_range(ui, editor_id, body);
+        if let Some((next_body, new_a, new_b)) =
+            duplicate_selected_lines(body, sel_a, sel_b)
+        {
+            undo_hist.checkpoint(body, sel_a);
+            *body = next_body;
+            undo_hist.sync_after_mutation(body, new_a);
+            let mut st = egui::TextEdit::load_state(ui.ctx(), editor_id).unwrap_or_default();
+            st.cursor.set_char_range(Some(egui::text::CCursorRange::two(
+                egui::text::CCursor::new(new_a),
+                egui::text::CCursor::new(new_b),
+            )));
+            st.store(ui.ctx(), editor_id);
+            if new_a < new_b {
+                ui.data_mut(|d| d.insert_temp(last_sel_id, (new_a, new_b)));
+            } else {
+                ui.data_mut(|d| d.remove::<(usize, usize)>(last_sel_id));
+            }
+            ui.memory_mut(|m| m.request_focus(editor_id));
+            changed = true;
+            did_dup_line = true;
+        }
+    }
+
+    let mut did_toc = false;
+    if !did_undo_redo && run_toc {
+        let (sel_a, _) = raw_state_selection_range(ui, editor_id, body);
+        if let Some((next_body, caret)) = insert_or_update_toc(body, sel_a) {
+            undo_hist.checkpoint(body, sel_a);
+            *body = next_body;
+            undo_hist.sync_after_mutation(body, caret);
+            let mut st = egui::TextEdit::load_state(ui.ctx(), editor_id).unwrap_or_default();
+            st.cursor.set_char_range(Some(egui::text::CCursorRange::one(
+                egui::text::CCursor::new(caret),
+            )));
+            st.store(ui.ctx(), editor_id);
+            ui.memory_mut(|m| m.request_focus(editor_id));
+            changed = true;
+            did_toc = true;
         }
     }
 
@@ -656,6 +723,84 @@ pub fn render_markdown_editor_chunk_ex(
         }
     }
 
+    // Typora-style Backspace over block markers in the WYSIWYG view: when the
+    // caret sits right after (or inside) a line's block prefix, a single
+    // Backspace deletes the whole prefix instead of peeling it off one
+    // character at a time.
+    if prefs.md_wysiwyg
+        && !modal
+        && had_focus
+        && !composing
+        && !was_popup_open
+        && !was_spell_open
+        && !did_undo_redo
+    {
+        let (sel_a, sel_b) = raw_state_selection_range(ui, editor_id, body);
+        if sel_a == sel_b && sel_a > 0 {
+            // Peek: an event must actually be queued. When the user only has
+            // a selection (no further typing), backspace is NOT consumed here
+            // and egui deletes the selection itself.
+            let bs_pressed = {
+                let events = ui.input(|i| i.events.clone());
+                events.iter().any(|ev| {
+                    matches!(
+                        ev,
+                        egui::Event::Key {
+                            key: egui::Key::Backspace,
+                            pressed: true,
+                            modifiers: egui::Modifiers::NONE,
+                            ..
+                        }
+                    )
+                })
+            };
+            if bs_pressed {
+                let total = body.chars().count();
+                let caret = sel_a.min(total);
+                let caret_byte = body
+                    .char_indices()
+                    .nth(caret)
+                    .map(|(i, _)| i)
+                    .unwrap_or(body.len());
+                let line_start = body[..caret_byte].rfind('\n').map(|p| p + 1).unwrap_or(0);
+                let line_end = body[line_start..]
+                    .find('\n')
+                    .map(|p| line_start + p)
+                    .unwrap_or(body.len());
+                let prefix_len = {
+                    let line = &body[line_start..line_end];
+                    wys_block_prefix_len(line)
+                        .map(|pl| pl.min(line_end - line_start))
+                };
+                if let Some(pl) = prefix_len {
+                    let prefix_end = line_start + pl;
+                    if caret_byte > line_start && caret_byte <= prefix_end {
+                        // Consume the event ONLY now that we know we handle
+                        // it. Otherwise the same Backspace would also reach
+                        // TextEdit and delete a second character (e.g. the
+                        // newline above), eating the previous line's content.
+                        ui.input_mut(|i| {
+                            i.consume_key(egui::Modifiers::NONE, egui::Key::Backspace);
+                        });
+                        let deleted_chars = body[..line_start].chars().count();
+                        let new_caret = caret - deleted_chars;
+                        undo_hist.checkpoint(body, caret);
+                        body.replace_range(line_start..caret_byte, "");
+                        let mut st = egui::TextEdit::load_state(ui.ctx(), editor_id)
+                            .unwrap_or_default();
+                        st.cursor.set_char_range(Some(egui::text::CCursorRange::one(
+                            egui::text::CCursor::new(new_caret),
+                        )));
+                        st.store(ui.ctx(), editor_id);
+                        ui.memory_mut(|m| m.request_focus(editor_id));
+                        undo_hist.sync_after_mutation(body, new_caret);
+                        changed = true;
+                    }
+                }
+            }
+        }
+    }
+
     if focus_body && !modal {
         let mut state = egui::TextEdit::load_state(ui.ctx(), editor_id).unwrap_or_default();
         if state.cursor.char_range().is_none() {
@@ -674,9 +819,20 @@ pub fn render_markdown_editor_chunk_ex(
     let heading_serif = prefs.heading_serif;
     let palette = *p;
     let pal_hash = editor_palette_hash(&palette);
-    let galley_cache_id = editor_id.with("editor_galley_cache");
-    let mut layouter = |ui: &Ui, text: &dyn egui::TextBuffer, wrap_width: f32| {
-        let s_ref = text.as_str();
+    // Per-mode cache ids: each chunk renders one TextEdit, so two modes can
+    // never be displayed at the same time. Keeping the modes on separate ids
+    // means switching 源码/阅读 can never serve a galley that was laid out
+    // with the other mode's syntax hiding, which previously produced a
+    // one-frame jump between views.
+    let galley_cache_id = editor_id.with(if prefs.md_wysiwyg { "editor_galley_cache_wys" } else { "editor_galley_cache_src" });
+    // WYSIWYG reading view: hide every markdown syntax marker; the source
+    // view shows them all. The mode is part of the galley cache key.
+    let wys = if prefs.md_wysiwyg {
+        WysMode::HideAll
+    } else {
+        WysMode::Off
+    };
+    let layout_galley_cached = |ui: &Ui, s_ref: &str, wrap_width: f32| {
         let key = (
             fast_text_hash(s_ref),
             s_ref.len(),
@@ -684,10 +840,11 @@ pub fn render_markdown_editor_chunk_ex(
             font_size.to_bits(),
             heading_serif,
             pal_hash,
+            wys,
         );
         if let Some((cached_key, cached_galley)) = ui.data(|d| {
             d.get_temp::<(
-                (u64, usize, u32, u32, bool, u64),
+                (u64, usize, u32, u32, bool, u64, WysMode),
                 std::sync::Arc<egui::Galley>,
             )>(galley_cache_id)
         }) {
@@ -695,11 +852,155 @@ pub fn render_markdown_editor_chunk_ex(
                 return cached_galley;
             }
         }
-        let job = build_editor_layout_job(s_ref, wrap_width, font_size, heading_serif, &palette);
+        let job =
+            build_editor_layout_job(s_ref, wrap_width, font_size, heading_serif, &palette, wys);
         let galley = ui.fonts_mut(|f| f.layout_job(job));
         ui.data_mut(|d| d.insert_temp(galley_cache_id, (key, galley.clone())));
         galley
     };
+    let mut layouter = |ui: &Ui, text: &dyn egui::TextBuffer, wrap_width: f32| {
+        layout_galley_cached(ui, text.as_str(), wrap_width)
+    };
+
+    // WYSIWYG: render every fenced code block like the split-view preview —
+    // a dark rounded card with a border, a "code"/<language> header strip on
+    // the hidden opening fence row, and a copy button — painted BEFORE the
+    // TextEdit draws so the card sits behind the code text in the same paint
+    // layer. The galley comes from the shared cache, so card edges line up
+    // with the painted rows exactly.
+    let mut wys_copy_btns: Vec<(Rect, String)> = Vec::new();
+    let mut wys_task_boxes: Vec<(Rect, bool)> = Vec::new();
+    if prefs.md_wysiwyg {
+        let blocks = super::code_block_char_ranges(body);
+        let tasks = super::task_line_markers(body);
+        if !blocks.is_empty() || !tasks.is_empty() {
+            let host_rect = ui.available_rect_before_wrap();
+            let wrap = host_rect.width().max(80.0);
+            let galley = layout_galley_cached(ui, body, wrap);
+            // The TextEdit's galley starts exactly at the top of the
+            // available rect (empirically verified), so painted shapes line
+            // up with the text row for row.
+            let galley_top = host_rect.top();
+            let painter = ui.painter();
+
+            // Preview-style task checkboxes: the WYSIWYG marker characters
+            // are hidden, so the square is painted over their position. The
+            // boxes are collected here and painted AFTER the TextEdit so they
+            // always end up on top.
+            for &(idx, done) in &tasks {
+                let char_rect = galley.pos_from_cursor(egui::text::CCursor::new(idx));
+                let side = 15.0;
+                // pos_from_cursor is galley-RELATIVE; anchor to the editor's
+                // left edge like the card painting does.
+                let center = pos2(
+                    host_rect.left() + char_rect.min.x + side * 0.5,
+                    galley_top + char_rect.center().y,
+                );
+                let box_rect = Rect::from_center_size(center, vec2(side, side));
+                wys_task_boxes.push((box_rect, done));
+            }
+
+            if !blocks.is_empty() && !galley.rows.is_empty() {
+                let ranges: Vec<(usize, usize)> =
+                    blocks.iter().map(|(_, a, b)| (*a, *b)).collect();
+                let spans = super::code_block_row_spans(&galley, &ranges);
+                let s = strings(lang);
+                // "Copied" feedback state for the copy buttons.
+                let copied_state = ui
+                    .data(|d| d.get_temp::<(usize, Instant)>(editor_id.with("wys_copied")));
+                let copied_active =
+                    copied_state.map(|(_, t)| t.elapsed().as_secs_f32() < 1.2).unwrap_or(false);
+                if copied_active {
+                    ui.ctx().request_repaint();
+                }
+                for (bi, ((block_lang, a, b), span)) in
+                    blocks.iter().zip(spans.iter()).enumerate()
+                {
+                    let Some((ra, rb)) = *span else { continue };
+                    // The opening fence row is the row right above the first
+                    // content row; it hosts the card header strip.
+                    let Some(fence_row) = ra.checked_sub(1) else { continue };
+                    let head_top = galley_top + galley.rows[fence_row].pos.y;
+                    let head_bot = head_top + galley.rows[fence_row].row.size.y;
+                    let row_bot = galley_top + galley.rows[rb].pos.y
+                        + galley.rows[rb].row.size.y;
+                    // The preview keeps a 14 px inner margin around the code
+                    // text. Instead of indenting the text (which would change
+                    // every caret column), widen the card 14 px on each side
+                    // so the unpainted text column sits 14 px inside it.
+                    // Live tables widen by the same amount (CARD_OVERHANG in
+                    // live_table.rs) so all full-width blocks share the edges.
+                    let card = egui::Rect::from_min_max(
+                        pos2(host_rect.left() - 14.0, head_top - 3.0),
+                        pos2(host_rect.right() + 14.0, row_bot + 10.0),
+                    );
+                    painter.rect_filled(card, CornerRadius::same(8), p.bg_code);
+                    painter.rect_stroke(
+                        card,
+                        CornerRadius::same(8),
+                        Stroke::new(1.0, p.border_hairline),
+                        eframe::egui::epaint::StrokeKind::Inside,
+                    );
+
+                    // Header strip: language label on the left, copy button
+                    // on the right (same look as the preview code card).
+                    let hy = (head_top + head_bot) * 0.5;
+                    let header_lbl = if block_lang.is_empty() {
+                        "code"
+                    } else {
+                        block_lang.as_str()
+                    };
+                    let lg = painter.layout_no_wrap(
+                        header_lbl.to_string(),
+                        font_mono(11.5),
+                        p.text_muted,
+                    );
+                    painter.galley(
+                        pos2(card.left() + 14.0, hy - lg.size().y * 0.5),
+                        lg,
+                        p.text_muted,
+                    );
+
+                    let is_copied = copied_active
+                        && copied_state.map(|(i, _)| i == bi).unwrap_or(false);
+                    let btn_txt = if is_copied { s.copied_btn } else { s.copy_btn };
+                    let fg = if is_copied { p.success } else { p.text_secondary };
+                    let tg =
+                        painter.layout_no_wrap(btn_txt.to_string(), font_medium(11.5), fg);
+                    let bw = tg.size().x + 32.0;
+                    let brect = egui::Rect::from_min_max(
+                        pos2(card.right() - 14.0 - bw, hy - 11.0),
+                        pos2(card.right() - 14.0, hy + 11.0),
+                    );
+                    if ui.rect_contains_pointer(brect) {
+                        painter.rect_filled(brect, CornerRadius::same(5), p.bg_hover);
+                    }
+                    let ir = Rect::from_center_size(
+                        pos2(brect.left() + 11.0, hy),
+                        vec2(12.0, 12.0),
+                    );
+                    draw_icon(
+                        painter,
+                        ir,
+                        if is_copied { Icon::Check } else { Icon::Copy },
+                        fg,
+                    );
+                    painter.galley(
+                        pos2(brect.left() + 20.0, hy - tg.size().y * 0.5),
+                        tg,
+                        fg,
+                    );
+
+                    // The code text itself for the copy action.
+                    let chars: Vec<char> = body.chars().collect();
+                    let code: String = chars[*a..*b.min(&chars.len())].iter().collect();
+                    wys_copy_btns.push((brect, code.trim_end_matches('\n').to_string()));
+                }
+            }
+        }
+        ui.data_mut(|d| d.insert_temp(editor_id.with("wys_copy_btns"), wys_copy_btns));
+        ui.data_mut(|d| d.insert_temp(editor_id.with("wys_task_boxes"), wys_task_boxes));
+    }
 
     let prev_body_opt = ui.data(|d| d.get_temp::<std::sync::Arc<String>>(prev_body_id));
     let prev_body_existed = prev_body_opt.is_some();
@@ -792,16 +1093,143 @@ pub fn render_markdown_editor_chunk_ex(
         }
     }
 
-    let mut output = egui::TextEdit::multiline(body)
+    // WYSIWYG: fence marker lines collapse to a 2 pt sliver, shrinking the
+    // document versus the source view. Compensate with an EXACT pixel height
+    // (the source-view galley height for the same text/width) so the document
+    // height is identical in both views — the footer and scroll position no
+    // longer shift when switching 源码 <-> 阅读. The previous row-count
+    // approximation left a sub-row residual, which showed up as a slight
+    // jitter on every view switch.
+    // Compute the exact source-view height first (before `body` is moved into
+    // the TextEdit builder as a mutable borrow).
+    let mut wys_min_height: Option<f32> = None;
+    if prefs.md_wysiwyg {
+        let wrap = ui.available_size().x.max(80.0);
+        // Mirror the preview's 10 pt gap after each code card (see above).
+        let extra_gap = 10.0_f32 * super::code_block_char_ranges(body).len() as f32;
+        type SrcHKey = (u64, usize, u32, u32, bool, u64);
+        let cache_id = editor_id.with("src_galley_height_cache");
+        let key: SrcHKey = (
+            fast_text_hash(body),
+            body.len(),
+            wrap.to_bits(),
+            font_size.to_bits(),
+            heading_serif,
+            pal_hash,
+        );
+        let src_h: f32 = match ui.data(|d| d.get_temp::<(SrcHKey, f32)>(cache_id)) {
+            Some((k, h)) if k == key => h,
+            _ => {
+                let job = build_editor_layout_job(
+                    body,
+                    wrap,
+                    font_size,
+                    heading_serif,
+                    &palette,
+                    WysMode::Off,
+                );
+                let h = ui.fonts_mut(|f| f.layout_job(job)).size().y;
+                ui.data_mut(|d| d.insert_temp(cache_id, (key, h)));
+                h
+            }
+        };
+        // +8 = the symmetric (0, 4) frame margin above and below the galley.
+        wys_min_height = Some(src_h + 8.0 + extra_gap);
+    }
+
+    let mut te_builder = egui::TextEdit::multiline(body)
         .interactive(!modal)
         .id(editor_id)
         .frame(egui::Frame::NONE)
         .desired_width(f32::INFINITY)
         .desired_rows(desired_rows)
         .margin(egui::Margin::symmetric(0, 4))
-        .layouter(&mut layouter)
-        .show(ui);
+        .layouter(&mut layouter);
+    if let Some(h) = wys_min_height {
+        te_builder = te_builder.min_size(vec2(0.0, h));
+    }
+    let mut output = te_builder.show(ui);
     ui.visuals_mut().text_cursor = prev_cursor_vis;
+
+    // WYSIWYG reading view: paint the preview-style task checkbox squares
+    // over the hidden markers — after the TextEdit so they are never
+    // overdrawn.
+    if prefs.md_wysiwyg {
+        if let Some(boxes) =
+            ui.data(|d| d.get_temp::<Vec<(Rect, bool)>>(editor_id.with("wys_task_boxes")))
+        {
+            let painter = ui.painter();
+            for (box_rect, done) in &boxes {
+                if *done {
+                    painter.rect_filled(*box_rect, CornerRadius::same(4), p.accent);
+                    draw_icon(
+                        painter,
+                        Rect::from_center_size(box_rect.center(), vec2(11.0, 11.0)),
+                        Icon::Check,
+                        p.accent_on_fill,
+                    );
+                } else {
+                    let hovered = ui.rect_contains_pointer(box_rect.expand(4.0));
+                    let fill = if hovered { p.bg_hover } else { p.bg_input };
+                    painter.rect_filled(*box_rect, CornerRadius::same(4), fill);
+                    painter.rect_stroke(
+                        *box_rect,
+                        CornerRadius::same(4),
+                        Stroke::new(1.2, p.border_strong),
+                        eframe::egui::epaint::StrokeKind::Inside,
+                    );
+                }
+            }
+        }
+    }
+
+    // WYSIWYG reading view: a click on a code card's copy button copies the
+    // block's code and shows a brief "copied" confirmation.
+    if prefs.md_wysiwyg && !modal && output.response.clicked() {
+        if let Some(mp) = output.response.interact_pointer_pos() {
+            if let Some(btns) =
+                ui.data(|d| d.get_temp::<Vec<(Rect, String)>>(editor_id.with("wys_copy_btns")))
+            {
+                if let Some((idx, (_r, code))) =
+                    btns.iter().enumerate().find(|(_, (r, _))| r.contains(mp))
+                {
+                    ui.ctx().copy_text(code.clone());
+                    ui.data_mut(|d| {
+                        d.insert_temp(editor_id.with("wys_copied"), (idx, Instant::now()))
+                    });
+                    ui.ctx().request_repaint();
+                }
+            }
+        }
+    }
+
+    // WYSIWYG reading view: clicking on a task line's checkbox glyph toggles
+    // the task (`- [ ]` <-> `- [x]`) even though the glyph covers zero-width
+    // characters. The click zone is the leading ~1.7 row heights of the line.
+    if prefs.md_wysiwyg && !modal && output.response.clicked() {
+        if let Some(mp) = output.response.interact_pointer_pos() {
+            if let Some(updated) =
+                super::wys_toggle_task_at(body, &output.galley, output.galley_pos, mp)
+            {
+                undo_hist.checkpoint(body, 0);
+                let total_after = updated.chars().count();
+                let mut st = egui::TextEdit::load_state(ui.ctx(), editor_id).unwrap_or_default();
+                st.cursor.set_char_range(Some(egui::text::CCursorRange::one(
+                    egui::text::CCursor::new(
+                        st.cursor
+                            .char_range()
+                            .map(|r| r.primary.index.0.min(total_after))
+                            .unwrap_or(total_after),
+                    ),
+                )));
+                st.store(ui.ctx(), editor_id);
+                ui.memory_mut(|m| m.request_focus(editor_id));
+                *body = updated;
+                undo_hist.sync_after_mutation(body, 0);
+                changed = true;
+            }
+        }
+    }
 
     let scroll_to_caret = ui
         .data(|d| d.get_temp::<bool>(editor_id.with("scroll_to_caret")))
@@ -809,7 +1237,13 @@ pub fn render_markdown_editor_chunk_ex(
     if scroll_to_caret {
         ui.data_mut(|d| d.remove::<bool>(editor_id.with("scroll_to_caret")));
     }
-    if did_undo_redo || did_swap_lines || word_nav_dir != 0 || word_del_dir != 0 || scroll_to_caret
+    if did_undo_redo
+        || did_swap_lines
+        || did_dup_line
+        || did_toc
+        || word_nav_dir != 0
+        || word_del_dir != 0
+        || scroll_to_caret
     {
         if let Some(cr) = output.state.cursor.char_range() {
             let caret_rect = output
@@ -1809,6 +2243,112 @@ pub fn render_markdown_editor_chunk_ex(
     } else if previous.is_some() {
         ui.data_mut(|d| d.remove::<Rect>(rect_id));
     }
+
+    // Go-to-line prompt (Ctrl+G), Ferrite/Skrivr parity. Line numbers are
+    // relative to the rendered slice, which equals the whole document for
+    // non-chunked notes.
+    let goto_prompt_id = editor_id.with("goto_prompt");
+    let mut goto_just_opened = false;
+    if goto_line && !modal {
+        let cursor_c = raw_state_selection_range(ui, editor_id, body).0;
+        let cur_line = body[..char_to_byte(body, cursor_c)].matches('\n').count() + 1;
+        let total_lines = body.lines().count().max(1);
+        ui.data_mut(|d| {
+            d.insert_temp(
+                goto_prompt_id,
+                GotoLinePrompt {
+                    input: cur_line.to_string(),
+                    total_lines,
+                    error: false,
+                },
+            )
+        });
+        goto_just_opened = true;
+    }
+    if let Some(mut gp) = ui.data(|d| d.get_temp::<GotoLinePrompt>(goto_prompt_id)) {
+        let mut submit = false;
+        let mut cancel = false;
+        egui::Area::new(goto_prompt_id)
+            .order(egui::Order::Foreground)
+            .anchor(egui::Align2::CENTER_TOP, [0.0, 96.0])
+            .show(ui.ctx(), |ui| {
+                let stroke_col = if gp.error {
+                    p.danger
+                } else {
+                    p.border_subtle
+                };
+                egui::Frame::NONE
+                    .fill(p.bg_elevated)
+                    .stroke(Stroke::new(1.0, stroke_col))
+                    .corner_radius(CornerRadius::same(10))
+                    .shadow(p.shadow_floating)
+                    .inner_margin(egui::Margin::symmetric(10, 8))
+                    .show(ui, |ui| {
+                        ui.horizontal(|ui| {
+                            let hint = match lang {
+                                Lang::Ru => format!("Строка (1–{})", gp.total_lines),
+                                Lang::Zh => format!("行号 (1–{})", gp.total_lines),
+                                Lang::En => format!("Go to line (1–{})", gp.total_lines),
+                            };
+                            ui.label(
+                                egui::RichText::new(hint)
+                                    .font(font_body(12.5))
+                                    .color(p.text_muted),
+                            );
+                            let resp = ui.add(
+                                egui::TextEdit::singleline(&mut gp.input)
+                                    .id(goto_prompt_id.with("input"))
+                                    .desired_width(80.0)
+                                    .font(font_body(13.0))
+                                    .text_color(p.text_primary),
+                            );
+                            if resp.has_focus() {
+                                if ui.input(|i| i.key_pressed(egui::Key::Enter)) {
+                                    submit = true;
+                                    cancel = true;
+                                } else if ui.input(|i| i.key_pressed(egui::Key::Escape)) {
+                                    cancel = true;
+                                }
+                            }
+                        });
+                    });
+            });
+        if goto_just_opened {
+            ui.memory_mut(|m| m.request_focus(goto_prompt_id.with("input")));
+        }
+        if submit {
+            match gp.input.trim().parse::<usize>() {
+                Ok(n) if n >= 1 => {
+                    let target_line = n.min(gp.total_lines);
+                    let mut idx = 0usize;
+                    for (i, seg) in body.split_inclusive('\n').enumerate() {
+                        if i + 1 >= target_line {
+                            break;
+                        }
+                        idx += seg.chars().count();
+                    }
+                    let mut st =
+                        egui::TextEdit::load_state(ui.ctx(), editor_id).unwrap_or_default();
+                    st.cursor.set_char_range(Some(egui::text::CCursorRange::one(
+                        egui::text::CCursor::new(idx.min(body.chars().count())),
+                    )));
+                    st.store(ui.ctx(), editor_id);
+                    ui.data_mut(|d| {
+                        d.insert_temp(editor_id.with("scroll_to_caret"), true)
+                    });
+                    ui.memory_mut(|m| m.request_focus(editor_id));
+                    changed = true;
+                }
+                _ => gp.error = true,
+            }
+        }
+        if cancel {
+            ui.data_mut(|d| d.remove::<GotoLinePrompt>(goto_prompt_id));
+        } else {
+            ui.data_mut(|d| d.insert_temp(goto_prompt_id, gp));
+        }
+    }
+
     if changed && is_chunked {
         ui.data_mut(|d| d.insert_temp(doc_editor_id.with("chunk_discrete_edit"), true));
     }

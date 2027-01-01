@@ -422,15 +422,8 @@ pub(super) fn render_sidebar_contents(
                 actions.push(ShellAction::OpenSidebarModule(SidebarModule::Git).into());
             }
         }
-        if space_row(
-            ui,
-            "mod_trash",
-            Icon::Trash,
-            s.sb_module_trash,
-            view_mode == ViewMode::Trash,
-        ) {
-            actions.push(ShellAction::OpenSidebarModule(SidebarModule::Trash).into());
-        }
+        // The Trash module moved to the pinned footer (Explorer-style
+        // icon button in the bottom-left corner) — see section 5 below.
     }
     }
 
@@ -701,6 +694,20 @@ pub(super) fn render_sidebar_contents(
     ui.with_layout(egui::Layout::bottom_up(egui::Align::LEFT), |ui| {
         ui.add_space(2.0);
         ui.horizontal(|ui| {
+            // Trash shortcut: an Explorer-style icon button pinned to the
+            // bottom-left corner of the sidebar footer (moved here from the
+            // module list above).
+            if icon_button(
+                ui,
+                p,
+                Icon::Trash,
+                s.sb_module_trash,
+                view_mode == ViewMode::Trash,
+            )
+            .clicked()
+            {
+                actions.push(ShellAction::OpenSidebarModule(SidebarModule::Trash).into());
+            }
             let sync_col = p.text_secondary;
             let max_sync_w = (ui.available_width() - right_controls_w).max(22.0);
             let show_sync_text = max_sync_w >= 44.0;
