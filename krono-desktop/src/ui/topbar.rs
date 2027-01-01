@@ -1618,8 +1618,17 @@ fn render_recent_tabs_bar(
                         let is_pinned = tab.pinned;
                         let can_split =
                             matches!(tab.target, NavTarget::Note(_) | NavTarget::Collection(_));
+                        let tab_menu_w = crate::ui::components::ctx_menu_content_width(
+                            ui,
+                            &[
+                                if is_pinned { s.tab_ctx_unpin } else { s.tab_ctx_pin },
+                                s.tab_ctx_open_right,
+                                s.tab_ctx_close,
+                            ],
+                        );
                         resp.context_menu(|ui| {
-                            ui.set_min_width(160.0);
+                            ui.set_min_width(tab_menu_w);
+                            ui.set_max_width(tab_menu_w);
                             let pin_lbl = if is_pinned {
                                 s.tab_ctx_unpin
                             } else {

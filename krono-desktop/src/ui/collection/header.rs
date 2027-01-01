@@ -205,7 +205,6 @@ pub(super) fn render_collection_header(
                     .id(gid_pop)
                     .close_behavior(PopupCloseBehavior::CloseOnClickOutside)
                     .show(|ui| {
-                        ui.set_min_width(160.0);
                         for (cid, cname) in opts {
                             let sel = cid == current_gid;
                             if crate::ui::components::context_menu_row(
@@ -283,7 +282,6 @@ pub(super) fn render_collection_header(
                     .id(sort_pop)
                     .close_behavior(PopupCloseBehavior::CloseOnClickOutside)
                     .show(|ui| {
-                        ui.set_min_width(170.0);
                         let manual_lbl = s.col_manual_order;
                         if crate::ui::components::context_menu_row(
                             ui,
@@ -744,7 +742,6 @@ pub(super) fn render_media_collection_header(
                 .id(genre_pop)
                 .close_behavior(PopupCloseBehavior::CloseOnClickOutside)
                 .show(|ui| {
-                    ui.set_min_width(160.0);
                     egui::ScrollArea::vertical()
                         .max_height(260.0)
                         .show(ui, |ui| {

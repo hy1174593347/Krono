@@ -1457,6 +1457,25 @@ pub fn styled_text_input(
     resp
 }
 
+/// Measure the natural width of a set of context-menu labels: widest text
+/// plus the row's fixed icon gutter and right padding. Menus built from
+/// context_menu_row should clamp themselves to this width so they hug their
+/// content instead of filling the default Area width.
+pub fn ctx_menu_content_width<S: AsRef<str>>(ctx: &Ui, labels: &[S]) -> f32 {
+    let mut text_w = 0.0_f32;
+    for label in labels {
+        let g = ctx.fonts_mut(|f| {
+            f.layout_no_wrap(
+                label.as_ref().to_string(),
+                font_medium(12.5),
+                egui::Color32::WHITE,
+            )
+        });
+        text_w = text_w.max(g.size().x);
+    }
+    (40.0 + text_w).clamp(90.0, 420.0)
+}
+
 pub fn context_menu_row(
     ui: &mut Ui,
     p: &ThemePalette,
@@ -1464,7 +1483,14 @@ pub fn context_menu_row(
     label: &str,
     danger: bool,
 ) -> Response {
-    let w = ui.available_width().max(132.0);
+    // Size the row to its text content so every menu built from these rows
+    // auto-fits its widest label. The galley is measured with the same font
+    // the row paints with (font_medium(12.5)); colour does not affect width.
+    let text_galley = ui.fonts_mut(|f| {
+        f.layout_no_wrap(label.to_string(), font_medium(12.5), egui::Color32::WHITE)
+    });
+    let content_w = 28.0 + text_galley.size().x + 12.0;
+    let w = content_w.clamp(64.0, ui.available_width());
     let (rect, resp) = ui.allocate_exact_size(vec2(w, 28.0), Sense::click());
     let hov_t = anim_bool_eased(ui.ctx(), resp.id.with("hov"), resp.hovered(), 0.09);
 
@@ -1486,12 +1512,9 @@ pub fn context_menu_row(
         Rect::from_center_size(pos2(rect.left() + 14.0, rect.center().y), vec2(13.5, 13.5));
     draw_icon(ui.painter(), icon_r, icon, fg);
 
-    let galley = ui
-        .painter()
-        .layout_no_wrap(label.to_string(), font_medium(12.5), fg);
     ui.painter().galley(
-        pos2(rect.left() + 28.0, rect.center().y - galley.size().y * 0.5),
-        galley,
+        pos2(rect.left() + 28.0, rect.center().y - text_galley.size().y * 0.5),
+        text_galley,
         fg,
     );
 

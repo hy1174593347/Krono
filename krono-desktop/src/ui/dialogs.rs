@@ -943,6 +943,9 @@ fn render_modal_backdrop(
 ) {
     let screen = ctx.viewport_rect();
     let max_alpha = if p.is_dark { 135.0 } else { 75.0 };
+    // One-frame shield: when a menu item opened this modal, the click that
+    // opened it must not instantly dismiss the backdrop it reveals.
+    let shielded = crate::ui::take_skip_backdrop_clicks(ctx);
     egui::Area::new(egui::Id::unique(id))
         .order(egui::Order::Middle)
         .fixed_pos(screen.min)
@@ -953,7 +956,7 @@ fn render_modal_backdrop(
                 CornerRadius::ZERO,
                 Color32::from_rgba_unmultiplied(0, 0, 0, (max_alpha * anim_t).round() as u8),
             );
-            if resp.clicked() {
+            if !shielded && resp.clicked() {
                 on_dismiss();
             }
         });

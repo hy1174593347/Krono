@@ -106,8 +106,29 @@ pub(super) fn render_entry_row_with_menu_kb(
     if resp.clicked() {
         entry.push_open(actions);
     }
+    let menu_labels: Vec<String> = {
+        let mut v = vec![
+            s.open_btn.to_string(),
+            s.sidebar_ctx_open_right.to_string(),
+            s.sidebar_ctx_open_float.to_string(),
+            s.rename_btn.to_string(),
+            s.duplicate_btn.to_string(),
+            s.action_export_pdf.to_string(),
+            s.action_export_md.to_string(),
+            s.delete_btn.to_string(),
+            if entry.pinned() {
+                s.unpin_note_btn.to_string()
+            } else {
+                s.pin_note_btn.to_string()
+            },
+        ];
+        v.retain(|l| !l.is_empty());
+        v
+    };
+    let menu_w = crate::ui::components::ctx_menu_content_width(ui, &menu_labels);
     resp.context_menu(|ui| {
-        ui.set_min_width(164.0);
+        ui.set_min_width(menu_w);
+        ui.set_max_width(menu_w);
         ui.spacing_mut().item_spacing.y = 2.0;
         if context_menu_row(ui, p, entry.icon(false), s.open_btn, false).clicked() {
             entry.push_open(actions);

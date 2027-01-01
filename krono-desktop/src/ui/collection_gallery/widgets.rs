@@ -78,7 +78,6 @@ pub(crate) fn render_gallery_sort_picker(
         .id(pop_id)
         .close_behavior(egui::PopupCloseBehavior::CloseOnClickOutside)
         .show(|ui| {
-            ui.set_min_width(170.0);
             for (opt, label) in choices {
                 let active = state.sort == opt;
                 if crate::ui::components::context_menu_row(

@@ -177,7 +177,6 @@ impl KronoApp {
             embedded_notes: &embedded_notes,
             available_boards: &available_boards,
         };
-        crate::ui::set_frame_modal_open(ctx, self.is_any_modal_open());
         self.render_central_workspace(root_ui, ctx, &cctx, &mut actions);
 
         // 6. Overlay Drawers for Compact & Mobile viewports (AFTER CentralPanel)
@@ -198,8 +197,49 @@ impl KronoApp {
             self.refresh_document_derivations();
         }
 
+        // 6b. Handle sidebar/panel actions immediately: the subfolder dialog
+        // state lives on the app and is rendered by the overlay layer in step
+        // 7 of THIS frame, so actions must be applied before the overlays run
+        // (previously they waited until the end of the frame, which lost the
+        // same-frame click interaction with the popup menu that queued them).
+        if !actions.is_empty() {
+            let actions = std::mem::take(&mut actions)
+                .into_iter()
+                .map(|action| {
+                    if action.is_document_scoped() {
+                        if let Some(path) = self.main_action_path(&action) {
+                            return action
+                                .bind_to_document(crate::ui::actions::ActionPane::Main, path);
+                        }
+                    }
+                    action
+                })
+                .collect::<Vec<_>>();
+            self.handle_actions(ctx, actions);
+        }
+
+        // 6c. The menu item that opens a modal was clicked while the pointer
+        // was over the popup; that same click must not immediately land on
+        // the freshly rendered full-screen modal backdrop and dismiss it.
+        // Skip one frame of backdrop click handling.
+        if self.modals.create_subfolder_parent.is_some() {
+            crate::ui::skip_modal_backdrop_clicks(ctx);
+        }
+
         // 7. Modals, Overlays & Wikilink Peek
         self.render_frame_overlays(ctx, &palette, lang, today, &available_boards, &mut actions);
+
+        // The modal flag must be computed AFTER the overlay layer: blocking
+        // dialogs (create-item modal, subfolder dialog, ...) open during step 7,
+        // and a stale "false" flag makes the editor swallow keyboard input
+        // (Escape) before the dialog can close it.
+        crate::ui::set_frame_modal_open(ctx, self.is_any_modal_open());
+
+        // 7b. Handle actions produced by the modal layer immediately: dialogs
+        // are rendered here, so their results must not wait an extra frame.
+        if !actions.is_empty() {
+            self.handle_actions(ctx, std::mem::take(&mut actions));
+        }
 
         // 8. Animated Toasts
         self.render_toasts_chrome(ctx, &palette);

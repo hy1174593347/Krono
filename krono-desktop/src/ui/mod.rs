@@ -60,6 +60,25 @@ pub fn set_frame_modal_open(ctx: &eframe::egui::Context, open: bool) {
     ctx.data_mut(|d| d.insert_temp(eframe::egui::Id::unique("krono_frame_modal_open"), open));
 }
 
+/// One-frame shield: modal backdrops ignore pointer clicks on this frame.
+/// A menu item that opens a modal is clicked while the pointer is over the
+/// popup; without the shield that same click lands on the full-screen backdrop
+/// that appears in the very next frame and instantly dismisses the dialog.
+pub fn skip_modal_backdrop_clicks(ctx: &eframe::egui::Context) {
+    ctx.data_mut(|d| d.insert_temp(eframe::egui::Id::unique("krono_skip_backdrop_click"), true));
+}
+
+pub fn take_skip_backdrop_clicks(ctx: &eframe::egui::Context) -> bool {
+    let id = eframe::egui::Id::unique("krono_skip_backdrop_click");
+    let active = ctx.data(|d| d.get_temp::<bool>(id)).unwrap_or(false);
+    if active {
+        ctx.data_mut(|d| {
+            d.insert_temp(id, false);
+        });
+    }
+    active
+}
+
 pub fn is_frame_modal_open(ctx: &eframe::egui::Context) -> bool {
     ctx.data(|d| d.get_temp::<bool>(eframe::egui::Id::unique("krono_frame_modal_open")))
         .unwrap_or(false)
