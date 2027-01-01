@@ -189,6 +189,7 @@ fn test_editor_prefs() -> EditorPrefs {
         md_show_minimap: false,
         md_slash_trigger: crate::config::SlashTrigger::Slash,
         zen_mode: false,
+        md_wysiwyg: false,
         pane_salt: "",
     }
 }

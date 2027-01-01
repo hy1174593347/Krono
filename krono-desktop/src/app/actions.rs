@@ -107,6 +107,7 @@ impl KronoApp {
             }
             UiAction::Collection(_) => self.active_collection.path.as_deref(),
             UiAction::Canvas(_) => self.active_canvas.path.as_deref(),
+            UiAction::Mindmap(_) => self.active_mindmap.path.as_deref(),
             UiAction::Storyboard(_) => self.active_storyboard.path.as_deref(),
             _ => None,
         }
@@ -121,6 +122,7 @@ impl KronoApp {
             UiAction::Note(_)
             | UiAction::Collection(_)
             | UiAction::Canvas(_)
+            | UiAction::Mindmap(_)
             | UiAction::Storyboard(_) => self.main_action_path(action) == Some(target_path),
             _ if action.is_document_scoped() => self.main_action_path(action) == Some(target_path),
             _ => true,
@@ -143,6 +145,7 @@ impl KronoApp {
                 UiAction::Task(a) => self.handle_task_action(ctx, a),
                 UiAction::Collection(a) => self.handle_collection_action(ctx, a),
                 UiAction::Canvas(a) => self.handle_canvas_action(ctx, a),
+                UiAction::Mindmap(a) => self.handle_mindmap_action(a),
                 UiAction::Storyboard(a) => self.handle_storyboard_action(a),
                 UiAction::English(a) => self.handle_english_action(a),
                 UiAction::Vault(a) => self.handle_vault_action(ctx, a),

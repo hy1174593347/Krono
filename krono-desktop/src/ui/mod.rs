@@ -39,6 +39,7 @@ pub mod live_table;
 pub mod markdown_assist;
 pub mod markdown_editor;
 pub mod markdown_preview;
+pub mod mindmap;
 pub mod mobile_nav;
 pub mod motion;
 pub mod scratchpad;
@@ -119,6 +120,7 @@ pub enum ViewMode {
     Board,
     Graph,
     Overview,
+    Mindmap,
     Collection,
     Canvas,
     Storyboard,
@@ -402,6 +404,7 @@ pub struct TopbarDocContext<'a> {
     pub collection_view: CollectionViewKind,
     pub active_canvas_path: Option<&'a str>,
     pub canvas_title: &'a str,
+    pub mindmap_title: &'a str,
     pub notes: &'a [krono_core::note::NoteMeta],
     pub collections: &'a [crate::storage::index::CollectionMeta],
 }

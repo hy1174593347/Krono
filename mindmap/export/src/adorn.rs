@@ -1,0 +1,979 @@
+//! 附加物几何：关系线、外框、专区、概要、标注。编号由布局层产出（Placed.numbering），这里不再计算。
+//!
+//! 关系线、标注和概要复用布局坐标。本模块在
+//! 已有布局结果之上，按 docs/format/06 §3 的规则把它们的显示几何算
+//! 出来，供 SVG/位图/PDF 渲染共用。所有几何都标注了依据；标注「推断」的
+//! 部分是没有用原版样本核对过的近似（括号形状等）。
+//!
+//! 只读文档与布局结果，不修改任何东西。
+
+use mm_layout::{
+    Boundary, Color, Kind, LegendDraw, Placed, Rect, Shape, SheetLayout, Side, TextMeasurer,
+    TopicStyle,
+};
+use mm_model::{Document, TopicKey};
+use serde_json::Value;
+use std::collections::HashMap;
+use std::fmt::Write;
+
+/// 一条要画的关系线。
+#[derive(Clone, Debug)]
+pub struct RelDraw {
+    /// 联系在文件里的 id（桌面拖动控制点时回写给引擎）。
+    pub id: String,
+    /// SVG path 的 `d`，布局坐标系。
+    pub d: String,
+    pub pattern: mm_layout::LinePattern,
+    pub arrows: Vec<Vec<(f32, f32)>>,
+    pub caption: Option<Rect>,
+    pub stroke: Color,
+    pub width: f32,
+    /// 标题文字与中点坐标（曲线 t=0.5 处）。
+    pub title: Option<(f32, f32, String)>,
+    pub title_size: f32,
+    pub title_color: Color,
+    /// 参与画布尺寸计算的包围盒（含控制点）。
+    pub bounds: Rect,
+    /// 起点端/终点端锚点（主题中心，布局坐标）。W8 追加：拖动控制点换算需要。
+    pub end1: (f32, f32),
+    pub end2: (f32, f32),
+    /// 两端控制点的绝对位置（布局坐标；无控制点时退化为连线三分点）。
+    pub ctrl1: (f32, f32),
+    pub ctrl2: (f32, f32),
+    /// 跨过别的联系的小弧，一律画实线。没有跳线时为空。
+    pub jumps: String,
+    /// 起点、终点旁边的字，画法和标题一样。
+    pub end_texts: Vec<(String, Rect)>,
+    /// 笔记和小圆点的圆心。
+    pub note: Option<(String, (f32, f32))>,
+}
+
+/// 一个概要：括号 + 概要主题节点。
+#[derive(Clone, Debug)]
+pub struct SummaryDraw {
+    /// 括号路径（SVG path 的 `d`）。
+    pub brace_d: String,
+    pub stroke: Color,
+    pub stroke_width: f32,
+    /// 概要主题，按普通主题画法渲染。
+    pub node: Placed,
+    pub bounds: Rect,
+}
+
+/// 一个标注主题及其指向父主题的引线。
+#[derive(Clone, Debug)]
+pub struct CalloutDraw {
+    pub node: Placed,
+    /// 从标注边缘指向父主题中心的引线两端。
+    pub tail: ((f32, f32), (f32, f32)),
+    pub tail_color: Color,
+}
+
+/// 一个要画的专区（P1 #202，W8）。
+/// 几何依据 docs/observed/02 §6：区域体即 position/size（布局坐标，未经原版确认，
+/// 与本仓库导出裁切同一约定）；标题贴在体上方，高出体 34、左边与体差 1，
+/// 文字在标题框内左对齐、左缩进 10。折叠的专区照常画体（成员被布局隐藏，
+/// 专区容器本身不消失，与 zone.fold 命令「只写折叠值」的语义一致）。
+#[derive(Clone, Debug)]
+pub struct ZoneDraw {
+    pub id: String,
+    /// 区域体矩形（布局坐标）。
+    pub body: Rect,
+    /// 填充色与不透明度（0-1）。默认 #ffffff33（§5.5.3）。
+    pub fill: (Color, f32),
+    pub stroke: Color,
+    pub stroke_width: f32,
+    pub dashed: bool,
+    /// 标题文本、文字基线起点与文件里写明的颜色。标题框在体上方 TITLE_HEIGHT 高。
+    /// 没写颜色时由 `mm_layout::Backdrop::zone_title` 挑。
+    pub title: Option<(f32, f32, String, Option<Color>)>,
+    /// 标题框矩形（用于桌面命中：点在标题上也算命中专区）。
+    pub title_rect: Option<Rect>,
+}
+
+/// 专区标题露出高度（docs/observed/02 §6：区域整体高 = 体高 + 34）。
+pub const ZONE_TITLE_HEIGHT: f32 = 34.0;
+
+/// 一张画布的附加物计算结果与如实统计。
+#[derive(Clone, Debug, Default)]
+pub struct Adornments {
+    pub relationships: Vec<RelDraw>,
+    /// 外框，几何见 `mm_layout::Boundary`。
+    pub boundaries: Vec<Boundary>,
+    /// 专区，按文件数组顺序（arrange* 命令排序后的层序，末尾最上层）。
+    pub zones: Vec<ZoneDraw>,
+    /// 数据不合法（缺 position/size、宽高非正）而没有画出的专区个数。
+    pub skipped_zones: usize,
+    pub summaries: Vec<SummaryDraw>,
+    pub callouts: Vec<CalloutDraw>,
+    /// 标记图例（#263）。
+    pub legend: Option<LegendDraw>,
+    /// 画出来的关系线条数与其中带标题的条数。
+    pub rendered_relationships: usize,
+    pub rendered_relationship_titles: usize,
+    /// 因为端点缺失或端点是本软件不认识的对象而没有画出的条数。
+    pub skipped_relationships: usize,
+    pub skipped_relationship_titles: usize,
+    /// 概要/标注/外框因为范围或数据不合法而没有画出的个数。
+    pub skipped_summaries: usize,
+    pub skipped_callouts: usize,
+    pub skipped_boundaries: usize,
+}
+
+impl Adornments {
+    /// 附加物是否为空（没有任何需要画的东西）。
+    pub fn is_empty(&self) -> bool {
+        self.relationships.is_empty()
+            && self.boundaries.is_empty()
+            && self.zones.is_empty()
+            && self.summaries.is_empty()
+            && self.callouts.is_empty()
+            && self.legend.is_none()
+    }
+
+    /// 附加物在布局坐标系里的包围盒（用于扩展画布尺寸）。
+    pub fn bounds(&self) -> Option<Rect> {
+        let mut acc: Option<Rect> = None;
+        let mut grow = |r: Rect| {
+            acc = Some(match acc {
+                Some(a) => union(a, r),
+                None => r,
+            });
+        };
+        for rel in &self.relationships {
+            grow(rel.bounds);
+        }
+        for b in &self.boundaries {
+            grow(b.bounds());
+        }
+        for z in &self.zones {
+            grow(z.body);
+            if let Some(title_rect) = z.title_rect {
+                grow(title_rect);
+            }
+        }
+        for s in &self.summaries {
+            grow(s.bounds);
+        }
+        for c in &self.callouts {
+            grow(c.node.rect);
+        }
+        if let Some(legend) = &self.legend {
+            grow(legend.body);
+        }
+        acc
+    }
+}
+
+fn union(a: Rect, b: Rect) -> Rect {
+    let x = a.x.min(b.x);
+    let y = a.y.min(b.y);
+    Rect {
+        x,
+        y,
+        w: (a.x + a.w).max(b.x + b.w) - x,
+        h: (a.y + a.h).max(b.y + b.h) - y,
+    }
+}
+
+fn union_opt(a: Option<Rect>, b: Rect) -> Rect {
+    match a {
+        Some(u) => union(u, b),
+        None => b,
+    }
+}
+
+const FALLBACK_STYLE_FONT: f32 = 14.0;
+
+/// 计算一张画布的全部附加物。
+///
+/// * `style_of` 按主题键给出解析好的样式（会话层用 `mm_style::resolve` 提供）。
+///   查不到样式时按 docs/format/06 §2.3 的兜底字号 14 与圆角矩形处理。
+pub fn adorn_sheet(
+    doc: &Document,
+    sheet: usize,
+    layout: &SheetLayout,
+    measurer: &dyn TextMeasurer,
+    style_of: &dyn Fn(TopicKey) -> Option<TopicStyle>,
+) -> Adornments {
+    let mut out = Adornments::default();
+    let Some(sheet_obj) = doc.sheets().get(sheet) else {
+        return out;
+    };
+    // 主题键 → 布局节点下标。
+    let mut at: HashMap<TopicKey, usize> = HashMap::with_capacity(layout.nodes.len());
+    for (i, node) in layout.nodes.iter().enumerate() {
+        at.insert(node.topic, i);
+    }
+
+    compute_relationships(sheet_obj, layout, &mut out);
+    compute_zones(sheet_obj, &mut out);
+    out.boundaries = layout.boundaries.clone();
+    out.skipped_boundaries = layout.skipped_boundaries;
+    // 逐主题计算外框、概要、标注、编号。显式栈，不用递归。
+    let mut stack = vec![sheet_obj.root];
+    while let Some(key) = stack.pop() {
+        let Some(topic) = doc.topic(key) else {
+            continue;
+        };
+        for &child in topic.children() {
+            stack.push(child);
+        }
+        let Some(&pi) = at.get(&key) else {
+            continue;
+        };
+        let cx = AuxCtx {
+            doc,
+            layout,
+            at: &at,
+            measurer,
+            style_of,
+        };
+        summaries_for(&cx, key, topic, pi, &mut out);
+        callouts_for(&cx, key, pi, &mut out);
+    }
+    // 图例属于整张画布：分支导出（布局根不是画布中心主题）时 legend_layout 不给结果。
+    out.legend = mm_layout::legend_layout(doc, sheet, layout, measurer);
+    out
+}
+
+// ---- 专区（P1 #202）----
+
+fn compute_zones(sheet: &mm_model::Sheet, out: &mut Adornments) {
+    let Some(zones) = sheet.extra.get("zones").and_then(Value::as_array) else {
+        return;
+    };
+    for zone in zones {
+        let Some(obj) = zone.as_object() else {
+            out.skipped_zones += 1;
+            continue;
+        };
+        let id = obj
+            .get("id")
+            .and_then(Value::as_str)
+            .unwrap_or_default()
+            .to_string();
+        let pos = obj.get("position").and_then(Value::as_object);
+        let size = obj.get("size").and_then(Value::as_object);
+        let xywh = pos.zip(size).and_then(|(p, s)| {
+            let x = p.get("x")?.as_f64()?;
+            let y = p.get("y")?.as_f64()?;
+            let w = s.get("width")?.as_f64()?;
+            let h = s.get("height")?.as_f64()?;
+            (x.is_finite()
+                && y.is_finite()
+                && w.is_finite()
+                && h.is_finite()
+                && w > 0.0
+                && h > 0.0
+                && x.abs() <= 1e7
+                && y.abs() <= 1e7)
+                .then_some((x as f32, y as f32, w as f32, h as f32))
+        });
+        let Some((x, y, w, h)) = xywh else {
+            out.skipped_zones += 1;
+            continue;
+        };
+        // 样式（docs/format/03 §5.5.3：边框 #000000/1/solid、填充 #ffffff33、
+        // 文字 inherited——实测标题为深色，按 #333333 近似，未经原版确认）。
+        let props = obj.get("style").and_then(|s| s.get("properties"));
+        let prop_str = |keys: &[&str]| -> Option<&str> {
+            keys.iter()
+                .find_map(|k| props.and_then(|p| p.get(*k)).and_then(Value::as_str))
+        };
+        let fill_color = prop_str(&["svg:fill", "fillColor"])
+            .and_then(Color::parse)
+            .unwrap_or(Color::rgb(0xff, 0xff, 0xff));
+        let fill_opacity = prop_str(&["svg:opacity", "fillOpacity"])
+            .and_then(|s| s.parse::<f32>().ok())
+            .filter(|v| v.is_finite())
+            .unwrap_or(0.2)
+            .clamp(0.0, 1.0);
+        let stroke = prop_str(&["line-color", "lineColor", "svg:stroke"])
+            .and_then(Color::parse)
+            .unwrap_or(Color::BLACK);
+        let stroke_width = prop_str(&["line-width", "lineWidth", "svg:stroke-width"])
+            .and_then(|s| s.trim_end_matches("pt").parse::<f32>().ok())
+            .filter(|v| v.is_finite() && *v > 0.0 && *v <= 40.0)
+            .unwrap_or(1.0);
+        let dashed = matches!(
+            prop_str(&["line-pattern", "linePattern"]),
+            Some("dash") | Some("dot") | Some("dashdot")
+        );
+        let body = Rect { x, y, w, h };
+        let title_text = obj
+            .get("title")
+            .and_then(Value::as_str)
+            .filter(|t| !t.is_empty())
+            .map(str::to_string);
+        let (title, title_rect) = match title_text {
+            Some(text) => {
+                // 标题框：体上方、左边与体差 1、宽按文字估算（下限 44，
+                // 上限不裁——文字如实完整显示，框宽只是背景范围）。
+                let text_color = prop_str(&["fo:color", "textColor"]).and_then(Color::parse);
+                let est_w = (text.chars().count() as f32 * 14.0 + 20.0).max(44.0);
+                let tr = Rect {
+                    x: x + 1.0,
+                    y: y - ZONE_TITLE_HEIGHT,
+                    w: est_w,
+                    h: ZONE_TITLE_HEIGHT,
+                };
+                (
+                    Some((x + 11.0, y - ZONE_TITLE_HEIGHT + 22.0, text, text_color)),
+                    Some(tr),
+                )
+            }
+            None => (None, None),
+        };
+        out.zones.push(ZoneDraw {
+            id,
+            body,
+            fill: (fill_color, fill_opacity),
+            stroke,
+            stroke_width,
+            dashed,
+            title,
+            title_rect,
+        });
+    }
+}
+
+// ---- 关系线 ----
+
+fn rel_title_text(rel: &Value) -> Option<String> {
+    if let Some(t) = rel.get("title").and_then(Value::as_str)
+        && !t.is_empty()
+    {
+        return Some(t.to_string());
+    }
+    // attributedTitle：只取纯文本段拼接（样式不还原，如实按纯文本画）。
+    if let Some(segs) = rel.get("attributedTitle").and_then(Value::as_array) {
+        let text: String = segs
+            .iter()
+            .filter_map(|s| s.get("text").and_then(Value::as_str))
+            .collect();
+        if !text.is_empty() {
+            return Some(text);
+        }
+    }
+    None
+}
+
+/// 有跳线的联系拆成的小段：`jump` 取跨过去的弧，否则取其余部分。
+fn path_of(r: &mm_layout::Relationship, jump: bool) -> String {
+    let mut d = String::new();
+    for piece in r.pieces.iter().filter(|p| p.jump == jump) {
+        for (i, (x, y)) in piece.points.iter().enumerate() {
+            let _ = write!(d, "{}{x:.1} {y:.1}", if i == 0 { "M" } else { " L" });
+        }
+    }
+    d
+}
+
+fn compute_relationships(sheet: &mm_model::Sheet, layout: &SheetLayout, out: &mut Adornments) {
+    let Some(rels) = sheet.extra.get("relationships").and_then(Value::as_array) else {
+        return;
+    };
+    out.rendered_relationships = layout.relationships.len();
+    out.skipped_relationships = rels.len().saturating_sub(out.rendered_relationships);
+    out.rendered_relationship_titles = layout
+        .relationships
+        .iter()
+        .filter(|r| r.title.is_some())
+        .count();
+    if sheet
+        .extra
+        .get("showRelationshipTitle")
+        .and_then(Value::as_bool)
+        != Some(false)
+    {
+        out.skipped_relationship_titles = rels
+            .iter()
+            .filter(|r| rel_title_text(r).is_some())
+            .count()
+            .saturating_sub(out.rendered_relationship_titles);
+    }
+    for r in &layout.relationships {
+        let [end1, ctrl1, ctrl2, end2] = r.points;
+        let [(x, y), (a, b), (c, d), (u, v)] = r.points;
+        out.relationships.push(RelDraw {
+            id: r.id.clone(),
+            d: match &r.bends {
+                _ if !r.pieces.is_empty() => path_of(r, false),
+                None => format!("M{x:.1} {y:.1} C{a:.1} {b:.1} {c:.1} {d:.1} {u:.1} {v:.1}"),
+                Some(bends) => {
+                    let list: Vec<String> = bends
+                        .iter()
+                        .map(|(x, y)| format!("{x:.1} {y:.1}"))
+                        .collect();
+                    format!("M{}", list.join(" L"))
+                }
+            },
+            stroke: r.stroke,
+            width: r.width,
+            bounds: r.bounds,
+            end1,
+            ctrl1,
+            ctrl2,
+            end2,
+            pattern: r.pattern,
+            arrows: r.arrows.clone(),
+            caption: r.title.as_ref().map(|(_, rect)| *rect),
+            title: r.title.as_ref().map(|(s, rect)| {
+                (
+                    rect.x + rect.w / 2.,
+                    rect.center_y() + r.title_size * 0.3,
+                    s.clone(),
+                )
+            }),
+            title_size: r.title_size,
+            title_color: r.title_color,
+            jumps: path_of(r, true),
+            end_texts: r.end_texts.clone(),
+            note: r.note.clone(),
+        });
+    }
+}
+
+// ---- 子树包围盒工具 ----
+
+/// `nodes[i]` 的整棵子树在先序序列里的结束下标（不含）。
+fn subtree_end(nodes: &[Placed], i: usize) -> usize {
+    let depth = nodes[i].depth;
+    let mut j = i + 1;
+    while j < nodes.len() && nodes[j].depth > depth {
+        j += 1;
+    }
+    j
+}
+
+/// `nodes[i]` 的子树包围盒（节点矩形之并，近似原版「分支盒」：不含标签组、
+/// 折叠按钮与 outerPadding，差异已在模块文档说明）。
+fn branch_union(nodes: &[Placed], i: usize) -> Rect {
+    let end = subtree_end(nodes, i);
+    let mut acc: Option<Rect> = None;
+    for node in &nodes[i..end] {
+        acc = Some(union_opt(acc, node.rect));
+    }
+    acc.unwrap_or(nodes[i].rect)
+}
+
+/// 解析外框/概要的范围串 `(s,e)`。返回闭区间下标。
+fn parse_range(range: &str) -> Option<(usize, usize)> {
+    let inner = range.strip_prefix('(')?.strip_suffix(')')?;
+    let (s, e) = inner.split_once(',')?;
+    let s = s.trim().parse::<usize>().ok()?;
+    let e = e.trim().parse::<usize>().ok()?;
+    (s <= e).then_some((s, e))
+}
+
+/// 外框/概要的公共输入：父主题的 attached 子主题里被 range 覆盖的分支盒并。
+/// 返回 `None` 表示范围不合法或子主题不在布局里（折叠等）。
+fn range_union(
+    doc: &Document,
+    parent_key: TopicKey,
+    parent_index: usize,
+    range: &str,
+    layout: &SheetLayout,
+    at: &HashMap<TopicKey, usize>,
+) -> Option<Rect> {
+    let (s, e) = parse_range(range)?;
+    let parent = doc.topic(parent_key)?;
+    let children = parent.children();
+    if e >= children.len() {
+        return None;
+    }
+    let _ = parent_index;
+    let mut acc: Option<Rect> = None;
+    for &child in &children[s..=e] {
+        let &ci = at.get(&child)?;
+        acc = Some(union_opt(acc, branch_union(&layout.nodes, ci)));
+    }
+    acc
+}
+
+/// 附加物几何计算的共享上下文：文档、布局与测量服务装箱传递，
+/// 避免外框/概要/标注/编号各函数的参数清单膨胀。
+pub(crate) struct AuxCtx<'a> {
+    pub doc: &'a Document,
+    pub layout: &'a SheetLayout,
+    pub at: &'a HashMap<TopicKey, usize>,
+    pub measurer: &'a dyn TextMeasurer,
+    pub style_of: &'a dyn Fn(TopicKey) -> Option<TopicStyle>,
+}
+
+// ---- 概要 ----
+
+/// 概要括号的朝向。
+#[derive(Clone, Copy, PartialEq)]
+enum Facing {
+    Right,
+    Left,
+    Down,
+    Up,
+}
+
+/// 由被范围第一个子主题相对父主题的位置判断概要朝向。
+fn facing_of(parent: &Placed, first_child: &Placed) -> Facing {
+    let dx =
+        (first_child.rect.x + first_child.rect.w / 2.0) - (parent.rect.x + parent.rect.w / 2.0);
+    let dy = first_child.rect.center_y() - parent.rect.center_y();
+    if dx.abs() >= dy.abs() {
+        if dx >= 0.0 {
+            Facing::Right
+        } else {
+            Facing::Left
+        }
+    } else if dy >= 0.0 {
+        Facing::Down
+    } else {
+        Facing::Up
+    }
+}
+
+/// 复制 tidy 的内容测量（普通子主题用）：标题 + 标记前缀 + 图片，
+/// 返回 (盒宽, 盒高, 文字矩形(相对盒左上), padx, pady)。
+/// 形状按圆角矩形近似（概要/标注极少用异形；差异已在模块文档说明）。
+fn measure_aux_box(
+    topic: &mm_model::Topic,
+    font_size: f32,
+    pad: (f32, f32),
+    measurer: &dyn TextMeasurer,
+) -> (f32, f32, Rect) {
+    let text = measurer.measure(topic.title_str(), font_size);
+    let ids = topic
+        .extra
+        .get("markers")
+        .and_then(|m| m.as_array())
+        .map(|arr| arr.len())
+        .unwrap_or(0);
+    let cell = font_size * 4.0 / 3.0;
+    let step = cell - font_size / 2.0;
+    let prefix = if ids == 0 {
+        0.0
+    } else {
+        cell + step * (ids as f32 - 1.0) + 10.0
+    };
+    let (img_w, img_h) = match topic.extra.get("image") {
+        Some(image) => {
+            let side = |key: &str| {
+                image
+                    .get(key)
+                    .and_then(Value::as_f64)
+                    .map(|v| v as f32)
+                    .filter(|v| v.is_finite() && *v > 0.0)
+            };
+            match (side("width"), side("height")) {
+                (Some(w), Some(h)) => (w, h),
+                (Some(s), None) | (None, Some(s)) => (s, s),
+                (None, None) => (120.0, 120.0),
+            }
+        }
+        None => (0.0, 0.0),
+    };
+    let content_w = prefix + text.w.max(img_w);
+    let content_h = if img_h > 0.0 {
+        img_h + 12.0 + text.h
+    } else {
+        text.h
+    };
+    let w = (content_w + pad.0 * 2.0).max(36.0);
+    let h = content_h + pad.1 * 2.0;
+    let text_rect = Rect {
+        x: pad.0 + prefix + (text.w.max(img_w) - text.w) / 2.0,
+        y: pad.1 + if img_h > 0.0 { img_h + 12.0 } else { 0.0 },
+        w: text.w,
+        h: text.h,
+    };
+    (w, h, text_rect)
+}
+
+/// 给概要/标注主题构造一个可渲染的 Placed（位置随后由调用方定）。
+fn aux_placed(
+    topic_key: TopicKey,
+    topic: &mm_model::Topic,
+    style: Option<TopicStyle>,
+    measurer: &dyn TextMeasurer,
+    depth: usize,
+    parent: Option<usize>,
+) -> Placed {
+    let style = style.unwrap_or_else(|| TopicStyle {
+        border_pattern: mm_layout::LinePattern::Solid,
+        border_sketch: false,
+        fill_pattern: Default::default(),
+        line_sketch: false,
+        kind: Kind::Summary,
+        shape: Shape::RoundedRect,
+        shape_id: String::new(),
+        fill: Some(Color::rgb(0xff, 0xff, 0xff)),
+        border_color: Some(Color::rgb(0x9a, 0xa0, 0xa6)),
+        border_width: 1.0,
+        text_color: Color::rgb(0x1f, 0x2a, 0x44),
+        own_text_color: true,
+        font_size: FALLBACK_STYLE_FONT,
+        bold: false,
+        weight: 400,
+        italic: false,
+        underline: false,
+        strike: false,
+        align: mm_layout::Align::Left,
+        line_color: Color::rgb(0x9a, 0xa0, 0xa6),
+        line_width: 1.0,
+        line_pattern: mm_layout::LinePattern::Solid,
+        line_class: mm_layout::LineClass::RoundedElbow,
+        font_family: None,
+        cjk_font: None,
+        text_case: mm_layout::TextCase::Manual,
+        end_arrow: false,
+        tapered: false,
+        parent_gap: None,
+        sibling_gap: None,
+        padding: None,
+        compact: false,
+        extra_markers: Vec::new(),
+    });
+    let font_size = if style.font_size.is_finite() && style.font_size > 0.0 {
+        style.font_size
+    } else {
+        FALLBACK_STYLE_FONT
+    };
+    let pad = crate::aux_padding(&style);
+    let (w, h, text_rect) = measure_aux_box(topic, font_size, pad, measurer);
+    Placed {
+        topic: topic_key,
+        rect: Rect {
+            x: 0.0,
+            y: 0.0,
+            w,
+            h,
+        },
+        depth,
+        side: Side::Center,
+        grow: Side::Right,
+        horizontal_order: None,
+        font_size,
+        pad_x: pad.0,
+        pad_y: pad.1,
+        style,
+        parent,
+        hidden: 0,
+        text: text_rect,
+        markers: Vec::new(),
+        labels: Vec::new(),
+        wrapped_title: None,
+        image: None,
+        note: None,
+        details: None,
+        grid: None,
+        task: None,
+        highlighted: false,
+        numbering: None,
+        aux: None,
+        spans: None,
+    }
+}
+
+fn summaries_for(
+    cx: &AuxCtx,
+    parent_key: TopicKey,
+    topic: &mm_model::Topic,
+    parent_index: usize,
+    out: &mut Adornments,
+) {
+    let (doc, layout, at) = (cx.doc, cx.layout, cx.at);
+    let (measurer, style_of) = (cx.measurer, cx.style_of);
+    let Some(items) = topic.extra.get("summaries").and_then(Value::as_array) else {
+        return;
+    };
+    for item in items {
+        let Some(range) = item.get("range").and_then(Value::as_str) else {
+            out.skipped_summaries += 1;
+            continue;
+        };
+        let Some(inner) = range_union(doc, parent_key, parent_index, range, layout, at) else {
+            out.skipped_summaries += 1;
+            continue;
+        };
+        let Some(topic_id) = item.get("topicId").and_then(Value::as_str) else {
+            out.skipped_summaries += 1;
+            continue;
+        };
+        let Some(summary_key) = doc.find(topic_id) else {
+            out.skipped_summaries += 1;
+            continue;
+        };
+        let Some(summary_topic) = doc.topic(summary_key) else {
+            out.skipped_summaries += 1;
+            continue;
+        };
+        // 布局层已排布概要主题节点（含括号连线进 links）时由布局几何渲染，
+        // 附加物层不再重复计算，避免同一条概要在 SVG 里画两遍。
+        if at.contains_key(&summary_key) {
+            continue;
+        }
+        // 朝向：第一个被概要的子主题相对父主题的方向。
+        let facing = topic
+            .children()
+            .first()
+            .and_then(|&c| at.get(&c))
+            .map(|&ci| facing_of(&layout.nodes[parent_index], &layout.nodes[ci]))
+            .unwrap_or(Facing::Right);
+
+        // 括号线宽：兜底主题 2（docs/format/06 §3.3 的例子）。
+        let line_width = 2.0f32;
+        let line_color = Color::rgb(0x76, 0x7c, 0x88);
+        let mut node = aux_placed(
+            summary_key,
+            summary_topic,
+            style_of(summary_key),
+            measurer,
+            layout.nodes[parent_index].depth + 1,
+            Some(parent_index),
+        );
+
+        // 几何（docs/format/06 §3.3，向右生长的规范坐标）：
+        //   起止线 = R + 9 + lw/2；尖端 = 起止线 + lw + 22；参考点 = 尖端 + lw/2 + 9
+        //   括号竖直范围 = [范围上 − 2 − lw/2, 范围下 + 2 + lw/2]，中点对齐概要中心。
+        // 对 Left/Down/Up 做镜像。
+        let horizontal = matches!(facing, Facing::Right | Facing::Left);
+        let sign = match facing {
+            Facing::Right | Facing::Down => 1.0f32,
+            _ => -1.0f32,
+        };
+        // 规范坐标（沿朝向为正）的范围起止。
+        let (r_far, span_lo, span_hi) = if horizontal {
+            let far = if sign > 0.0 {
+                inner.x + inner.w
+            } else {
+                inner.x
+            };
+            (far, inner.y, inner.y + inner.h)
+        } else {
+            let far = if sign > 0.0 {
+                inner.y + inner.h
+            } else {
+                inner.y
+            };
+            (far, inner.x, inner.x + inner.w)
+        };
+        let brace_line = r_far + sign * (9.0 + line_width / 2.0);
+        let tip = brace_line + sign * (line_width + 22.0);
+        let ref_pos = tip + sign * (line_width / 2.0 + 9.0);
+        let span_top = span_lo - 2.0 - line_width / 2.0;
+        let span_bottom = span_hi + 2.0 + line_width / 2.0;
+        let mid = (span_top + span_bottom) / 2.0;
+
+        // 概要主题定位：分支盒近边在参考点（近似为节点近边），竖直中心对齐中点。
+        if horizontal {
+            let x = if sign > 0.0 {
+                ref_pos
+            } else {
+                ref_pos - node.rect.w
+            };
+            node.rect.x = x;
+            node.rect.y = mid - node.rect.h / 2.0;
+        } else {
+            let y = if sign > 0.0 {
+                ref_pos
+            } else {
+                ref_pos - node.rect.h
+            };
+            node.rect.y = y;
+            node.rect.x = mid - node.rect.w / 2.0;
+        }
+
+        // 括号路径：两条臂从起止线两端弯向尖端。
+        // 形状区分（angle/square/round/straight/curly）：文件未写形状时按 square。
+        // round/curly 用二次曲线，其余用折线（近似，未经原版确认）。
+        let shape = summary_topic
+            .extra
+            .get("style")
+            .and_then(|s| s.get("properties"))
+            .and_then(|p| {
+                p.get("shape-class")
+                    .or_else(|| p.get("summary-shape-class"))
+            })
+            .and_then(Value::as_str)
+            .unwrap_or("square");
+        let curved = shape.contains("round") || shape.contains("curly");
+        let bend = sign * (tip - brace_line).abs() / if curved { 2.0 } else { 3.0 };
+        let pt = |along: f32, across: f32| -> (f32, f32) {
+            if horizontal {
+                (along, across)
+            } else {
+                (across, along)
+            }
+        };
+        let mut brace_d = String::with_capacity(160);
+        for lo_hi in [(span_top, true), (span_bottom, false)] {
+            let (span_edge, _) = lo_hi;
+            let (sx, sy) = pt(brace_line, span_edge);
+            let (bx, by) = pt(brace_line + bend, span_edge);
+            let (tx, ty) = pt(tip, mid);
+            if curved {
+                let _ = write!(
+                    brace_d,
+                    "M{sx:.1} {sy:.1} Q{bx:.1} {by:.1} {tx:.1} {ty:.1} "
+                );
+            } else {
+                let _ = write!(
+                    brace_d,
+                    "M{sx:.1} {sy:.1} L{bx:.1} {by:.1} L{tx:.1} {ty:.1} "
+                );
+            }
+        }
+        // 包围盒：括号 ∪ 概要主题。
+        let brace_min_a = brace_line.min(tip) - line_width;
+        let brace_max_a = brace_line.max(tip) + line_width;
+        let brace_rect = if horizontal {
+            Rect {
+                x: brace_min_a,
+                y: span_top - line_width,
+                w: brace_max_a - brace_min_a,
+                h: span_bottom - span_top + line_width * 2.0,
+            }
+        } else {
+            Rect {
+                x: span_top - line_width,
+                y: brace_min_a,
+                w: span_bottom - span_top + line_width * 2.0,
+                h: brace_max_a - brace_min_a,
+            }
+        };
+        let bounds = union(brace_rect, brace_rect_node(&node));
+        out.summaries.push(SummaryDraw {
+            brace_d,
+            stroke: line_color,
+            stroke_width: line_width,
+            node,
+            bounds,
+        });
+    }
+}
+
+fn brace_rect_node(node: &Placed) -> Rect {
+    node.rect
+}
+
+// ---- 标注 ----
+
+fn callouts_for(cx: &AuxCtx, parent_key: TopicKey, parent_index: usize, out: &mut Adornments) {
+    let (doc, layout, measurer, style_of) = (cx.doc, cx.layout, cx.measurer, cx.style_of);
+    let at = cx.at;
+    let Some(parent_topic) = doc.topic(parent_key) else {
+        return;
+    };
+    let mut callout_keys: Vec<TopicKey> = Vec::new();
+    for group in parent_topic.aux() {
+        if group.kind == "callout" {
+            callout_keys.extend(group.items.iter().copied());
+        }
+    }
+    if callout_keys.is_empty() {
+        return;
+    }
+    let parent_node = &layout.nodes[parent_index];
+    let parent_rect = parent_node.rect;
+    let parent_cx = parent_rect.x + parent_rect.w / 2.0;
+    let parent_cy = parent_rect.center_y();
+    // 障碍：父节点 + 全部可见后代（docs/format/06 §3.4）；
+    // 已放置的标注也计入障碍，否则同父多个标注会叠在一起。
+    let end = subtree_end(&layout.nodes, parent_index);
+    let mut obstacles: Vec<Rect> = layout.nodes[parent_index..end]
+        .iter()
+        .map(|n| n.rect)
+        .collect();
+
+    for key in callout_keys {
+        let Some(callout) = doc.topic(key) else {
+            out.skipped_callouts += 1;
+            continue;
+        };
+        // 布局层已排布该标注节点（含引线进 links、多标注互撞推开）时由布局几何
+        // 渲染，附加物层跳过，避免同一条标注画两遍且坐标不一致。
+        if at.contains_key(&key) {
+            continue;
+        }
+        let mut node = aux_placed(
+            key,
+            callout,
+            style_of(key),
+            measurer,
+            parent_node.depth + 1,
+            Some(parent_index),
+        );
+        let pos = callout
+            .extra
+            .get("position")
+            .and_then(|p| {
+                let x = p.get("x")?.as_f64()?;
+                let y = p.get("y")?.as_f64()?;
+                Some((x as f32, y as f32))
+            })
+            .filter(|(x, y)| x.abs() <= 1e7 && y.abs() <= 1e7);
+        match pos {
+            Some((px, py)) => {
+                node.rect.x = parent_cx + px - node.rect.w / 2.0;
+                node.rect.y = parent_cy + py - node.rect.h / 2.0;
+            }
+            None => {
+                // 缺省：父节点正上方、水平居中、间隔 5（推断）。
+                node.rect.x = parent_cx - node.rect.w / 2.0;
+                node.rect.y = parent_rect.y - node.rect.h - 5.0;
+            }
+        }
+        // 防重叠：与障碍相交时竖直推开 5（docs/format/06 §3.4）。
+        // 标注中心在父中心上方时往上推，否则往下推。上限 40 次避免死循环。
+        for _ in 0..40 {
+            let hit = obstacles.iter().any(|o| node.rect.intersects(o));
+            if !hit {
+                break;
+            }
+            let center = node.rect.y + node.rect.h / 2.0;
+            if center < parent_cy {
+                // 推到最低相交障碍的上边再减 5。
+                let top = obstacles
+                    .iter()
+                    .filter(|o| node.rect.intersects(o))
+                    .map(|o| o.y)
+                    .fold(f32::INFINITY, f32::min);
+                node.rect.y = top - node.rect.h - 5.0;
+            } else {
+                let bottom = obstacles
+                    .iter()
+                    .filter(|o| node.rect.intersects(o))
+                    .map(|o| o.y + o.h)
+                    .fold(f32::NEG_INFINITY, f32::max);
+                node.rect.y = bottom + 5.0;
+            }
+        }
+        // 引线：从标注盒子朝向父主题那一边的中点，指向父主题中心。
+        let cx = node.rect.x + node.rect.w / 2.0;
+        let cy = node.rect.y + node.rect.h / 2.0;
+        let from = if cy < parent_cy {
+            (cx, node.rect.y + node.rect.h)
+        } else {
+            (cx, node.rect.y)
+        };
+        obstacles.push(node.rect);
+        out.callouts.push(CalloutDraw {
+            node,
+            tail: (from, (parent_cx, parent_cy)),
+            tail_color: Color::rgb(0x9a, 0xa0, 0xa6),
+        });
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn parse_range_validation() {
+        assert_eq!(parse_range("(0,2)"), Some((0, 2)));
+        assert_eq!(parse_range("(3,3)"), Some((3, 3)));
+        assert_eq!(parse_range("(2,1)"), None);
+        assert_eq!(parse_range("master"), None);
+        assert_eq!(parse_range("(0,)"), None);
+    }
+}

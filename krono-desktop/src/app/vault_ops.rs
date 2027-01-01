@@ -1027,11 +1027,15 @@ impl KronoApp {
                         .filter(|s| !s.trim().is_empty())
                         .unwrap_or_else(|| vault_file_stem(p).to_string());
                     let is_cur = self.active_canvas.path.as_deref() == Some(p.as_str());
+                    // 打开思维导图时 record_nav 记录的也是 NavTarget::Canvas，
+                    // 此时 view_mode 是 Mindmap，对应标签也应显示选中背景。
+                    let is_cur_mindmap = self.view_mode == ViewMode::Mindmap
+                        && self.active_mindmap.path.as_deref() == Some(p.as_str());
                     out.push(RecentTabItem {
                         target: t.clone(),
                         title,
                         kind: VaultFileKind::Canvas,
-                        active: self.view_mode == ViewMode::Canvas && is_cur,
+                        active: (self.view_mode == ViewMode::Canvas && is_cur) || is_cur_mindmap,
                         pinned: self.is_tab_pinned(t),
                     });
                 }
@@ -1925,6 +1929,7 @@ impl KronoApp {
                         VaultFileKind::Board
                         | VaultFileKind::Table
                         | VaultFileKind::Canvas
+                        | VaultFileKind::Mindmap
                         | VaultFileKind::Storyboard
                         | VaultFileKind::EnglishVocab => {
                             let _ = self.index.remove_collection(path);
@@ -1939,6 +1944,7 @@ impl KronoApp {
                             });
                             if self.active_collection.path.as_deref() == Some(path.as_str())
                                 || self.active_canvas.path.as_deref() == Some(path.as_str())
+                                || self.active_mindmap.path.as_deref() == Some(path.as_str())
                                 || self.active_storyboard.path.as_deref() == Some(path.as_str())
                             {
                                 active_removed = true;
@@ -2180,7 +2186,7 @@ impl KronoApp {
                     self.push_toast(e, ToastKind::Error);
                 }
             }
-            VaultFileKind::Canvas => {
+            VaultFileKind::Canvas | VaultFileKind::Mindmap => {
                 if let Err(e) = self.index.remove_collection(old_path) {
                     eprintln!("index remove_collection({old_path}) error: {e}");
                     self.push_toast(e, ToastKind::Error);

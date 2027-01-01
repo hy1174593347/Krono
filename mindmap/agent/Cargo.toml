@@ -1,0 +1,11 @@
+[package]
+name = "mm-agent"
+description = "给 AI Agent 用的接口：MCP 服务与运行中窗口的通道（移植自 Ramo）"
+version = "0.1.0"
+edition = "2024"
+publish = false
+
+[dependencies]
+serde_json = { version = "1", features = ["preserve_order", "arbitrary_precision", "unbounded_depth"] }
+getrandom = "0.4"
+mm-session = { path = "../session" }

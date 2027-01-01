@@ -1951,6 +1951,20 @@ pub fn prepare_disk_sync_batch(
                     });
                 }
             }
+            // 思维导图是二进制 .xmind 包：索引里只登记标题，正文由 mm-session 读取。
+            VaultFileKind::Mindmap => {
+                let doc = CanvasDoc {
+                    title: stem.to_string(),
+                    ..Default::default()
+                };
+                batch.cols_to_upsert.push(PreparedCollectionUpsert::Canvas {
+                    path: path.clone(),
+                    doc,
+                    modified,
+                    size,
+                    blob_sha: sha,
+                });
+            }
             VaultFileKind::Storyboard => {
                 if let Ok(doc) = StoryboardDoc::parse(&String::from_utf8_lossy(&bytes), stem) {
                     batch
@@ -1993,6 +2007,7 @@ fn kind_to_db_str(kind: VaultFileKind) -> &'static str {
         VaultFileKind::Board => "board",
         VaultFileKind::Table => "table",
         VaultFileKind::Canvas => "canvas",
+        VaultFileKind::Mindmap => "canvas",
         VaultFileKind::Storyboard => "storyboard",
         VaultFileKind::EnglishVocab => "english_vocab",
         VaultFileKind::Asset => "asset",

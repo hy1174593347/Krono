@@ -1,0 +1,11 @@
+[package]
+name = "mm-layout"
+description = "自动布局（移植自 Ramo）"
+version = "0.1.0"
+edition = "2024"
+publish = false
+
+[dependencies]
+mm-model = { path = "../model" }
+mm-style = { path = "../style" }
+unicode-bidi = "0.3.18"

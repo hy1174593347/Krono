@@ -804,6 +804,10 @@ impl KronoApp {
                 }
             }
             CreateItemKind::Canvas => {
+                if preset_id == "mindmap" {
+                    self.create_mindmap_file(&raw_path, &existing);
+                    return;
+                }
                 match create_canvas_preset(
                     &self.config.vault_dir,
                     &raw_path,

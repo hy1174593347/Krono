@@ -1184,6 +1184,7 @@ pub fn render_canvas_view(
                         let icon = match kind {
                             VaultFileKind::Board => Icon::Board,
                             VaultFileKind::Table => Icon::Table,
+                            VaultFileKind::Mindmap => Icon::Graph,
                             VaultFileKind::Canvas => Icon::Canvas,
                             VaultFileKind::Storyboard => Icon::Clapperboard,
                             VaultFileKind::EnglishVocab => Icon::Globe,

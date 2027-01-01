@@ -61,6 +61,7 @@ mod frame;
 pub(crate) mod git;
 pub(crate) mod history;
 mod index_refresh;
+pub(crate) mod mindmap;
 pub(crate) mod mru;
 mod notes;
 mod shortcuts;
@@ -339,6 +340,9 @@ pub struct KronoApp {
 
     pub(crate) active_collection: CollectionEditorState,
     pub(crate) active_canvas: CanvasEditorState,
+    pub(crate) active_mindmap: crate::ui::mindmap::MindmapState,
+    /// 上一帧是否处于思维导图视图；离开时要把被内嵌编辑器覆盖的全局外观换回来。
+    was_mindmap_view: bool,
     pub(crate) active_storyboard: StoryboardEditorState,
     pub(crate) active_english: crate::ui::english::state::EnglishHubState,
     pub(crate) image_cache: ImageTextureCache,
@@ -603,6 +607,8 @@ impl KronoApp {
             input: InputTelemetryState::for_palette(palette),
             active_collection: CollectionEditorState::default(),
             active_canvas: CanvasEditorState::default(),
+            active_mindmap: Default::default(),
+            was_mindmap_view: false,
             active_storyboard: StoryboardEditorState::default(),
             active_english: crate::ui::english::state::EnglishHubState::default(),
             image_cache: ImageTextureCache::default(),
@@ -1066,7 +1072,7 @@ impl KronoApp {
             match c.kind {
                 VaultFileKind::Board => counts.boards += 1,
                 VaultFileKind::Table => counts.tables += 1,
-                VaultFileKind::Canvas => counts.canvases += 1,
+                VaultFileKind::Canvas | VaultFileKind::Mindmap => counts.canvases += 1,
                 VaultFileKind::Storyboard => {}
                 VaultFileKind::EnglishVocab
                 | VaultFileKind::Asset
@@ -1127,6 +1133,11 @@ impl KronoApp {
                 Ok(()) => outcome.saved += 1,
                 Err(reason) => outcome.failures.push(FlushFailure { path, reason }),
             }
+        }
+        if self.active_mindmap.app.is_some() {
+            // 会话在内嵌编辑器里，脏不脏由它自己判断；未弄脏时保存是空操作。
+            self.active_mindmap.flush();
+            outcome.saved += 1;
         }
         if self.active_storyboard.dirty || self.active_storyboard.external_conflict {
             let path = self.active_storyboard.path.clone().unwrap_or_default();
@@ -1291,6 +1302,14 @@ impl eframe::App for KronoApp {
         self.input.fps_last_frame_at = Some(frame_start);
 
         let ctx = &ui.ctx().clone();
+        // 离开思维导图视图时兜底换回 Krono 主题：内嵌编辑器安装样式后
+        // 宿主调色板仍是权威，这里保证切回其他视图时外观立即一致。
+        let in_mindmap = self.view_mode == crate::ui::ViewMode::Mindmap;
+        if self.was_mindmap_view && !in_mindmap {
+            let palette = self.palette;
+            crate::ui::theme::apply_palette(ctx, &palette);
+        }
+        self.was_mindmap_view = in_mindmap;
         let (window_focused, close_requested, vp) = ctx.input(|i| {
             let vp = i.viewport();
             let rect = vp.inner_rect;
@@ -1807,6 +1826,8 @@ mod tests {
                 input: InputTelemetryState::for_palette(palette),
                 active_collection: CollectionEditorState::default(),
                 active_canvas: CanvasEditorState::default(),
+                active_mindmap: Default::default(),
+                was_mindmap_view: false,
                 active_storyboard: StoryboardEditorState::default(),
                 active_english: crate::ui::english::state::EnglishHubState::default(),
                 image_cache: ImageTextureCache::default(),

@@ -1,0 +1,11 @@
+[package]
+name = "mm-style"
+description = "样式计算（移植自 Ramo）"
+version = "0.1.0"
+edition = "2024"
+publish = false
+
+[dependencies]
+mm-model = { path = "../model" }
+serde_json = { version = "1", features = ["preserve_order", "arbitrary_precision", "unbounded_depth"] }
+time = { version = "0.3.55", features = ["local-offset"] }

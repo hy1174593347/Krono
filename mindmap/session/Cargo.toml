@@ -1,0 +1,18 @@
+[package]
+name = "mm-session"
+description = "编辑会话：命令、事务、撤销重做、安全保存（移植自 Ramo）"
+version = "0.1.0"
+edition = "2024"
+publish = false
+
+[dependencies]
+time = { version = "0.3.55", features = ["local-offset"] }
+serde_json = { version = "1", features = ["preserve_order", "arbitrary_precision", "unbounded_depth"] }
+sha2 = "0.10"
+mm-catalog = { path = "../catalog" }
+mm-model = { path = "../model" }
+mm-format-xmind = { path = "../format-xmind" }
+mm-style = { path = "../style" }
+mm-layout = { path = "../layout" }
+mm-export = { path = "../export" }
+mm-import = { path = "../import" }

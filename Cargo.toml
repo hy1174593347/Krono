@@ -1,5 +1,5 @@
 [workspace]
-members = ["krono-core", "krono-desktop", "krono-mcp"]
+members = ["krono-core", "krono-desktop", "krono-mcp", "mindmap/*"]
 resolver = "2"
 
 [workspace.package]

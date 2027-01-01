@@ -1,0 +1,7 @@
+[package]
+name = "mm-catalog"
+description = "功能清单（移植自 Ramo）"
+version = "0.1.0"
+edition = "2024"
+publish = false
+

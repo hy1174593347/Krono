@@ -13,6 +13,10 @@ impl KronoApp {
             ViewMode::Editor => self.note.current_doc.frontmatter.title.clone(),
             ViewMode::Collection => self.active_collection.doc.title.clone(),
             ViewMode::Canvas => self.active_canvas.doc.title.clone(),
+            ViewMode::Mindmap => self
+                .active_mindmap
+                .center_title()
+                .unwrap_or_else(|| "思维导图".to_string()),
             ViewMode::Storyboard => self.active_storyboard.doc.title.clone(),
             ViewMode::English => self.config.localized_study_language(),
             _ => self
@@ -76,6 +80,7 @@ impl KronoApp {
         } else {
             self.responsive.drawer_inspector_open
         };
+        let mindmap_title = self.active_mindmap.center_title().unwrap_or_default();
         let topbar_doc = TopbarDocContext {
             mode_switcher_style: self.config.editor_mode_switcher_style,
             selected_note_path: self.note.selected_path.as_deref(),
@@ -85,6 +90,7 @@ impl KronoApp {
             collection_view: self.active_collection.active_view,
             active_canvas_path: self.active_canvas.path.as_deref(),
             canvas_title: &self.active_canvas.doc.title,
+            mindmap_title: &mindmap_title,
             notes: &self.vault.notes,
             collections: &self.vault.collections,
         };

@@ -573,6 +573,9 @@ impl KronoApp {
                         actions.push(CollectionAction::SaveCurrentCollection.into())
                     }
                     ViewMode::Canvas => actions.push(CanvasAction::SaveCurrentCanvas.into()),
+                    ViewMode::Mindmap => {
+                        actions.push(crate::ui::actions::MindmapAction::SaveCurrentMindmap.into())
+                    }
                     ViewMode::Storyboard => self.save_current_storyboard(),
                     ViewMode::English => {
                         if self.active_english.tab == crate::ui::english::state::EnglishTab::Map {

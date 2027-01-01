@@ -1,0 +1,15 @@
+[package]
+name = "mm-format-xmind"
+description = ".xmind 文件包读写（移植自 Ramo）"
+version = "0.1.0"
+edition = "2024"
+publish = false
+
+[dependencies]
+serde = "1"
+serde_json = { version = "1", features = ["preserve_order", "arbitrary_precision", "unbounded_depth"] }
+sha2 = "0.10"
+getrandom = "0.4"
+zip = { version = "=8.6.0", default-features = false, features = ["deflate-flate2-zlib-rs"] }
+roxmltree = "0.21"
+mm-model = { path = "../model" }

@@ -7,6 +7,7 @@ pub enum VaultFileKind {
     Board,
     Table,
     Canvas,
+    Mindmap,
     Storyboard,
     EnglishVocab,
     Asset,
@@ -32,6 +33,8 @@ impl VaultFileKind {
             Some(Self::Table)
         } else if lower.ends_with(".canvas") {
             Some(Self::Canvas)
+        } else if lower.ends_with(".xmind") {
+            Some(Self::Mindmap)
         } else if lower.ends_with(".md.enc") {
             Some(Self::EncryptedMarkdown)
         } else if lower.ends_with(".md") {
@@ -44,7 +47,7 @@ impl VaultFileKind {
     }
 
     pub fn is_binary(self) -> bool {
-        matches!(self, Self::Asset)
+        matches!(self, Self::Asset | Self::Mindmap)
     }
 
     pub fn extension(self) -> &'static str {
@@ -54,6 +57,7 @@ impl VaultFileKind {
             Self::Board => ".board.json",
             Self::Table => ".table.json",
             Self::Canvas => ".canvas",
+            Self::Mindmap => ".xmind",
             Self::Storyboard => ".storyboard.json",
             Self::EnglishVocab => ".english.json",
             Self::Asset => ".png",
@@ -67,6 +71,7 @@ const KNOWN_EXTENSIONS: &[&str] = &[
     ".board.json",
     ".table.json",
     ".canvas",
+    ".xmind",
     ".md.enc",
     ".md",
     ".jpeg",

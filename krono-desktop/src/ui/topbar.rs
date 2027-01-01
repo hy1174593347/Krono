@@ -366,7 +366,10 @@ pub fn render_topbar(
                         if !recent_tabs.is_empty()
                             && matches!(
                                 view_mode,
-                                ViewMode::Editor | ViewMode::Collection | ViewMode::Canvas
+                                ViewMode::Editor
+                                    | ViewMode::Collection
+                                    | ViewMode::Canvas
+                                    | ViewMode::Mindmap
                             )
                         {
                             actions.extend(render_recent_tabs_bar(ui, p, lang, recent_tabs));
@@ -522,6 +525,25 @@ pub fn render_topbar(
                                         .truncate(),
                                     );
                                 }
+                            }
+                            ViewMode::Mindmap => {
+                                let (ir, _) =
+                                    ui.allocate_exact_size(vec2(14.0, 14.0), Sense::hover());
+                                draw_icon(ui.painter(), ir, Icon::Graph, p.accent_text);
+                                ui.add_space(4.0);
+                                let title_show = if doc.mindmap_title.trim().is_empty() {
+                                    s.untitled_hint
+                                } else {
+                                    doc.mindmap_title.trim()
+                                };
+                                ui.add(
+                                    egui::Label::new(
+                                        egui::RichText::new(title_show)
+                                            .font(font_medium(13.0))
+                                            .color(p.text_primary),
+                                    )
+                                    .truncate(),
+                                );
                             }
                             ViewMode::Storyboard => {
                                 let (ir, _) =
@@ -1043,6 +1065,7 @@ fn render_mobile_topbar(
         ViewMode::Collection => 104.0,
         ViewMode::Table | ViewMode::Board => 104.0,
         ViewMode::Canvas
+        | ViewMode::Mindmap
         | ViewMode::Tasks
         | ViewMode::Graph
         | ViewMode::Overview
@@ -1142,6 +1165,24 @@ fn render_mobile_topbar(
                             egui::RichText::new(s.tasks_title)
                                 .font(font_medium(15.5))
                                 .color(p.text_primary),
+                        );
+                    }
+                    ViewMode::Mindmap => {
+                        if icon_button(ui, p, Icon::ArrowLeft, s.back_btn, false).clicked() {
+                            actions.push(ShellAction::MobileShowNotesList.into());
+                        }
+                        let title_show = if doc.mindmap_title.trim().is_empty() {
+                            s.untitled_hint
+                        } else {
+                            doc.mindmap_title.trim()
+                        };
+                        ui.add(
+                            egui::Label::new(
+                                egui::RichText::new(title_show)
+                                    .font(font_medium(14.5))
+                                    .color(p.text_primary),
+                            )
+                            .truncate(),
                         );
                     }
                     ViewMode::Canvas => {
@@ -1293,7 +1334,7 @@ fn render_mobile_topbar(
                 | ViewMode::Settings => {
                     render_mob_sync(ui, actions);
                 }
-                ViewMode::Canvas => {
+                ViewMode::Canvas | ViewMode::Mindmap => {
                     render_mob_sync(ui, actions);
                 }
             }
@@ -2014,6 +2055,7 @@ mod tests {
                 collection_view: CollectionViewKind::Board,
                 active_canvas_path: None,
                 canvas_title: "",
+                mindmap_title: "",
                 notes: &[],
                 collections: &[],
             };

@@ -596,7 +596,7 @@ impl GraphState {
 
 fn node_color(p: &ThemePalette, node: &GraphNode, mode: GraphColorMode) -> Color32 {
     match node.kind {
-        VaultFileKind::Canvas => p.token_colors(ColorToken::Violet).1,
+        VaultFileKind::Canvas | VaultFileKind::Mindmap => p.token_colors(ColorToken::Violet).1,
         VaultFileKind::Storyboard => p.token_colors(ColorToken::Amber).1,
         VaultFileKind::EnglishVocab => p.token_colors(ColorToken::Green).1,
         VaultFileKind::Board => p.token_colors(ColorToken::Blue).1,
@@ -630,7 +630,9 @@ fn open_action_for_node(path: &str, kind: VaultFileKind) -> UiAction {
         VaultFileKind::Board | VaultFileKind::Table => {
             CollectionAction::OpenCollection(path.to_string()).into()
         }
-        VaultFileKind::Canvas => CanvasAction::OpenCanvas(path.to_string()).into(),
+        VaultFileKind::Canvas | VaultFileKind::Mindmap => {
+            CanvasAction::OpenCanvas(path.to_string()).into()
+        }
         VaultFileKind::Storyboard => StoryboardAction::OpenStoryboard(path.to_string()).into(),
         VaultFileKind::EnglishVocab => {
             ShellAction::OpenSidebarModule(crate::ui::SidebarModule::English).into()
@@ -877,7 +879,7 @@ pub fn render_graph_view(
             VaultFileKind::Markdown | VaultFileKind::EncryptedMarkdown => vis_notes += 1,
             VaultFileKind::Board => vis_boards += 1,
             VaultFileKind::Table => vis_tables += 1,
-            VaultFileKind::Canvas => vis_canvases += 1,
+            VaultFileKind::Canvas | VaultFileKind::Mindmap => vis_canvases += 1,
             VaultFileKind::Storyboard | VaultFileKind::EnglishVocab | VaultFileKind::Asset => {}
         }
     }

@@ -8,6 +8,10 @@ description = "Cross-platform OpenGL desktop app for Krono Markdown knowledge wo
 
 [dependencies]
 krono-core = { path = "../krono-core" }
+mm-session = { path = "../mindmap/session" }
+mm-layout = { path = "../mindmap/layout" }
+mm-model = { path = "../mindmap/model" }
+mm-desktop = { path = "../mindmap/desktop" }
 eframe = { version = "0.37", default-features = false, features = ["glow", "default_fonts", "clipboard", "links", "x11", "wayland"] }
 rusqlite = { version = "0.43", features = ["bundled"] }
 serde = { version = "1", features = ["derive"] }

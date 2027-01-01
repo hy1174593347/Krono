@@ -45,7 +45,7 @@ impl KronoApp {
                     Margin::symmetric(12, 10)
                 }
                 ViewMode::Editor => Margin::symmetric(14, 8),
-                ViewMode::Graph | ViewMode::Canvas | ViewMode::Overview => Margin::same(0),
+                ViewMode::Graph | ViewMode::Canvas | ViewMode::Mindmap | ViewMode::Overview => Margin::same(0),
                 ViewMode::Board | ViewMode::Collection => Margin {
                     left: 12,
                     right: 12,
@@ -58,7 +58,7 @@ impl KronoApp {
             },
             LayoutClass::Compact => match self.view_mode {
                 ViewMode::Editor => Margin::symmetric(16, 12),
-                ViewMode::Graph | ViewMode::Canvas | ViewMode::Overview => Margin::same(0),
+                ViewMode::Graph | ViewMode::Canvas | ViewMode::Mindmap | ViewMode::Overview => Margin::same(0),
                 ViewMode::Board | ViewMode::Collection => Margin {
                     left: 16,
                     right: 16,
@@ -71,7 +71,7 @@ impl KronoApp {
             },
             LayoutClass::Desktop => match self.view_mode {
                 ViewMode::Editor => Margin::symmetric(20, 14),
-                ViewMode::Graph | ViewMode::Canvas | ViewMode::Overview => Margin::same(0),
+                ViewMode::Graph | ViewMode::Canvas | ViewMode::Mindmap | ViewMode::Overview => Margin::same(0),
                 ViewMode::Board | ViewMode::Collection => Margin {
                     left: 22,
                     right: 22,
@@ -162,6 +162,7 @@ impl KronoApp {
                 }
                 ViewMode::Collection => self.active_collection.path.is_none(),
                 ViewMode::Canvas => self.active_canvas.path.is_none(),
+                ViewMode::Mindmap => self.active_mindmap.path.is_none(),
                 _ => false,
             };
 
@@ -367,6 +368,7 @@ impl KronoApp {
             | ViewMode::Board
             | ViewMode::Collection
             | ViewMode::Canvas
+            | ViewMode::Mindmap
             | ViewMode::Storyboard
             | ViewMode::English => {
                 self.render_central_collection_modes(
@@ -673,6 +675,17 @@ impl KronoApp {
                         self.active_canvas.path.as_deref(),
                     ));
                 }
+            }
+            ViewMode::Mindmap => {
+                let edits = crate::ui::mindmap::render_mindmap_view(
+                    ctx,
+                    ui,
+                    palette,
+                    lang,
+                    &self.config.vault_dir,
+                    &mut self.active_mindmap,
+                );
+                actions.extend(edits);
             }
             ViewMode::Storyboard => {
                 if self.active_storyboard.path.is_none() {

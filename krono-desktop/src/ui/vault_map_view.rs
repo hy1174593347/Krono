@@ -152,6 +152,7 @@ fn kind_icon(kind: VaultFileKind) -> Icon {
         VaultFileKind::EncryptedMarkdown => Icon::Lock,
         VaultFileKind::Board => Icon::Board,
         VaultFileKind::Table => Icon::Table,
+        VaultFileKind::Mindmap => Icon::Graph,
         VaultFileKind::Canvas => Icon::Canvas,
         VaultFileKind::Storyboard => Icon::Clapperboard,
         VaultFileKind::EnglishVocab => Icon::Globe,
@@ -170,7 +171,9 @@ fn kind_matches_filter(kind: VaultFileKind, filter: PagesKindFilter) -> bool {
         }
         PagesKindFilter::Boards => kind == VaultFileKind::Board,
         PagesKindFilter::Tables => kind == VaultFileKind::Table,
-        PagesKindFilter::Canvases => kind == VaultFileKind::Canvas,
+        PagesKindFilter::Canvases => {
+            matches!(kind, VaultFileKind::Canvas | VaultFileKind::Mindmap)
+        }
     }
 }
 
@@ -183,7 +186,7 @@ fn open_action_for(kind: VaultFileKind, rel_path: String, actions: &mut Vec<UiAc
         VaultFileKind::Board | VaultFileKind::Table => {
             actions.push(CollectionAction::OpenCollection(rel_path).into());
         }
-        VaultFileKind::Canvas => {
+        VaultFileKind::Canvas | VaultFileKind::Mindmap => {
             actions.push(CanvasAction::OpenCanvas(rel_path).into());
         }
         VaultFileKind::Storyboard => {

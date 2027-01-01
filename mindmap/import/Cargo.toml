@@ -1,0 +1,9 @@
+[package]
+name = "mm-import"
+description = "外部格式导入（移植自 Ramo）"
+version = "0.1.0"
+edition = "2024"
+publish = false
+
+[dependencies]
+roxmltree = "0.21"

@@ -184,9 +184,11 @@ pub(super) fn render_sidebar_contents(
                         .on_hover_text(tip)
                 };
 
+                // Mindmap 视图从文件树打开，左侧应视为“笔记”标签仍处于活动状态；
+                // 否则打开思维导图时导航排的蓝色选中会消失。
                 let notes_active = matches!(
                     view_mode,
-                    ViewMode::Editor | ViewMode::Collection | ViewMode::Canvas
+                    ViewMode::Editor | ViewMode::Collection | ViewMode::Canvas | ViewMode::Mindmap
                 );
                 if nav_icon_btn(ui, Icon::Notes, s.nav_notes, notes_active, false).clicked() {
                     actions.push(ShellAction::ReturnToNotesTab.into());

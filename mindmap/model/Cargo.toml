@@ -1,0 +1,9 @@
+[package]
+name = "mm-model"
+description = "思维导图文档模型（移植自 Ramo）"
+version = "0.1.0"
+edition = "2024"
+publish = false
+
+[dependencies]
+serde_json = { version = "1", features = ["preserve_order", "arbitrary_precision", "unbounded_depth"] }

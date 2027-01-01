@@ -19,6 +19,10 @@ use std::{sync::mpsc, time::Instant};
 
 impl KronoApp {
     pub(crate) fn open_canvas(&mut self, rel_path: &str) {
+        if rel_path.to_lowercase().ends_with(".xmind") {
+            self.open_mindmap(rel_path);
+            return;
+        }
         if self.active_canvas.path.as_deref() != Some(rel_path) && !self.ensure_flushed_or_toast() {
             return;
         }

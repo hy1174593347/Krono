@@ -349,6 +349,18 @@ pub enum UiAction {
     Crypto(CryptoAction),
     Shell(ShellAction),
     English(EnglishAction),
+    Mindmap(MindmapAction),
+}
+
+#[derive(Clone, Debug, PartialEq)]
+pub enum MindmapAction {
+    SaveCurrentMindmap,
+}
+
+impl From<MindmapAction> for UiAction {
+    fn from(action: MindmapAction) -> Self {
+        Self::Mindmap(action)
+    }
 }
 
 #[derive(Clone, Debug)]
