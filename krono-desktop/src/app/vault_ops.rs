@@ -1661,6 +1661,12 @@ impl KronoApp {
                     let _ = self.index.remove_note(rel_path);
                     NavTarget::Note(rel_path.to_string())
                 };
+                // Diary entries carry Year/Month hub notes created alongside
+                // them; trash those hubs too when they become orphans so the
+                // whole entry leaves the disk, exactly like a plain note.
+                if let Some(d) = krono_core::daily::parse_daily_note_path(rel_path) {
+                    self.trash_orphan_diary_hubs(d);
+                }
                 self.on_local_commit(LocalCommit::caches(DirtyCaches::ALL));
                 self.close_tab_and_update_view(&target);
                 if let Some(key) = nav_target_key(&target) {
@@ -1689,6 +1695,100 @@ impl KronoApp {
                 self.push_toast(s.toast_moved_to_trash, ToastKind::Info);
             }
             Err(e) => self.push_toast(e, ToastKind::Error),
+        }
+    }
+
+    /// Trashes the Year/Month diary hubs of `date` when no other daily note
+    /// remains for that month/year, then prunes the now-empty `daily/` dirs.
+    /// Called right after the diary note itself has been moved to `.trash`.
+    fn trash_orphan_diary_hubs(&mut self, date: krono_core::daily::SimpleDate) {
+        use krono_core::daily::{
+            daily_month_hub_rel_path, daily_year_hub_rel_path, parse_daily_note_path,
+        };
+        let month_hub = daily_month_hub_rel_path(date.year, date.month);
+        let year_hub = daily_year_hub_rel_path(date.year);
+        let month_hub_exists = self.config.vault_dir.join(&month_hub).exists();
+        let year_hub_exists = self.config.vault_dir.join(&year_hub).exists();
+        if !month_hub_exists && !year_hub_exists {
+            return;
+        }
+        // Scan the disk (the entry was already moved out) for sibling diaries.
+        let mut other_month = false;
+        let mut other_year = false;
+        for info in list_vault_files(&self.config.vault_dir) {
+            if let Some(d) = parse_daily_note_path(&info.rel_path) {
+                if d.year == date.year {
+                    other_year = true;
+                    if d.month == date.month {
+                        other_month = true;
+                    }
+                }
+            }
+        }
+        let mut trashed: Vec<String> = Vec::new();
+        if month_hub_exists && !other_month {
+            if delete_note(&self.config.vault_dir, &month_hub).is_ok() {
+                let _ = self.index.remove_note(&month_hub);
+                trashed.push(month_hub);
+            }
+        }
+        if year_hub_exists && !other_year {
+            if delete_note(&self.config.vault_dir, &year_hub).is_ok() {
+                let _ = self.index.remove_note(&year_hub);
+                trashed.push(year_hub);
+            }
+        }
+        if trashed.is_empty() {
+            return;
+        }
+        // Drop hub tabs / history so nothing can re-save them later.
+        for hub in &trashed {
+            self.nav
+                .recent_tabs
+                .retain(|t| !matches!(t, NavTarget::Note(p) if p == hub));
+            self.nav
+                .tab_mru
+                .retain(|t| !matches!(t, NavTarget::Note(p) if p == hub));
+            self.config.recent_history.retain(|k| {
+                nav_target_from_key(k)
+                    .and_then(|t| match t {
+                        NavTarget::Note(p) => Some(p.clone()),
+                        _ => None,
+                    })
+                    .is_none_or(|p| p != *hub)
+            });
+        }
+        let hub_open = self
+            .note
+            .selected_path
+            .as_deref()
+            .is_some_and(|p| trashed.iter().any(|h| h == p));
+        if hub_open {
+            if let Some(next) = self.nav.recent_tabs.last().cloned() {
+                self.navigate_to_target(next, false);
+            } else {
+                self.enter_empty_state();
+            }
+        }
+        // Prune now-empty parent folders: daily/YYYY/MM then daily/YYYY.
+        let month_dir =
+            self.config
+                .vault_dir
+                .join(format!("daily/{:04}/{:02}", date.year, date.month));
+        if month_dir.is_dir()
+            && std::fs::read_dir(&month_dir)
+                .map(|mut r| r.next().is_none())
+                .unwrap_or(false)
+        {
+            let _ = std::fs::remove_dir(&month_dir);
+        }
+        let year_dir = self.config.vault_dir.join(format!("daily/{:04}", date.year));
+        if year_dir.is_dir()
+            && std::fs::read_dir(&year_dir)
+                .map(|mut r| r.next().is_none())
+                .unwrap_or(false)
+        {
+            let _ = std::fs::remove_dir(&year_dir);
         }
     }
 
