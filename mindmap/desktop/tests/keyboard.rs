@@ -226,10 +226,12 @@ fn undo_with_command_modifiers() {
     frame(&ctx, &mut app, vec![]);
     assert_eq!(app.session().doc().live_count(), 2);
 
+    // egui 的 consume_shortcut 按 `command` 位匹配 COMMAND 快捷键；
+    // 真实后端在 Windows/Linux 上会把 command 置成与 ctrl 相同，测试事件要模拟这一点。
     let command = if cfg!(target_os = "macos") {
-        Modifiers::MAC_CMD
+        Modifiers::MAC_CMD | Modifiers::COMMAND
     } else {
-        Modifiers::CTRL
+        Modifiers::CTRL | Modifiers::COMMAND
     };
     // 撤销（可能分两步：标题编辑 + 新增主题），多按几次回到只有中心主题。
     for _ in 0..3 {

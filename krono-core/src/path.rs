@@ -29,7 +29,7 @@ impl VaultFileKind {
         let last = norm_last_segment(&lower);
         // `.gitignore` itself and its conflict copies (`.gitignore.conflict-*`)
         // are all Gitignore-kind vault content.
-        if last == ".gitignore" {
+        if last == ".gitignore" || last.starts_with(".gitignore.conflict-") {
             Some(Self::Gitignore)
         } else if lower.ends_with(".storyboard.json") {
             Some(Self::Storyboard)

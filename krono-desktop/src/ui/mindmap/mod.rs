@@ -326,11 +326,14 @@ mod embedded_tests {
             "Delete 应删除选中主题"
         );
 
-        // Ctrl+Z 撤销。
+        // Ctrl+Z 撤销。真实后端的修饰键里 `command` 与平台命令键同步置位
+        // （Windows/Linux 上 command==ctrl，macOS 上 command==mac_cmd），
+        // egui 的 consume_shortcut 按 `command` 匹配 COMMAND 快捷键，
+        // 所以事件必须同时带上这两个位，否则匹配不上。
         let command = if cfg!(target_os = "macos") {
-            egui::Modifiers::MAC_CMD
+            egui::Modifiers::MAC_CMD | egui::Modifiers::COMMAND
         } else {
-            egui::Modifiers::CTRL
+            egui::Modifiers::CTRL | egui::Modifiers::COMMAND
         };
         let undo = egui::Event::Key {
             key: Key::Z,
