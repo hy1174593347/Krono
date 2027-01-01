@@ -4,7 +4,7 @@ use crate::ui::icons::{draw_icon, Icon};
 use crate::ui::motion::{anim_bool_eased, with_alpha};
 use crate::ui::theme::{font_medium, font_mono, ThemePalette};
 use eframe::egui::{
-    self, pos2, vec2, Color32, CornerRadius, CursorIcon, Margin, Pos2, Rect, Sense, Stroke,
+    self, pos2, vec2, Color32, CornerRadius, Margin, Pos2, Rect, Sense, Stroke,
 };
 use krono_core::note::NoteMeta;
 
@@ -680,6 +680,7 @@ pub fn render_assist_popup(
     lang: Lang,
     anchor_pos: Pos2,
     line_height: f32,
+    editor_id: egui::Id,
     trigger: &AssistTrigger,
     slash_items: &[SlashCommand],
     note_items: &[&NoteMeta],
@@ -731,7 +732,52 @@ pub fn render_assist_popup(
     pos_y = pos_y.round();
 
     let mut result: Option<AssistPopupAction> = None;
-    let accept_now = enter_pressed || tab_pressed;
+    // Clicks on the popup rows are dispatched manually (transparent judgement
+    // layer below): in egui 0.37 the interaction hit-test at the start of a
+    // frame uses the widgets registered in the PREVIOUS frame. The editor
+    // re-renders its TextEdit every frame with a changing text, so on the
+    // frame a popup row is clicked the press is hit-tested against the
+    // editor's (new) layout and the row ids -- registered only after this
+    // frame -- never receive the click; the rows' own clicked() never fires.
+    // The judgement layer reuses the editor's id, which IS registered, so its
+    // press lands here; we resolve the clicked row by position against the
+    // row rects captured in the previous frame.
+    let judge_rect =
+        egui::Rect::from_min_size(pos2(pos_x, pos_y), egui::vec2(popup_w, 30.0 + est_h));
+    let judge_id = editor_id.with("assist_judge");
+    let judge_hover = ctx.rect_contains_pointer(
+        egui::LayerId::new(egui::Order::Foreground, judge_id),
+        judge_rect,
+    );
+    let prev_row_rects: Vec<egui::Rect> = ctx
+        .data(|d| d.get_temp::<Vec<egui::Rect>>(editor_id.with("assist_row_rects")))
+        .unwrap_or_default();
+    let mut row_rects: Vec<egui::Rect> = Vec::new();
+    let pointer_pos = ctx.input(|i| i.pointer.interact_pos());
+    // A click counts when this frame completes a press that began (in an
+    // earlier frame) inside the popup: `any_click` fires exactly on the
+    // release frame, and the press frame itself had no released event yet.
+    let click_in_popup = ctx.input(|i| {
+        i.pointer.any_click()
+            && pointer_pos.is_some_and(|pos| judge_rect.contains(pos))
+    });
+    if click_in_popup {
+        if let Some(pos) = pointer_pos {
+            if let Some(idx) = prev_row_rects.iter().position(|r| r.contains(pos)) {
+                result = match trigger {
+                    AssistTrigger::Slash { .. } => {
+                        slash_items.get(idx).map(|c| AssistPopupAction::AcceptSlash(c.clone()))
+                    }
+                    AssistTrigger::WikiLink { .. } => {
+                        note_items.get(idx).map(|n| AssistPopupAction::AcceptWikiLink {
+                            target_title: n.title.clone(),
+                        })
+                    }
+                };
+            }
+        }
+    }
+    let accept_now = enter_pressed || tab_pressed || result.is_some();
     let kb_moved = up_pressed || down_pressed;
     let pointer_moved = ctx.input(|i| i.pointer.delta().length_sq() > 0.25);
 
@@ -793,7 +839,12 @@ pub fn render_assist_popup(
                                         if kb_moved && is_sel {
                                             resp.scroll_to_me(Some(egui::Align::Center));
                                         }
-                                        paint_popup_row_bg(ctx, ui, p, rect, &resp, is_sel, idx);
+                                        let hov_here = judge_hover
+                                            && pointer_pos.is_some_and(|pos| rect.contains(pos));
+                                        if hov_here {
+                                            *selected_idx = idx;
+                                        }
+                                        paint_popup_row_bg(ctx, ui, p, rect, &resp, is_sel || hov_here, idx);
                                         draw_icon(
                                             ui.painter(),
                                             Rect::from_center_size(
@@ -807,6 +858,7 @@ pub fn render_assist_popup(
                                                 p.text_secondary
                                             },
                                         );
+                                        row_rects.push(rect);
                                         let hint_g = ui.painter().layout_no_wrap(
                                             cmd.hint.clone(),
                                             font_mono(10.5),
@@ -849,9 +901,16 @@ pub fn render_assist_popup(
                                             *selected_idx = idx;
                                             resp.scroll_to_me(None);
                                         }
-                                        if resp.on_hover_cursor(CursorIcon::PointingHand).clicked()
-                                            || (accept_now && is_sel)
-                                        {
+                                        let clicked_here = click_in_popup
+                                            && prev_row_rects
+                                                .get(idx)
+                                                .is_some_and(|r| {
+                                                    r.contains(
+                                                        ctx.input(|i| i.pointer.interact_pos())
+                                                            .unwrap_or_default(),
+                                                    )
+                                                });
+                                        if (accept_now && is_sel) || clicked_here {
                                             result =
                                                 Some(AssistPopupAction::AcceptSlash(cmd.clone()));
                                         }
@@ -867,7 +926,12 @@ pub fn render_assist_popup(
                                         if kb_moved && is_sel {
                                             resp.scroll_to_me(Some(egui::Align::Center));
                                         }
-                                        paint_popup_row_bg(ctx, ui, p, rect, &resp, is_sel, idx);
+                                        let hov_here = judge_hover
+                                            && pointer_pos.is_some_and(|pos| rect.contains(pos));
+                                        if hov_here {
+                                            *selected_idx = idx;
+                                        }
+                                        paint_popup_row_bg(ctx, ui, p, rect, &resp, is_sel || hov_here, idx);
                                         draw_icon(
                                             ui.painter(),
                                             Rect::from_center_size(
@@ -881,6 +945,7 @@ pub fn render_assist_popup(
                                                 p.text_secondary
                                             },
                                         );
+                                        row_rects.push(rect);
                                         let mut pjob = egui::text::LayoutJob::single_section(
                                             note.path.clone(),
                                             egui::TextFormat {
@@ -933,9 +998,16 @@ pub fn render_assist_popup(
                                             *selected_idx = idx;
                                             resp.scroll_to_me(None);
                                         }
-                                        if resp.on_hover_cursor(CursorIcon::PointingHand).clicked()
-                                            || (accept_now && is_sel)
-                                        {
+                                        let clicked_here = click_in_popup
+                                            && prev_row_rects
+                                                .get(idx)
+                                                .is_some_and(|r| {
+                                                    r.contains(
+                                                        ctx.input(|i| i.pointer.interact_pos())
+                                                            .unwrap_or_default(),
+                                                    )
+                                                });
+                                        if (accept_now && is_sel) || clicked_here {
                                             result = Some(AssistPopupAction::AcceptWikiLink {
                                                 target_title: note.title.clone(),
                                             });
@@ -946,6 +1018,8 @@ pub fn render_assist_popup(
                         });
                 });
         });
+
+    ctx.data_mut(|d| d.insert_temp(editor_id.with("assist_row_rects"), row_rects));
 
     result
 }

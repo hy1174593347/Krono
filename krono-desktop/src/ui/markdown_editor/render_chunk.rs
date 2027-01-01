@@ -1564,8 +1564,19 @@ pub fn render_markdown_editor_chunk_ex(
 
     // Floating Slash / Wikilink Assist Popup near Caret
     let mut next_popup_open = false;
-    let is_focused =
-        !modal && (output.response.has_focus() || ui.ctx().memory(|m| m.has_focus(editor_id)));
+    // The popup must survive the frame in which its row is clicked: egui
+    // surrenders the TextEdit's focus on press (the popup rows are click
+    // widgets, not focusable), so requiring focus here would close the popup
+    // on the release frame and the click would never be delivered. Keeping
+    // the popup alive while it was open last frame lets render_assist_popup
+    // dispatch the click by position.
+    let popup_was_open = ui
+        .data(|d| d.get_temp::<bool>(popup_open_id))
+        .unwrap_or(false);
+    let is_focused = !modal
+        && (output.response.has_focus()
+            || ui.ctx().memory(|m| m.has_focus(editor_id))
+            || popup_was_open);
     if is_focused && (prefs.md_slash_menu || prefs.md_wikilink_autocomplete) {
         let cursor_char = output
             .state
@@ -1625,6 +1636,7 @@ pub fn render_markdown_editor_chunk_ex(
                         lang,
                         anchor,
                         (font_size * 1.6).round(),
+                        editor_id,
                         &trigger,
                         &slash_items,
                         &note_items,
