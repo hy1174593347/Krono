@@ -411,7 +411,7 @@ pub(super) fn rollup_progress(session: &Session, key: TopicKey) -> Option<f64> {
             count += 1;
         }
     }
-    (count > 0).then(|| sum / count as f64)
+    (count > 0).then_some(sum / count as f64)
 }
 
 /// 7. `task.remove`：移除主题上的任务扩展（幂等）。

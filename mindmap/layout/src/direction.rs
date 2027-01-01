@@ -60,29 +60,5 @@ pub fn for_display(text: &str, mut emit: impl FnMut(&str)) {
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-    #[test]
-    fn mixed_lines_preserve_numbers_and_line_boundaries() {
-        let mut pieces = Vec::new();
-        for_display("العدد: 12.50\nQ3\n\nتقرير (Q3).", |p| {
-            pieces.push(p.to_string())
-        });
-        assert_eq!(
-            pieces,
-            [
-                "12.50",
-                "العدد: ",
-                "\n",
-                "Q3",
-                "\n",
-                "\n",
-                ".(",
-                "Q3",
-                "تقرير ("
-            ]
-        );
-        assert!(rtl_base("12 – كتاب"));
-        assert!(!rtl_base("Q3: كتاب"));
-    }
-}
+#[path = "../tests/unit/mm_layout__direction__tests.rs"]
+mod tests;

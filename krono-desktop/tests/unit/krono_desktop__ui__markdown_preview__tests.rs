@@ -1,3 +1,4 @@
+// Auto-moved from krono-desktop/src/ui/markdown_preview/tests.rs
 use super::compute_folded_block_mask;
 use super::parse::parse_blocks;
 use super::spans::push_text_with_wikilinks;

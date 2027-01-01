@@ -668,4 +668,5 @@ pub fn build_editor_layout_job(
 }
 
 #[cfg(test)]
+#[path = "../../../tests/unit/krono_desktop__ui__markdown_editor__tests.rs"]
 mod tests;

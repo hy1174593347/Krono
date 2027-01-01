@@ -72,4 +72,5 @@ pub(crate) fn is_media_duplicate(
 }
 
 #[cfg(test)]
+#[path = "../../../tests/unit/krono_desktop__ui__collection_gallery__tests.rs"]
 mod tests;

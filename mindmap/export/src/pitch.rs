@@ -259,22 +259,5 @@ fn fit_svg(svg: &str, at: (f32, f32), room: (f32, f32)) -> Option<String> {
 }
 
 #[cfg(test)]
-mod tests {
-    use super::fit_svg;
-
-    #[test]
-    fn the_map_fills_its_card_whatever_its_size() {
-        let fit = |w: u32, h: u32| {
-            let map =
-                format!("<svg width=\"1\" viewBox=\"0 0 {w} {h}\" font-family=\"a\"><g/></svg>");
-            fit_svg(&map, (720.0, 130.0), (500.0, 480.0)).unwrap()
-        };
-        assert_eq!(
-            fit(5000, 1000),
-            "<svg x=\"720.0\" y=\"320.0\" width=\"500.0\" height=\"100.0\" \
-             viewBox=\"0 0 5000 1000\" font-family=\"a\"><g/></svg>"
-        );
-        assert!(fit(100, 80).starts_with("<svg x=\"920.0\" y=\"330.0\" width=\"100.0\""));
-        assert!(fit_svg("不是图", (0.0, 0.0), (1.0, 1.0)).is_none());
-    }
-}
+#[path = "../tests/unit/mm_export__pitch__tests.rs"]
+mod tests;

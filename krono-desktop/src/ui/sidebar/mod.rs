@@ -16,4 +16,5 @@ const SIDEBAR_MIN_W: f32 = 150.0;
 const SIDEBAR_MAX_W: f32 = 380.0;
 
 #[cfg(test)]
+#[path = "../../../tests/unit/krono_desktop__ui__sidebar__tests.rs"]
 mod tests;

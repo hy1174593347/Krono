@@ -198,32 +198,9 @@ pub fn render_markdown_cheatsheet_modal(
     }
 }
 
-#[test]
-fn cheatsheet_closes_on_escape() {
-    let ctx = egui::Context::default();
-    crate::ui::theme::setup_fonts(&ctx);
-    let cfg = AppConfig::default();
-    let p = ThemePalette::for_preset(cfg.theme, cfg.accent);
-    let mut open = true;
-    for escape in [false, true] {
-        let mut raw = egui::RawInput::default();
-        if escape {
-            raw.events.push(egui::Event::Key {
-                key: egui::Key::Escape,
-                physical_key: None,
-                pressed: true,
-                repeat: false,
-                modifiers: egui::Modifiers::NONE,
-            });
-        }
-        let mut output = ctx.run_ui(raw, |ui| {
-            render_markdown_cheatsheet_modal(ui.ctx(), &p, &cfg, &mut open, &mut Vec::new())
-        });
-        output.textures_delta.clear();
-        assert_eq!(open, !escape);
-        assert!(!output.shapes.is_empty());
-    }
-}
+#[cfg(test)]
+#[path = "../../../tests/unit/krono_desktop__ui__settings__help__stray_tests.rs"]
+mod stray_tests;
 
 pub(super) fn render_markdown_cheatsheet_tab(
     ui: &mut Ui,

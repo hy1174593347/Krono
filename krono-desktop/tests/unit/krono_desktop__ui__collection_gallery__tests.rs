@@ -1,3 +1,4 @@
+// Auto-moved from krono-desktop/src/ui/collection_gallery/tests.rs
 use super::is_media_duplicate;
 use super::media::record_matches_media_category;
 use super::state::TmdbUiState;

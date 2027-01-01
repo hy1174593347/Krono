@@ -822,16 +822,5 @@ fn mini_pill(ui: &mut Ui, bg: Color32, fg: Color32, text: &str) {
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn compute_visible_task_slice_handles_variable_row_heights() {
-        let heights = vec![44.0, 90.0, 50.0, 80.0, 44.0];
-        let (first, last, before_h, after_h) = compute_visible_task_slice(&heights, 50.0, 180.0);
-        assert_eq!(first, 1);
-        assert_eq!(last, 3);
-        assert_eq!(before_h, 44.0);
-        assert_eq!(after_h, 124.0);
-    }
-}
+#[path = "../../tests/unit/krono_desktop__ui__tasks_view__tests.rs"]
+mod tests;

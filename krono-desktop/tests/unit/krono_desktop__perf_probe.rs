@@ -1,3 +1,4 @@
+// Auto-moved from krono-desktop/src/perf_probe.rs
 //! Probe: measures the editor/export hot paths so before/after numbers stay comparable.
 //! Test-only (`#[cfg(test)] mod perf_probe` in `main.rs`), no runtime cost.
 //!

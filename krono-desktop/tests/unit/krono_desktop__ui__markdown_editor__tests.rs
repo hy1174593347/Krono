@@ -1,3 +1,4 @@
+// Auto-moved from krono-desktop/src/ui/markdown_editor/tests.rs
 use super::caret::{caret_breath_alpha, step_smooth_caret, SmoothCaretState};
 use super::render::render_markdown_editor;
 use super::swap_selected_lines;

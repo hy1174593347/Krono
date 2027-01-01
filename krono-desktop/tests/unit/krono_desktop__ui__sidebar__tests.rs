@@ -1,3 +1,4 @@
+// Auto-moved from krono-desktop/src/ui/sidebar/tests.rs
 use krono_core::note::{NoteMeta, NoteStatus};
 use std::collections::HashSet;
 

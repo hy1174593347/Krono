@@ -101,6 +101,22 @@ jobs:
         if: matrix.platform == 'macos'
         run: echo "MACOSX_DEPLOYMENT_TARGET=${{ matrix.macos_target }}" >> "$GITHUB_ENV"
 
+      - name: Run workspace tests (reads tests/ directories)
+        shell: bash
+        run: |
+          # Integration tests live under each crate's tests/ directory (tests/unit/*
+          # are pulled in via #[path] hooks from src); `cargo test --workspace`
+          # compiles and runs everything under tests/ plus unit-test targets.
+          if [[ "${{ matrix.target }}" == "x86_64-apple-darwin" && "$(uname -m)" == "arm64" ]]; then
+            if arch -x86_64 /usr/bin/true >/dev/null 2>&1; then
+              cargo test --workspace --locked --target "${{ matrix.target }}"
+            else
+              cargo test --workspace --locked --no-run --target "${{ matrix.target }}"
+            fi
+          else
+            cargo test --workspace --locked --target "${{ matrix.target }}"
+          fi
+
       - name: Build release binary
         env:
           KRONO_VERSION: ${{ steps.meta.outputs.version }}

@@ -481,18 +481,5 @@ pub(crate) fn preferences(app: &mut App, ui: &mut egui::Ui) -> bool {
 }
 
 #[cfg(all(test, target_os = "linux"))]
-mod tests {
-    use super::login_item;
-    use std::path::Path;
-
-    #[test]
-    fn login_item_quotes_odd_program_paths() {
-        let (path, content) =
-            login_item(Path::new("/home/a"), Path::new("/opt/我的 $软件/100%/Ramo"));
-        assert_eq!(
-            path,
-            Path::new("/home/a/.config/autostart/ramo-quick.desktop")
-        );
-        assert!(content.contains("Exec=\"/opt/我的 \\$软件/100%%/Ramo\" --quick\n"));
-    }
-}
+#[path = "../tests/unit/mm_desktop__quick__tests.rs"]
+mod tests;

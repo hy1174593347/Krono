@@ -642,49 +642,9 @@ pub(crate) fn paint_legend(
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn steps_only_shrink_and_stay_close() {
-        for i in 1..4000 {
-            let size = i as f32 * 0.1;
-            let step = step_up(size);
-            assert!(step >= size && step <= size * 1.4143, "{size} → {step}");
-        }
-    }
-}
+#[path = "../tests/unit/mm_desktop__topic_text__tests.rs"]
+mod tests;
 
 #[cfg(test)]
-mod mixed_direction {
-    use super::*;
-
-    #[test]
-    fn arabic_with_numbers_and_latin_text_is_shaped_in_separate_runs() {
-        let format = |text| Run {
-            text,
-            size: 16.0,
-            family: egui::FontFamily::Proportional,
-            faux_bold: true,
-            color: Color32::WHITE,
-            decor: Decor::default(),
-        };
-        let pieces = |input: &'static str, bold| {
-            let output = job(&[format(input)], bold);
-            output.debug_sanity_check();
-            output
-                .sections
-                .iter()
-                .map(|s| output.text[s.byte_range.start.0..s.byte_range.end.0].to_string())
-                .collect::<Vec<_>>()
-        };
-        for bold in [false, true] {
-            assert_eq!(pieces("العدد: 12", bold), ["12", "العدد: "]);
-            assert_eq!(
-                pieces("تقرير (Q3) جاهز.", bold),
-                [") جاهز.", "Q3", "تقرير ("]
-            );
-            assert_eq!(pieces("中文 Q3 12", bold), ["中文 Q3 12"]);
-        }
-    }
-}
+#[path = "../tests/unit/mm_desktop__topic_text__mixed_direction.rs"]
+mod mixed_direction;

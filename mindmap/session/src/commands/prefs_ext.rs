@@ -475,16 +475,5 @@ pub(super) fn export_choices(session: &mut Session, args: &Args) -> Result<Value
 }
 
 #[cfg(test)]
-mod canonical_tests {
-    use super::canonical_shortcut;
-
-    #[test]
-    fn canonical_normalizes_symbol_and_text_modifiers() {
-        assert_eq!(canonical_shortcut("⇧⌘Z").as_deref(), Some("cmd+shift+z"));
-        assert_eq!(
-            canonical_shortcut("Cmd+Shift+Z").as_deref(),
-            Some("cmd+shift+z")
-        );
-        assert_eq!(canonical_shortcut("⌘Z").as_deref(), Some("cmd+z"));
-    }
-}
+#[path = "../../tests/unit/mm_session__commands__prefs_ext__canonical_tests.rs"]
+mod canonical_tests;

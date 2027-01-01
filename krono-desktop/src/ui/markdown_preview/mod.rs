@@ -60,4 +60,5 @@ pub fn compute_folded_block_mask(
 }
 
 #[cfg(test)]
+#[path = "../../../tests/unit/krono_desktop__ui__markdown_preview__tests.rs"]
 mod tests;

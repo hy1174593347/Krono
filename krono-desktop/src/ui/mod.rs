@@ -471,16 +471,5 @@ pub fn clear_workspace_drag_frame(ctx: &eframe::egui::Context) {
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn classifies_responsive_breakpoints() {
-        assert_eq!(LayoutClass::from_width(360.0), LayoutClass::Mobile);
-        assert_eq!(LayoutClass::from_width(599.0), LayoutClass::Mobile);
-        assert_eq!(LayoutClass::from_width(600.0), LayoutClass::Compact);
-        assert_eq!(LayoutClass::from_width(899.0), LayoutClass::Compact);
-        assert_eq!(LayoutClass::from_width(900.0), LayoutClass::Desktop);
-        assert_eq!(LayoutClass::from_width(1280.0), LayoutClass::Desktop);
-    }
-}
+#[path = "../../tests/unit/krono_desktop__ui__mod__tests.rs"]
+mod tests;

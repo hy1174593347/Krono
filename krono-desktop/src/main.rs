@@ -12,6 +12,7 @@ mod i18n;
 mod keybindings;
 mod notifications;
 #[cfg(test)]
+#[path = "../tests/unit/krono_desktop__perf_probe.rs"]
 mod perf_probe;
 #[cfg(debug_assertions)]
 mod shot_runner;
