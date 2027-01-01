@@ -12,9 +12,13 @@ use std::{
 pub enum GitJobEvent {
     Status(Result<GitRepoStatus, String>),
     Commit(Result<usize, String>),
-    Pull(String),
-    Push(String),
-    Fetch(String),
+    // Pull/Push/Fetch carry the real Result: run_git returns Err on a
+    // non-zero exit, so the old `.unwrap_or_default()` turned every FAILED
+    // push into an empty string that the event handler read as "synced" —
+    // the user saw a success toast while nothing had actually been pushed.
+    Pull(Result<String, String>),
+    Push(Result<String, String>),
+    Fetch(Result<String, String>),
     Stash(Result<String, String>),
     StashList(Result<String, String>),
     StashAction(Result<String, String>),
@@ -162,7 +166,7 @@ impl KronoApp {
         }
         let vault_dir = self.config.vault_dir.clone();
         self.spawn_git_job(ctx, move || {
-            GitJobEvent::Pull(git_local::pull_rebase(&vault_dir).unwrap_or_default())
+            GitJobEvent::Pull(git_local::pull_rebase(&vault_dir))
         });
     }
 
@@ -172,7 +176,7 @@ impl KronoApp {
         }
         let vault_dir = self.config.vault_dir.clone();
         self.spawn_git_job(ctx, move || {
-            GitJobEvent::Push(git_local::push(&vault_dir).unwrap_or_default())
+            GitJobEvent::Push(git_local::push(&vault_dir))
         });
     }
 
@@ -182,7 +186,7 @@ impl KronoApp {
         }
         let vault_dir = self.config.vault_dir.clone();
         self.spawn_git_job(ctx, move || {
-            GitJobEvent::Fetch(git_local::fetch(&vault_dir).unwrap_or_default())
+            GitJobEvent::Fetch(git_local::fetch(&vault_dir))
         });
     }
 
@@ -324,7 +328,7 @@ impl KronoApp {
         let remote = remote.to_string();
         let branch = branch.to_string();
         self.spawn_git_job(ctx, move || {
-            GitJobEvent::Pull(git_local::pull_from(&vault_dir, &remote, &branch).unwrap_or_default())
+            GitJobEvent::Pull(git_local::pull_from(&vault_dir, &remote, &branch))
         });
     }
 
@@ -336,7 +340,7 @@ impl KronoApp {
         let remote = remote.to_string();
         let branch = branch.to_string();
         self.spawn_git_job(ctx, move || {
-            GitJobEvent::Push(git_local::push_to(&vault_dir, &remote, &branch).unwrap_or_default())
+            GitJobEvent::Push(git_local::push_to(&vault_dir, &remote, &branch))
         });
     }
 
@@ -347,7 +351,7 @@ impl KronoApp {
         let vault_dir = self.config.vault_dir.clone();
         let remote = remote.to_string();
         self.spawn_git_job(ctx, move || {
-            GitJobEvent::Fetch(git_local::fetch_remote(&vault_dir, &remote).unwrap_or_default())
+            GitJobEvent::Fetch(git_local::fetch_remote(&vault_dir, &remote))
         });
     }
 
@@ -585,7 +589,7 @@ impl KronoApp {
                 if push_after && git_local::has_remote(&self.config.vault_dir) {
                     let vault_dir = self.config.vault_dir.clone();
                     self.spawn_git_job(ctx, move || {
-                        GitJobEvent::Push(git_local::push(&vault_dir).unwrap_or_default())
+                        GitJobEvent::Push(git_local::push(&vault_dir))
                     });
                 } else {
                     self.refresh_git_status_after_mutation(ctx);
@@ -596,7 +600,7 @@ impl KronoApp {
                 self.push_toast(translate_git_error(&err, lang), ToastKind::Error);
                 self.git_ui.last_error = Some(err);
             }
-            GitJobEvent::Pull(msg) => {
+            GitJobEvent::Pull(Ok(msg)) => {
                 self.git_ui.last_error = None;
                 self.git_ui.last_sync_ts = Some(chrono::Utc::now().timestamp());
                 let shown = if msg.trim().is_empty() {
@@ -608,10 +612,18 @@ impl KronoApp {
                 self.schedule_background_index_refresh(ctx, vec![], true, true, true);
                 self.refresh_git_status_after_mutation(ctx);
             }
-            GitJobEvent::Push(msg) => {
+            GitJobEvent::Pull(Err(err)) => {
+                // A failed pull must never masquerade as "synced".
+                self.git_ui.last_error = Some(err.clone());
+                self.push_toast(translate_git_error(&err, lang), ToastKind::Error);
+                self.refresh_git_status_after_mutation(ctx);
+            }
+            GitJobEvent::Push(Ok(msg)) => {
                 self.git_ui.last_error = None;
                 self.git_ui.last_sync_ts = Some(chrono::Utc::now().timestamp());
                 let shown = if msg.trim().is_empty() {
+                    // git push prints its progress on stderr; empty stdout
+                    // on exit 0 still means the push succeeded.
                     s.git_synced_ok.to_string()
                 } else {
                     msg
@@ -619,10 +631,21 @@ impl KronoApp {
                 self.push_toast(shown, ToastKind::Success);
                 self.refresh_git_status_after_mutation(ctx);
             }
-            GitJobEvent::Fetch(msg) => {
+            GitJobEvent::Push(Err(err)) => {
+                // The reported bug: without this arm every failed push was
+                // flattened to "" and shown as a success toast.
+                self.git_ui.last_error = Some(err.clone());
+                self.push_toast(translate_git_error(&err, lang), ToastKind::Error);
+                self.refresh_git_status_after_mutation(ctx);
+            }
+            GitJobEvent::Fetch(Ok(_)) => {
                 self.git_ui.last_error = None;
                 self.push_toast(s.git_fetch_done.to_string(), ToastKind::Success);
-                let _ = msg;
+                self.refresh_git_status_after_mutation(ctx);
+            }
+            GitJobEvent::Fetch(Err(err)) => {
+                self.git_ui.last_error = Some(err.clone());
+                self.push_toast(translate_git_error(&err, lang), ToastKind::Error);
                 self.refresh_git_status_after_mutation(ctx);
             }
             GitJobEvent::Stash(Ok(out)) => {

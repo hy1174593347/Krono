@@ -704,6 +704,16 @@ pub fn edit_text_to_cell(edited: &str) -> String {
     out
 }
 
+/// Trilingual label picker: the table UI was Ru/En only, Chinese users saw
+/// English. This keeps the terse inline-label style but covers Lang::Zh.
+fn t3<'a>(lang: Lang, ru: &'a str, en: &'a str, zh: &'a str) -> &'a str {
+    match lang {
+        Lang::Ru => ru,
+        Lang::En => en,
+        Lang::Zh => zh,
+    }
+}
+
 #[allow(clippy::too_many_arguments)]
 pub fn render_live_table(
     ui: &mut Ui,
@@ -717,7 +727,6 @@ pub fn render_live_table(
     resolved_titles: &HashSet<String>,
     caret_inside: bool,
 ) -> Option<LiveTableOutcome> {
-    let is_ru = matches!(lang, Lang::Ru);
     let raw_hash = hash_str(raw_slice);
     let mut state = ui
         .ctx()
@@ -755,24 +764,14 @@ pub fn render_live_table(
             return;
         }
         let toggle_lbl = if state.raw_mode {
-            if is_ru {
-                "Таблица"
-            } else {
-                "Table"
-            }
+            t3(lang, "Таблица", "Table", "表格")
         } else {
             "MD"
         };
         let toggle_tip = if state.raw_mode {
-            if is_ru {
-                "Показать таблицу"
-            } else {
-                "Show table"
-            }
-        } else if is_ru {
-            "Редактировать Markdown"
+            t3(lang, "Показать таблицу", "Show table", "显示表格")
         } else {
-            "Edit Markdown"
+            t3(lang, "Редактировать Markdown", "Edit Markdown", "编辑 Markdown")
         };
         let btn = ui.add(
             egui::Button::new(
@@ -798,11 +797,7 @@ pub fn render_live_table(
             }
         }
 
-        let del_tip = if is_ru {
-            "Удалить таблицу"
-        } else {
-            "Delete table"
-        };
+        let del_tip = t3(lang, "Удалить таблицу", "Delete table", "删除表格");
         let (del_rect, del_resp) = ui.allocate_exact_size(vec2(20.0, 20.0), Sense::click());
         if del_resp.hovered() {
             ui.painter().rect_filled(
@@ -1065,21 +1060,21 @@ pub fn render_live_table(
                                 click_resp.context_menu(|ui| {
                                     if !is_header {
                                         if ui
-                                            .button(if is_ru { "Строка выше" } else { "Row above" })
+                                            .button(t3(lang, "Строка выше", "Row above", "上方插入行"))
                                             .clicked()
                                         {
                                             ctx_action = Some(CellContextAction::InsertRow(r_idx - 1));
                                             ui.close();
                                         }
                                         if ui
-                                            .button(if is_ru { "Строка ниже" } else { "Row below" })
+                                            .button(t3(lang, "Строка ниже", "Row below", "下方插入行"))
                                             .clicked()
                                         {
                                             ctx_action = Some(CellContextAction::InsertRow(r_idx));
                                             ui.close();
                                         }
                                         if ui
-                                            .button(if is_ru { "Удалить строку" } else { "Delete row" })
+                                            .button(t3(lang, "Удалить строку", "Delete row", "删除行"))
                                             .clicked()
                                         {
                                             ctx_action = Some(CellContextAction::DeleteRow(r_idx - 1));
@@ -1088,7 +1083,12 @@ pub fn render_live_table(
                                         ui.separator();
                                     } else {
                                         if ui
-                                            .button(if is_ru { "Добавить строку в начало" } else { "Add row at top" })
+                                            .button(t3(
+                                                lang,
+                                                "Добавить строку в начало",
+                                                "Add row at top",
+                                                "在顶部插入行",
+                                            ))
                                             .clicked()
                                         {
                                             ctx_action = Some(CellContextAction::InsertRow(0));
@@ -1097,14 +1097,14 @@ pub fn render_live_table(
                                         ui.separator();
                                     }
                                     if ui
-                                        .button(if is_ru { "Столбец слева" } else { "Column left" })
+                                        .button(t3(lang, "Столбец слева", "Column left", "左侧插入列"))
                                         .clicked()
                                     {
                                         ctx_action = Some(CellContextAction::InsertCol(c));
                                         ui.close();
                                     }
                                     if ui
-                                        .button(if is_ru { "Столбец справа" } else { "Column right" })
+                                        .button(t3(lang, "Столбец справа", "Column right", "右侧插入列"))
                                         .clicked()
                                     {
                                         ctx_action = Some(CellContextAction::InsertCol(c + 1));
@@ -1112,7 +1112,7 @@ pub fn render_live_table(
                                     }
                                     if col_count > 1
                                         && ui
-                                            .button(if is_ru { "Удалить столбец" } else { "Delete column" })
+                                            .button(t3(lang, "Удалить столбец", "Delete column", "删除列"))
                                             .clicked()
                                     {
                                         ctx_action = Some(CellContextAction::DeleteCol(c));
@@ -1120,21 +1120,21 @@ pub fn render_live_table(
                                     }
                                     ui.separator();
                                     if ui
-                                        .button(if is_ru { "Выровнять: Влево" } else { "Align: Left" })
+                                        .button(t3(lang, "Выровнять: Влево", "Align: Left", "对齐：左"))
                                         .clicked()
                                     {
                                         ctx_action = Some(CellContextAction::AlignCol(c, Alignment::Left));
                                         ui.close();
                                     }
                                     if ui
-                                        .button(if is_ru { "Выровнять: Центр" } else { "Align: Center" })
+                                        .button(t3(lang, "Выровнять: Центр", "Align: Center", "对齐：居中"))
                                         .clicked()
                                     {
                                         ctx_action = Some(CellContextAction::AlignCol(c, Alignment::Center));
                                         ui.close();
                                     }
                                     if ui
-                                        .button(if is_ru { "Выровнять: Вправо" } else { "Align: Right" })
+                                        .button(t3(lang, "Выровнять: Вправо", "Align: Right", "对齐：右"))
                                         .clicked()
                                     {
                                         ctx_action = Some(CellContextAction::AlignCol(c, Alignment::Right));
@@ -1142,7 +1142,7 @@ pub fn render_live_table(
                                     }
                                     ui.separator();
                                     if ui
-                                        .button(if is_ru { "Удалить таблицу" } else { "Delete table" })
+                                        .button(t3(lang, "Удалить таблицу", "Delete table", "删除表格"))
                                         .clicked()
                                     {
                                         ctx_action = Some(CellContextAction::DeleteTable);
@@ -1225,12 +1225,8 @@ pub fn render_live_table(
     ui.add_space(4.0);
     ui.horizontal(|ui| {
         ui.spacing_mut().item_spacing.x = 6.0;
-        let add_row_lbl = if is_ru { "+ Строка" } else { "+ Row" };
-        let add_col_lbl = if is_ru {
-            "+ Столбец"
-        } else {
-            "+ Column"
-        };
+        let add_row_lbl = t3(lang, "+ Строка", "+ Row", "+ 行");
+        let add_col_lbl = t3(lang, "+ Столбец", "+ Column", "+ 列");
         if ui
             .add(
                 egui::Button::new(
@@ -1365,7 +1361,6 @@ pub fn render_live_image(
     image_cache: &mut ImageTextureCache,
     caret_inside: bool,
 ) -> (Option<LiveTableOutcome>, Option<String>) {
-    let is_ru = matches!(lang, Lang::Ru);
     let raw_hash = hash_str(raw_slice);
     let mut state = ui
         .ctx()
@@ -1403,24 +1398,14 @@ pub fn render_live_image(
             return;
         }
         let toggle_lbl = if state.raw_mode {
-            if is_ru {
-                "Фото"
-            } else {
-                "Image"
-            }
+            t3(lang, "Фото", "Image", "图片")
         } else {
             "MD"
         };
         let toggle_tip = if state.raw_mode {
-            if is_ru {
-                "Показать изображение"
-            } else {
-                "Show image"
-            }
-        } else if is_ru {
-            "Редактировать Markdown"
+            t3(lang, "Показать изображение", "Show image", "显示图片")
         } else {
-            "Edit Markdown"
+            t3(lang, "Редактировать Markdown", "Edit Markdown", "编辑 Markdown")
         };
         let btn = ui.add(
             egui::Button::new(
@@ -1445,11 +1430,7 @@ pub fn render_live_image(
             }
         }
 
-        let del_tip = if is_ru {
-            "Удалить изображение"
-        } else {
-            "Delete image"
-        };
+        let del_tip = t3(lang, "Удалить изображение", "Delete image", "删除图片");
         let (del_rect, del_resp) = ui.allocate_exact_size(vec2(20.0, 20.0), Sense::click());
         if del_resp.hovered() {
             ui.painter().rect_filled(
@@ -1543,33 +1524,21 @@ pub fn render_live_image(
         }
         resp.context_menu(|ui| {
             if ui
-                .button(if is_ru {
-                    "Открыть полностью"
-                } else {
-                    "Open full size"
-                })
+                .button(t3(lang, "Открыть полностью", "Open full size", "查看大图"))
                 .clicked()
             {
                 open_lightbox = Some(path.to_string());
                 ui.close();
             }
             if ui
-                .button(if is_ru {
-                    "Скопировать изображение"
-                } else {
-                    "Copy image"
-                })
+                .button(t3(lang, "Скопировать изображение", "Copy image", "复制图片"))
                 .clicked()
             {
                 let _ = crate::ui::image_cache::copy_image_to_clipboard(vault_dir, path);
                 ui.close();
             }
             if ui
-                .button(if is_ru {
-                    "Редактировать Markdown"
-                } else {
-                    "Edit Markdown"
-                })
+                .button(t3(lang, "Редактировать Markdown", "Edit Markdown", "编辑 Markdown"))
                 .clicked()
             {
                 state.raw_mode = true;
@@ -1579,11 +1548,7 @@ pub fn render_live_image(
             }
             ui.separator();
             if ui
-                .button(if is_ru {
-                    "Удалить изображение"
-                } else {
-                    "Delete image"
-                })
+                .button(t3(lang, "Удалить изображение", "Delete image", "删除图片"))
                 .clicked()
             {
                 outcome = Some(LiveTableOutcome::Delete);
@@ -1602,11 +1567,10 @@ pub fn render_live_image(
     } else {
         let s = strings(lang);
         let msg = if image_cache.is_loading(path) {
-            if is_ru {
-                format!("Загрузка изображения… ({path})")
-            } else {
-                format!("Loading image… ({path})")
-            }
+            format!(
+                "{} ({path})",
+                t3(lang, "Загрузка изображения…", "Loading image…", "图片加载中…")
+            )
         } else {
             format!("{}: {path}", s.image_not_found)
         };
