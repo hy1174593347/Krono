@@ -1,4 +1,5 @@
 pub mod github;
+pub mod git_host;
 pub mod git_local;
 pub mod history;
 pub mod secrets;

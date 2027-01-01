@@ -5,6 +5,7 @@ use crate::ui::components::{
     hairline_h, paint_badge_dot, primary_button, secondary_button, segmented_control,
     styled_text_input, toggle_switch,
 };
+use crate::sync::git_host::parse_git_host;
 use crate::ui::icons::{draw_icon, Icon};
 use crate::ui::theme::{font_body, font_medium, font_mono, font_semibold, ThemePalette};
 use eframe::egui::{self, vec2, Align, CornerRadius, Layout, Margin, Sense, Ui};
@@ -58,13 +59,9 @@ pub(super) fn render_github_tab(ui: &mut Ui, p: &ThemePalette, sctx: &mut Settin
                 );
                 if configured {
                     ui.label(
-                        egui::RichText::new(format!(
-                            "· {} ({})",
-                            cfg.github_repo.trim(),
-                            cfg.github_branch.trim()
-                        ))
-                        .font(font_mono(12.0))
-                        .color(p.text_secondary),
+                        egui::RichText::new(sync_target_label(cfg))
+                            .font(font_mono(12.0))
+                            .color(p.text_secondary),
                     );
                 }
             });
@@ -92,15 +89,28 @@ pub(super) fn render_github_tab(ui: &mut Ui, p: &ThemePalette, sctx: &mut Settin
                     .color(p.text_primary),
                 );
                 if configured {
-                    ui.label(
-                        egui::RichText::new(format!(
-                            "· {} ({})",
-                            cfg.github_repo.trim(),
-                            cfg.github_branch.trim()
-                        ))
-                        .font(font_mono(12.0))
-                        .color(p.text_secondary),
+                    // Long repository URLs must not overlap the right-aligned
+                    // sync-time label: elide the target to the remaining space
+                    // and expose the full text on hover.
+                    let target = sync_target_label(cfg);
+                    let target_font = font_mono(12.0);
+                    let spacing = ui.spacing().item_spacing.x;
+                    let sync_w = measure_text_width(ui, &sync_text, font_body(12.0));
+                    let target_w = measure_text_width(ui, &target, target_font.clone());
+                    let max_w = (ui.available_width() - sync_w - spacing * 2.0).max(60.0);
+                    let (display, truncated) = if target_w <= max_w {
+                        (target.clone(), false)
+                    } else {
+                        (truncate_text_to_width(ui, &target, target_font.clone(), max_w), true)
+                    };
+                    let label = ui.label(
+                        egui::RichText::new(display)
+                            .font(target_font)
+                            .color(p.text_secondary),
                     );
+                    if truncated {
+                        label.on_hover_text(&target);
+                    }
                 }
                 ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
                     ui.label(
@@ -471,4 +481,51 @@ pub(super) fn render_github_tab(ui: &mut Ui, p: &ThemePalette, sctx: &mut Settin
             }
         });
     });
+}
+
+/// `· repo (branch) · Provider` label for the connection summary card.
+fn sync_target_label(cfg: &crate::config::AppConfig) -> String {
+    let provider = parse_git_host(cfg.github_repo.trim())
+        .map(|host| format!(" · {}", host.provider_name()))
+        .unwrap_or_default();
+    format!(
+        "· {} ({}){}",
+        cfg.github_repo.trim(),
+        cfg.github_branch.trim(),
+        provider
+    )
+}
+
+/// Natural (unwrapped) width of `text` rendered with `font` in the current UI.
+fn measure_text_width(ui: &Ui, text: &str, font: egui::FontId) -> f32 {
+    egui::WidgetText::from(egui::RichText::new(text.to_owned()).font(font))
+        .into_galley(
+            ui,
+            Some(egui::TextWrapMode::Extend),
+            f32::INFINITY,
+            egui::FontSelection::Default,
+        )
+        .rect
+        .width()
+}
+
+/// Elide `text` with a trailing "…" so the result fits within `max_width`.
+fn truncate_text_to_width(ui: &Ui, text: &str, font: egui::FontId, max_width: f32) -> String {
+    let chars: Vec<char> = text.chars().collect();
+    let mut lo = 0usize;
+    let mut hi = chars.len();
+    let mut best = None;
+    while lo <= hi {
+        let mid = (lo + hi) / 2;
+        let candidate = format!("{}…", chars[..mid].iter().collect::<String>());
+        if measure_text_width(ui, &candidate, font.clone()) <= max_width {
+            best = Some(candidate);
+            lo = mid + 1;
+        } else if mid == 0 {
+            break;
+        } else {
+            hi = mid - 1;
+        }
+    }
+    best.unwrap_or_else(|| "…".to_string())
 }

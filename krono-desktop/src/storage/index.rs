@@ -209,6 +209,26 @@ pub struct VaultIndex {
     mutation_seq: u64,
 }
 
+/// True when a vault path is mirrored into one of the index tables
+/// (notes/collections/assets). `.gitignore` is synced as plain content but
+/// never indexed, so it must stay out of the sync baseline.
+fn baseline_eligible(path: &str) -> bool {
+    matches!(
+        VaultFileKind::from_path(path),
+        Some(
+            VaultFileKind::Markdown
+                | VaultFileKind::EncryptedMarkdown
+                | VaultFileKind::Board
+                | VaultFileKind::Table
+                | VaultFileKind::Canvas
+                | VaultFileKind::Mindmap
+                | VaultFileKind::Storyboard
+                | VaultFileKind::EnglishVocab
+                | VaultFileKind::Asset
+        )
+    )
+}
+
 impl VaultIndex {
     /// Opens or creates `.krono/index.db`; if corrupted, deletes & rebuilds cleanly without panicking.
     pub fn open_or_recover(vault_dir: &Path) -> Result<(Self, bool), String> {
@@ -1705,6 +1725,14 @@ impl VaultIndex {
                 .prepare("INSERT INTO sync_state (path, base_sha) VALUES (?1, ?2)")
                 .map_err(|e| e.to_string())?;
             for (path, sha) in state {
+                // Synced-but-never-indexed files (e.g. `.gitignore`) must not
+                // enter the baseline: count_unsynced_changes compares the
+                // baseline against the indexed subsets, so such an entry is
+                // counted as a permanent unsynced change. The sync engine
+                // still ships these files; they simply have no baseline twin.
+                if !baseline_eligible(path) {
+                    continue;
+                }
                 stmt.execute(params![path, sha])
                     .map_err(|e| e.to_string())?;
             }
@@ -1742,19 +1770,7 @@ impl VaultIndex {
 
     #[cfg(test)]
     pub fn save_sync_state(&mut self, state: &HashMap<String, String>) -> Result<(), String> {
-        let tx = self.conn.transaction().map_err(|e| e.to_string())?;
-        tx.execute("DELETE FROM sync_state", [])
-            .map_err(|e| e.to_string())?;
-        {
-            let mut stmt = tx
-                .prepare("INSERT INTO sync_state (path, base_sha) VALUES (?1, ?2)")
-                .map_err(|e| e.to_string())?;
-            for (path, sha) in state {
-                stmt.execute(params![path, sha])
-                    .map_err(|e| e.to_string())?;
-            }
-        }
-        tx.commit().map_err(|e| e.to_string())
+        self.save_sync_state_for_target("", "", state)
     }
 
     pub fn get_meta(&self, key: &str) -> Result<Option<String>, String> {
@@ -1823,6 +1839,45 @@ impl VaultIndex {
         }
         let base = self.load_sync_state().unwrap_or_default();
         count_local_changes(&base, &local)
+    }
+
+    /// Baseline entries whose path is no longer an indexable vault type
+    /// (e.g. `.gitignore`, which syncs but is never indexed): `count_unsynced_changes`
+    /// compares the baseline against the indexed subsets, so such entries would
+    /// otherwise be counted as unsynced changes forever. Entries that are
+    /// merely missing because the index has not been rebuilt yet are kept.
+    pub fn prune_sync_state_to_indexed(&mut self) -> Result<usize, String> {
+        let paths: Vec<String> = {
+            let mut stmt = self
+                .conn
+                .prepare("SELECT path FROM sync_state")
+                .map_err(|e| e.to_string())?;
+            let rows = stmt
+                .query_map([], |row| row.get::<_, String>(0))
+                .map_err(|e| e.to_string())?;
+            let mut paths = Vec::new();
+            for path in rows {
+                paths.push(path.map_err(|e| e.to_string())?);
+            }
+            paths
+        };
+        let drift: Vec<&str> = paths
+            .iter()
+            .map(String::as_str)
+            .filter(|path| !baseline_eligible(path))
+            .collect();
+        let tx = self.conn.transaction().map_err(|e| e.to_string())?;
+        let mut removed = 0usize;
+        for path in &drift {
+            removed += tx
+                .execute("DELETE FROM sync_state WHERE path = ?1", [path])
+                .map_err(|e| e.to_string())?;
+        }
+        tx.commit().map_err(|e| e.to_string())?;
+        if removed > 0 {
+            self.bump_mutation_seq();
+        }
+        Ok(removed)
     }
 
     pub fn rebuild_from_disk(&mut self, vault_dir: &Path) -> Result<(), String> {
@@ -1994,6 +2049,8 @@ pub fn prepare_disk_sync_batch(
                     });
             }
             VaultFileKind::Asset => batch.assets_to_upsert.push((path, modified, size, sha)),
+            // `.gitignore` is synced but not shown in the index/UI.
+            VaultFileKind::Gitignore => {}
         }
     }
     batch.notes_to_delete.extend(notes.into_keys());
@@ -2013,6 +2070,7 @@ fn kind_to_db_str(kind: VaultFileKind) -> &'static str {
         VaultFileKind::Asset => "asset",
         VaultFileKind::EncryptedMarkdown => "encrypted_markdown",
         VaultFileKind::Markdown => "markdown",
+        VaultFileKind::Gitignore => "gitignore",
     }
 }
 
@@ -2374,6 +2432,37 @@ mod tests {
         assert_eq!(listed[0].path, "old.md");
         assert!(listed[0].pinned);
         assert!(!listed[1].pinned);
+    }
+
+    #[test]
+    fn sync_baseline_never_persists_unindexable_types_and_prune_repairs_legacy_rows() {
+        let mut idx = VaultIndex::open_in_memory();
+        let doc = NoteDocument::parse("Body", "T");
+        idx.upsert_note("note.md", &doc, 100, 6).unwrap();
+        let sha = git_blob_sha1(&normalize_lf_bytes(doc.serialize().as_bytes()));
+        let mut synced = HashMap::new();
+        synced.insert(".gitignore".to_string(), "h9".to_string());
+        synced.insert("note.md".to_string(), sha);
+        // `untouched.md` is indexable but simply not (yet) indexed.
+        synced.insert("untouched.md".to_string(), "h3".to_string());
+        // The save boundary filters `.gitignore` out; `untouched.md` survives.
+        idx.save_sync_state(&synced).unwrap();
+        let base = idx.load_sync_state().unwrap();
+        assert!(!base.contains_key(".gitignore"));
+        assert!(base.contains_key("note.md"));
+        assert!(base.contains_key("untouched.md"));
+        assert_eq!(idx.count_unsynced_changes(), 1);
+
+        // A legacy baseline row (written before the filter existed) is
+        // repaired by the prune pass without touching indexable entries.
+        idx.exec_test_sql("INSERT INTO sync_state (path, base_sha) VALUES ('.gitignore', 'h9')")
+            .unwrap();
+        assert_eq!(idx.count_unsynced_changes(), 2);
+        assert_eq!(idx.prune_sync_state_to_indexed().unwrap(), 1);
+        let base = idx.load_sync_state().unwrap();
+        assert!(!base.contains_key(".gitignore"));
+        assert_eq!(base.len(), 2);
+        assert_eq!(idx.count_unsynced_changes(), 1);
     }
 
     #[test]

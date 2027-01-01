@@ -1190,7 +1190,7 @@ pub fn render_canvas_view(
                             VaultFileKind::EnglishVocab => Icon::Globe,
                             VaultFileKind::Asset => Icon::Image,
                             VaultFileKind::EncryptedMarkdown => Icon::Lock,
-                            VaultFileKind::Markdown => Icon::Document,
+                            VaultFileKind::Markdown | VaultFileKind::Gitignore => Icon::Document,
                         };
                         let resolved_title = notes
                             .iter()

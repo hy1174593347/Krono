@@ -1,5 +1,5 @@
-use crate::config::normalize_github_repo;
 use crate::i18n::Lang;
+use crate::sync::git_host::{parse_git_host, GitHost, GitHostKind};
 use crate::storage::vault::{
     delete_note, full_vault_path, list_vault_files_strict, read_disk_file_state,
     vault_blob_is_binary, write_note_bytes_atomic, DiskFileState,
@@ -8,9 +8,11 @@ use base64::{engine::general_purpose::STANDARD as BASE64, Engine as _};
 use krono_core::{
     hash::{git_blob_sha1, normalize_lf_bytes},
     path::{conflict_path, encode_url_path, is_syncable, validate_vault_path, VaultFileKind},
-    sync_plan::{optimize_plan_transfers, plan_sync, SyncOp},
+    sync_plan::{
+        optimize_plan_transfers, plan_sync, SyncOp, SyncPlan, TransferOptimization,
+    },
 };
-use serde::{Deserialize, Serialize};
+use serde::{de::Error as _, Deserialize, Serialize};
 use std::{
     collections::{BTreeSet, HashMap, HashSet, VecDeque},
     error::Error as _,
@@ -47,6 +49,23 @@ pub struct SyncSummary {
     pub deleted_remote: usize,
     pub conflicts: Vec<String>,
     pub head_sha: String,
+    /// Files modified on BOTH sides since the last sync for which the user has
+    /// not chosen a side yet. The engine defers them untouched; the UI must
+    /// ask the user (keep local / keep remote / keep both) and re-run the
+    /// sync with [`ConflictSide`] resolutions.
+    pub pending_conflicts: Vec<String>,
+}
+
+/// User decision for a modify/modify conflict.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum ConflictSide {
+    /// Keep the local version and push it, overwriting the remote one.
+    Local,
+    /// Keep the remote version and overwrite the local file with it.
+    Remote,
+    /// Keep both: the remote version takes the path, the local version is
+    /// saved as a `*.conflict-<timestamp>` copy and pushed alongside.
+    Both,
 }
 
 #[derive(Deserialize)]
@@ -72,9 +91,30 @@ struct GhObject {
     sha: String,
 }
 
+/// Commit detail from the git-database API. GitHub answers with `tree` at the
+/// top level; Gitea nests the same fields under `commit`, so both shapes are
+/// accepted.
 #[derive(Deserialize)]
 struct GhCommitResp {
-    tree: GhObject,
+    #[serde(default)]
+    tree: Option<GhObject>,
+    #[serde(default)]
+    commit: Option<GhCommitNested>,
+}
+
+#[derive(Deserialize)]
+struct GhCommitNested {
+    #[serde(default)]
+    tree: Option<GhObject>,
+}
+
+impl GhCommitResp {
+    fn tree_sha(&self) -> Option<&str> {
+        self.tree
+            .as_ref()
+            .or(self.commit.as_ref().and_then(|c| c.tree.as_ref()))
+            .map(|obj| obj.sha.as_str())
+    }
 }
 
 #[derive(Deserialize)]
@@ -372,8 +412,8 @@ enum StoredSyncCheckpoint {
 static CHECKPOINT_LOCK: Mutex<()> = Mutex::new(());
 
 pub(crate) fn canonical_sync_target_repo(repo_input: &str) -> String {
-    normalize_github_repo(repo_input)
-        .map(|(owner, repo)| format!("{owner}/{repo}"))
+    parse_git_host(repo_input)
+        .map(|host| host.canonical_repo)
         .unwrap_or_else(|| repo_input.trim().to_string())
 }
 
@@ -735,15 +775,13 @@ pub(crate) fn build_agent() -> ureq::Agent {
         .build()
 }
 
-pub(crate) fn apply_headers(req: ureq::Request, token: &str) -> ureq::Request {
-    let auth = zeroize::Zeroizing::new(format!("Bearer {}", token.trim()));
-    req.set("Authorization", &auth)
-        .set("Accept", "application/vnd.github+json")
-        .set("X-GitHub-Api-Version", "2022-11-28")
-        .set(
-            "User-Agent",
-            concat!("Krono-Desktop/", env!("KRONO_APP_VERSION")),
-        )
+/// Shared repository-input validation message for all supported providers.
+pub(crate) fn repository_input_error(lang: Lang) -> String {
+    match lang {
+        Lang::Ru => "Укажите репозиторий в формате owner/repo или ссылку (GitHub/Gitee/GitLab/Gitea/GitCode).".into(),
+        Lang::En => "Specify repository as owner/repo or a repository URL (GitHub/Gitee/GitLab/Gitea/GitCode).".into(),
+        Lang::Zh => "请以 owner/repo 格式或仓库地址（GitHub/Gitee/GitLab/Gitea/GitCode）指定仓库。".into(),
+    }
 }
 
 pub(crate) fn format_transport_error(t: &ureq::Transport, service: &str, lang: Lang) -> String {
@@ -1069,12 +1107,36 @@ impl SyncRetryBudget {
 struct GitHubApi<'a> {
     agent: ureq::Agent,
     base: String,
+    host: GitHost,
     token: &'a str,
     lang: Lang,
     budget: SyncRetryBudget,
 }
 
 impl GitHubApi<'_> {
+    /// Provider-aware auth plus the headers every supported API tolerates.
+    fn authed(&self, req: ureq::Request) -> ureq::Request {
+        self.host
+            .apply_auth(req, self.token)
+            .set("Accept", "application/vnd.github+json")
+            .set("X-GitHub-Api-Version", "2022-11-28")
+            .set(
+                "User-Agent",
+                concat!("Krono-Desktop/", env!("KRONO_APP_VERSION")),
+            )
+    }
+
+    /// Builds a full API URL below the repo-scoped base, appending the
+    /// `access_token` query parameter where the provider requires it.
+    fn url(&self, path_with_query: &str) -> String {
+        self.host.with_token(&format!("{}{path_with_query}", self.base), self.token)
+    }
+
+    /// Repo-info endpoint (used for permission/branch verification).
+    fn repo_root_url(&self) -> String {
+        self.host.with_token(&self.host.api_base, self.token)
+    }
+
     fn retry_json<T: serde::de::DeserializeOwned>(
         &self,
         salt: &str,
@@ -1094,7 +1156,7 @@ impl GitHubApi<'_> {
 
     fn get_json<T: serde::de::DeserializeOwned>(&self, url: &str) -> Result<T, GitHubRequestError> {
         self.retry_json(url, || {
-            let response = apply_headers(self.agent.get(url), self.token).call()?;
+            let response = self.authed(self.agent.get(url)).call()?;
             Ok(response)
         })
     }
@@ -1108,7 +1170,8 @@ impl GitHubApi<'_> {
         let bytes = serde_json::to_vec(&payload).map_err(|err| err.to_string())?;
         drop(payload);
         self.retry_json(salt, || {
-            let response = apply_headers(self.agent.post(url), self.token)
+            let response = self
+                .authed(self.agent.post(url))
                 .set("Content-Type", "application/json")
                 .send_bytes(&bytes)?;
             Ok(response)
@@ -1116,9 +1179,60 @@ impl GitHubApi<'_> {
         .map_err(|err| err.format(self.lang))
     }
 
-    fn get_head(&self, url: &str) -> Result<String, GitHubRequestError> {
-        self.get_json::<GhRefResp>(url).map(|resp| resp.object.sha)
+    /// Fire-and-check request (PUT/POST/DELETE with a JSON body): retryable
+    /// transport/server errors are retried, status codes surface to the caller.
+    fn send_json(
+        &self,
+        method: &'static str,
+        url: &str,
+        salt: &str,
+        payload: impl Serialize,
+    ) -> Result<(), GitHubRequestError> {
+        let bytes = serde_json::to_vec(&payload).map_err(GitHubRequestError::ResponseJson)?;
+        self.budget.retry(
+            salt,
+            || {
+                self.authed(self.agent.request(method, url))
+                    .set("Content-Type", "application/json")
+                    .send_bytes(&bytes)?;
+                Ok(())
+            },
+            SystemTime::now,
+            std::thread::sleep,
+        )
     }
+
+    /// Reads a branch head SHA. GitHub answers with a single object, Gitea with
+    /// a list of matching refs; both shapes are accepted.
+    fn get_head(&self, url: &str) -> Result<String, GitHubRequestError> {
+        self.budget.retry(
+            url,
+            || {
+                let response = self.authed(self.agent.get(url)).call()?;
+                let value: serde_json::Value =
+                    serde_json::from_reader(BufReader::new(response.into_reader()))
+                        .map_err(GitHubRequestError::ResponseJson)?;
+                parse_head_ref_sha(&value).ok_or_else(|| {
+                    GitHubRequestError::ResponseJson(serde_json::Error::custom(
+                        "unexpected branch ref payload",
+                    ))
+                })
+            },
+            SystemTime::now,
+            std::thread::sleep,
+        )
+    }
+}
+
+/// Accepts both the GitHub single-object and the Gitea list-of-refs shapes.
+fn parse_head_ref_sha(value: &serde_json::Value) -> Option<String> {
+    if let Ok(resp) = serde_json::from_value::<GhRefResp>(value.clone()) {
+        return Some(resp.object.sha);
+    }
+    if let Ok(list) = serde_json::from_value::<Vec<GhRefResp>>(value.clone()) {
+        return list.first().map(|entry| entry.object.sha.clone());
+    }
+    None
 }
 
 fn is_branch_moved_422(body: &str) -> bool {
@@ -1179,30 +1293,44 @@ fn resolve_ref_update_with_retry(
     }
 }
 
-pub(crate) fn parse_owner_repo(repo_input: &str, lang: Lang) -> Result<(String, String), String> {
-    normalize_github_repo(repo_input).ok_or_else(|| match lang {
-        Lang::Ru => "Укажите репозиторий в формате owner/repo или ссылку GitHub.".into(),
-        Lang::En => "Specify repository as owner/repo or a GitHub URL.".into(),
-        Lang::Zh => "请以 owner/repo 格式或 GitHub 链接指定仓库。".into(),
-    })
-}
-
 pub fn test_connection(repo_input: &str, token: &str, lang: Lang) -> Result<RepoInfo, String> {
     let token = token.trim();
     if token.is_empty() {
         return Err(match lang {
-            Lang::Ru => "Укажите GitHub Personal Access Token.".into(),
-            Lang::En => "Please provide a GitHub Personal Access Token.".into(),
-            Lang::Zh => "请提供 GitHub 个人访问令牌（PAT）。".into(),
+            Lang::Ru => "Укажите токен доступа (Personal Access Token).".into(),
+            Lang::En => "Please provide an access token (Personal Access Token).".into(),
+            Lang::Zh => "请提供访问令牌（Personal Access Token）。".into(),
         });
     }
-    let (owner, repo) = parse_owner_repo(repo_input, lang)?;
+    let host = parse_git_host(repo_input).ok_or_else(|| repository_input_error(lang))?;
     let agent = build_agent();
-    let url = format!("https://api.github.com/repos/{owner}/{repo}");
+    let url = host.with_token(
+        host.gitlab_project_url
+            .as_deref()
+            .unwrap_or(host.api_base.as_str()),
+        token,
+    );
 
-    let resp = apply_headers(agent.get(&url), token)
+    let resp = host
+        .apply_auth(agent.get(&url), token)
+        .set("Accept", "application/json")
+        .set(
+            "User-Agent",
+            concat!("Krono-Desktop/", env!("KRONO_APP_VERSION")),
+        )
         .call()
         .map_err(|e| format_ureq_err(e, lang))?;
+
+    if host.kind == GitHostKind::GitLab {
+        let info: GhGitLabRepoResp = resp.into_json().map_err(|e| e.to_string())?;
+        return Ok(RepoInfo {
+            full_name: info
+                .path_with_namespace
+                .unwrap_or_else(|| host.canonical_repo.clone()),
+            private: info.visibility.as_deref() == Some("private"),
+            default_branch: info.default_branch.unwrap_or_else(|| "main".into()),
+        });
+    }
 
     let info: GhRepoResp = resp.into_json().map_err(|e| e.to_string())?;
     let can_push = info.permissions.map(|p| p.push).unwrap_or(true);
@@ -1292,50 +1420,160 @@ pub fn sync_with_github(
     branch: &str,
     token: &str,
     lang: Lang,
+    conflict_resolutions: &HashMap<String, ConflictSide>,
 ) -> Result<SyncSummary, String> {
     let token = token.trim();
     if token.is_empty() {
         return Err(match lang {
-            Lang::Ru => "Не задан GitHub Token в настройках.".into(),
-            Lang::En => "GitHub token is not configured in settings.".into(),
-            Lang::Zh => "设置中未配置 GitHub Token。".into(),
+            Lang::Ru => "Не задан токен доступа в настройках.".into(),
+            Lang::En => "Access token is not configured in settings.".into(),
+            Lang::Zh => "设置中未配置访问令牌（Token）。".into(),
         });
     }
     let branch = branch.trim();
     if branch.is_empty() {
         return Err(match lang {
-            Lang::Ru => "Не задана ветка GitHub.".into(),
-            Lang::En => "GitHub branch cannot be empty.".into(),
-            Lang::Zh => "GitHub 分支不能为空。".into(),
+            Lang::Ru => "Ветка не может быть пустой.".into(),
+            Lang::En => "Branch cannot be empty.".into(),
+            Lang::Zh => "分支不能为空。".into(),
         });
     }
 
-    let (owner, repo) = parse_owner_repo(repo_input, lang)?;
-    let canonical_repo = format!("{owner}/{repo}");
+    let host = parse_git_host(repo_input).ok_or_else(|| repository_input_error(lang))?;
     let api = GitHubApi {
         agent: build_agent(),
-        base: format!("https://api.github.com/repos/{canonical_repo}"),
+        base: host.api_base.clone(),
+        host: host.clone(),
         token,
         lang,
         budget: SyncRetryBudget::new(),
     };
-    let api_base = &api.base;
-    let agent = &api.agent;
-
     let encoded_branch = encode_url_path(branch);
     let conflict_ts = chrono::Utc::now().format("%Y%m%d-%H%M%S").to_string();
+    // When the vault lives inside a subdirectory of the sync repository,
+    // remote paths carry that subdirectory prefix; map them here once.
+    let repo_prefix = crate::sync::git_local::resolve_repo_prefix(vault_dir, repo_input);
+
+    match host.kind {
+        GitHostKind::GitLab => sync_gitlab_impl(
+            &api,
+            vault_dir,
+            base_hashes,
+            branch,
+            &encoded_branch,
+            conflict_ts,
+            &repo_prefix,
+            conflict_resolutions,
+        ),
+        GitHostKind::Gitee | GitHostKind::GitCode => sync_gitee_impl(
+            &api,
+            vault_dir,
+            base_hashes,
+            branch,
+            &encoded_branch,
+            conflict_ts,
+            &repo_prefix,
+            conflict_resolutions,
+        ),
+        _ => sync_git_database_impl(
+            &api,
+            vault_dir,
+            base_hashes,
+            branch,
+            &encoded_branch,
+            conflict_ts,
+            &repo_prefix,
+            conflict_resolutions,
+        ),
+    }
+}
+
+/// Map a vault-relative path to its path inside the repository. Identity when
+/// the vault is the repository root (`prefix` empty).
+pub(crate) fn join_repo_path(prefix: &str, rel_path: &str) -> String {
+    if prefix.is_empty() {
+        rel_path.to_string()
+    } else {
+        format!("{prefix}/{rel_path}")
+    }
+}
+
+/// Strip the vault's repository prefix from a repository path. `None` when the
+/// path lives outside the vault's subdirectory (a sibling project in the same
+/// repository, e.g. `LightNote/...` next to `Krono/...`).
+fn strip_repo_prefix<'a>(prefix: &str, path: &'a str) -> Option<&'a str> {
+    if prefix.is_empty() {
+        return Some(path);
+    }
+    path.strip_prefix(&format!("{prefix}/"))
+}
+
+/// Remap a fetched remote tree from repository paths to vault-relative paths,
+/// dropping entries outside the vault's subdirectory.
+fn strip_remote_tree(prefix: &str, tree: RemoteTree) -> RemoteTree {
+    if prefix.is_empty() {
+        return tree;
+    }
+    RemoteTree {
+        hashes: strip_map_entries(prefix, tree.hashes),
+        sizes: strip_map_entries(prefix, tree.sizes),
+    }
+}
+
+fn strip_map_entries<T>(prefix: &str, map: HashMap<String, T>) -> HashMap<String, T> {
+    map.into_iter()
+        .filter_map(|(k, v)| strip_repo_prefix(prefix, &k).map(|s| (s.to_string(), v)))
+        .collect()
+}
+
+fn branch_moved_error(lang: Lang) -> String {
+    match lang {
+        Lang::Ru => "Ветка на удалённом репозитории изменилась во время синхронизации. Повторите попытку.".into(),
+        Lang::En => "The remote branch changed during sync. Please retry.".into(),
+        Lang::Zh => "同步过程中远程分支发生了变化，请重试。".into(),
+    }
+}
+
+/// Status codes that mean "the remote moved under us": replan and retry once.
+fn is_replan_status(code: u16) -> bool {
+    matches!(code, 404 | 409 | 412 | 422 | 423 | 428)
+}
+
+fn gitlab_empty_repo_hint(lang: Lang) -> String {
+    match lang {
+        Lang::Ru => "Инициализируйте пустой репозиторий GitLab заранее (например, создайте его с README).".into(),
+        Lang::En => "Initialize the empty GitLab repository first (for example create it with a README).".into(),
+        Lang::Zh => "请先初始化 GitLab 空仓库（例如在网页端勾选 README 创建）。".into(),
+    }
+}
+
+/// GitHub/Gitea-style providers share the git-database API (blobs, trees,
+/// commits, refs). Gitea answers some endpoints with list shapes, which the
+/// lenient parsers above accept.
+fn sync_git_database_impl(
+    api: &GitHubApi<'_>,
+    vault_dir: &Path,
+    base_hashes: &HashMap<String, String>,
+    branch: &str,
+    encoded_branch: &str,
+    conflict_ts: String,
+    repo_prefix: &str,
+    conflict_resolutions: &HashMap<String, ConflictSide>,
+) -> Result<SyncSummary, String> {
+    let lang = api.lang;
+    let canonical_repo = api.host.canonical_repo.clone();
 
     for _ in 0..2 {
         // 1. Read and hash one file at a time, including when re-planning after a ref race.
         let mut local_hashes = collect_local_hashes_from(&list_vault_files_strict(vault_dir)?)?;
 
         // 2. Fetch or bootstrap branch reference
-        let ref_url = format!("{api_base}/git/ref/heads/{encoded_branch}");
+        let ref_url = api.url(&format!("/git/refs/heads/{encoded_branch}"));
         let head_commit_sha = match api.get_head(&ref_url) {
             Ok(sha) => sha,
             Err(err) if matches!(err.status(), Some(404 | 409)) => {
                 let _repo_check: GhRepoResp =
-                    api.get_json(api_base).map_err(|err| err.format(lang))?;
+                    api.get_json(&api.repo_root_url()).map_err(|err| err.format(lang))?;
 
                 check_mass_delete_guard(
                     base_hashes.len(),
@@ -1343,245 +1581,92 @@ pub fn sync_with_github(
                     base_hashes.len(),
                     lang,
                 )?;
-                let (boot_path, boot_bytes) = match local_hashes.keys().next().cloned() {
-                    Some(path) => {
-                        let full = crate::storage::vault::full_vault_path(vault_dir, &path)?;
-                        let raw = fs::read(&full)
-                            .map_err(|e| format!("read '{path}' for bootstrap: {e}"))?;
-                        let is_binary =
-                            VaultFileKind::from_path(&path).is_some_and(vault_blob_is_binary);
-                        let bytes = normalize_blob(raw, is_binary);
-                        local_hashes.insert(path.clone(), git_blob_sha1(&bytes));
-                        (path, bytes)
-                    }
-                    None => {
-                        let starter =
-                            b"---\ntitle: Welcome\nstatus: Todo\ntags: krono\n---\n\n# Krono Vault\n"
-                                .to_vec();
-                        let _ = write_note_bytes_atomic(vault_dir, "welcome.md", &starter);
-                        local_hashes.insert("welcome.md".into(), git_blob_sha1(&starter));
-                        ("welcome.md".to_string(), starter)
-                    }
-                };
+                let (boot_path, boot_bytes) = pick_bootstrap_file(vault_dir, &mut local_hashes)?;
 
-                let encoded_boot = encode_url_path(&boot_path);
-                let put_url = format!("{api_base}/contents/{encoded_boot}");
+                let encoded_boot = encode_url_path(&join_repo_path(repo_prefix, &boot_path));
+                let boot_url = api.url(&format!("/contents/{encoded_boot}"));
                 let b64 = BASE64.encode(&boot_bytes);
-                let put_resp: GhPutContentsResp = apply_headers(agent.put(&put_url), token)
-                    .send_json(GhPutContentsReq {
-                        message: "Initialize Krono vault",
-                        content: &b64,
-                        branch,
-                    })
-                    .map_err(|e| format_ureq_err(e, lang))?
-                    .into_json()
-                    .map_err(|e| e.to_string())?;
-                put_resp.commit.sha
+                if api.host.kind == GitHostKind::Gitea {
+                    // Gitea creates the initial branch through the Contents API (POST).
+                    let value: serde_json::Value = api.post_json(
+                        &boot_url,
+                        &boot_url,
+                        GhPutContentsReq {
+                            message: "Initialize Krono vault",
+                            content: &b64,
+                            branch,
+                        },
+                    )?;
+                    bootstrap_head_sha_from_value(&value)
+                        .ok_or_else(|| branch_moved_error(lang))?
+                } else {
+                    let put_resp: GhPutContentsResp = api
+                        .authed(api.agent.put(&boot_url))
+                        .set("Content-Type", "application/json")
+                        .send_json(GhPutContentsReq {
+                            message: "Initialize Krono vault",
+                            content: &b64,
+                            branch,
+                        })
+                        .map_err(|e| format_ureq_err(e, lang))?
+                        .into_json()
+                        .map_err(|e| e.to_string())?;
+                    put_resp.commit.sha
+                }
             }
             Err(err) => return Err(err.format(lang)),
         };
 
         // 3. Read head commit -> tree SHA -> recursive tree
-        let commit_url = format!("{api_base}/git/commits/{head_commit_sha}");
+        let commit_url = api.url(&format!("/git/commits/{head_commit_sha}"));
         let commit_resp: GhCommitResp =
             api.get_json(&commit_url).map_err(|err| err.format(lang))?;
-        let base_tree_sha = commit_resp.tree.sha;
+        let base_tree_sha = commit_resp
+            .tree_sha()
+            .map(str::to_string)
+            .ok_or_else(|| {
+                match lang {
+                    Lang::Ru => "Неожиданный ответ гит-сервера: нет дерева коммита.".to_string(),
+                    Lang::En => "Unexpected git server response: commit carries no tree.".to_string(),
+                    Lang::Zh => "Git 服务器响应异常：提交缺少树（tree）信息。".to_string(),
+                }
+            })?;
 
-        let remote_tree = fetch_remote_tree(&api, &base_tree_sha)?;
+        let remote_tree = strip_remote_tree(repo_prefix, fetch_remote_tree(api, &base_tree_sha)?);
         let remote_hashes = &remote_tree.hashes;
 
         // 4. Plan 3-way merge
-        let plan = plan_sync(base_hashes, &local_hashes, remote_hashes);
-        let delete_remote_count = plan
-            .ops
-            .iter()
-            .filter(|op| matches!(op, SyncOp::DeleteRemote(_)))
-            .count();
-        check_mass_delete_guard(
-            base_hashes.len(),
-            local_hashes.len(),
-            delete_remote_count,
-            lang,
+        let mut ctx = build_sync_plan(
+            api,
+            vault_dir,
+            base_hashes,
+            &local_hashes,
+            remote_hashes,
+            &conflict_ts,
+            conflict_resolutions,
         )?;
-        let transfer_opt = optimize_plan_transfers(&plan, &local_hashes, remote_hashes);
-        let mut committed_base = plan.unchanged.clone();
 
-        // Include incoming paths that have yet to reach disk.
-        let mut reserved_conflict_paths: HashSet<String> = local_hashes
-            .keys()
-            .chain(remote_hashes.keys())
-            .map(|path| conflict_path_key(path))
-            .collect();
-
-        // Guard against case-insensitive collisions on Windows / macOS
-        let case_redirects = if cfg!(any(target_os = "windows", target_os = "macos")) {
-            let deleted_set: HashSet<&str> = plan
-                .ops
-                .iter()
-                .filter_map(|op| match op {
-                    SyncOp::DeleteLocal(p) => Some(p.as_str()),
-                    _ => None,
-                })
-                .collect();
-            let surviving: Vec<String> = local_hashes
-                .keys()
-                .filter(|p| !deleted_set.contains(p.as_str()))
-                .cloned()
-                .collect();
-            compute_case_collision_redirects(
-                vault_dir,
-                &surviving,
-                &plan.ops,
-                &conflict_ts,
-                &mut reserved_conflict_paths,
-            )?
-        } else {
-            HashMap::new()
-        };
-
-        // 5. Download remote blobs to the staging directory (reusing local renames where SHA matches)
-        let staging = SyncStaging::create(vault_dir)?;
-        let mut local_staged_by_sha: HashMap<String, PathBuf> = HashMap::new();
-        for op in &plan.ops {
-            if let SyncOp::Pull { path, remote_sha } = op {
-                if local_staged_by_sha.contains_key(remote_sha) {
-                    continue;
-                }
-                if let Some(src_path) = transfer_opt.local_copy_pulls.get(path) {
-                    if let Ok((staged, actual_sha)) =
-                        stage_local_file(vault_dir, &staging, src_path)
-                    {
-                        if actual_sha == *remote_sha {
-                            local_staged_by_sha.insert(remote_sha.clone(), staged.path);
-                        }
-                    }
-                }
-            }
-        }
-
-        let mut needed_shas = BTreeSet::new();
-        for op in &plan.ops {
-            if let SyncOp::Pull { remote_sha, .. } | SyncOp::Conflict { remote_sha, .. } = op {
-                if !local_staged_by_sha.contains_key(remote_sha) {
-                    needed_shas.insert(remote_sha.clone());
-                }
-            }
-        }
-        let mut downloaded = fetch_blobs_parallel(
-            &api,
-            &needed_shas.into_iter().collect::<Vec<_>>(),
-            &remote_tree.sizes,
-            &staging,
+        // 5. Download remote blobs and build the buffered queues (shared by all providers).
+        let PullPhase {
+            staging: _staging,
+            pending_disk,
+            push_queue,
+            reused_blobs,
+            delete_remote_queue,
+            pulled,
+            deleted_local,
+            mut conflicts,
+            mut committed_base,
+        } = run_pull_phase(
+            api,
+            vault_dir,
+            base_hashes,
+            &local_hashes,
+            &remote_tree,
+            &mut ctx,
+            &conflict_ts,
+            &|sha| fetch_blob(api, sha),
         )?;
-        downloaded.extend(local_staged_by_sha);
-
-        // Prepare buffered disk operations + remote push/delete queues
-        let mut pulled = 0usize;
-        let mut deleted_local = 0usize;
-        let mut conflicts = Vec::new();
-        let mut push_queue: Vec<PushItem> = Vec::new();
-        let mut reused_blobs: Vec<(String, String)> = Vec::new();
-        let mut delete_remote_queue: Vec<String> = Vec::new();
-        let mut pending_disk: Vec<PendingDiskOp> = Vec::new();
-
-        for op in plan.ops {
-            match op {
-                SyncOp::Push(path) => {
-                    if let Some(expected_sha) = local_hashes.get(&path) {
-                        if let Some(reused_sha) = transfer_opt.reusable_push_shas.get(&path) {
-                            let disk_sha = current_disk_blob_sha(vault_dir, &path)?;
-                            if disk_sha.as_deref() != Some(reused_sha.as_str()) {
-                                return Err(local_changed_error(&path, lang));
-                            }
-                            reused_blobs.push((path, reused_sha.clone()));
-                        } else {
-                            let is_binary =
-                                VaultFileKind::from_path(&path).is_some_and(vault_blob_is_binary);
-                            push_queue.push(PushItem {
-                                rel_path: path,
-                                payload: PushPayload::Local {
-                                    expected_sha: expected_sha.clone(),
-                                    is_binary,
-                                },
-                            });
-                        }
-                    }
-                }
-                SyncOp::Pull { path, remote_sha } => {
-                    let staged_path = downloaded
-                        .get(&remote_sha)
-                        .ok_or_else(|| format!("missing downloaded blob {remote_sha}"))?;
-                    let is_bin = VaultFileKind::from_path(&path).is_some_and(vault_blob_is_binary);
-                    let blob = StagedBlob {
-                        path: staged_path.clone(),
-                        is_binary: is_bin,
-                    };
-                    if let Some(safe_conflict) = case_redirects.get(&path) {
-                        pending_disk.push(PendingDiskOp::Write {
-                            rel_path: safe_conflict.clone(),
-                            blob: blob.clone(),
-                            committed_sha: None,
-                            check_local_race: false,
-                        });
-                        push_queue.push(PushItem {
-                            rel_path: safe_conflict.clone(),
-                            payload: PushPayload::Staged(blob),
-                        });
-                        conflicts.push(safe_conflict.clone());
-                    } else {
-                        if let Some(prev_sha) = base_hashes.get(&path) {
-                            committed_base.insert(path.clone(), prev_sha.clone());
-                        }
-                        pending_disk.push(PendingDiskOp::Write {
-                            rel_path: path.clone(),
-                            blob,
-                            committed_sha: Some(remote_sha),
-                            check_local_race: true,
-                        });
-                        pulled += 1;
-                    }
-                }
-                SyncOp::Conflict { path, remote_sha } => {
-                    let (push, write) = stage_conflict_backup(
-                        vault_dir,
-                        &staging,
-                        &path,
-                        &conflict_ts,
-                        &mut reserved_conflict_paths,
-                    )?;
-                    conflicts.push(push.rel_path.clone());
-                    pending_disk.push(write);
-                    push_queue.push(push);
-                    let staged_path = downloaded
-                        .get(&remote_sha)
-                        .ok_or_else(|| format!("missing downloaded blob {remote_sha}"))?;
-                    let is_bin = VaultFileKind::from_path(&path).is_some_and(vault_blob_is_binary);
-                    if let Some(prev_sha) = base_hashes.get(&path) {
-                        committed_base.insert(path.clone(), prev_sha.clone());
-                    }
-                    pending_disk.push(PendingDiskOp::Write {
-                        rel_path: path.clone(),
-                        blob: StagedBlob {
-                            path: staged_path.clone(),
-                            is_binary: is_bin,
-                        },
-                        committed_sha: Some(remote_sha),
-                        check_local_race: true,
-                    });
-                    pulled += 1;
-                }
-                SyncOp::DeleteLocal(path) => {
-                    if let Some(prev_sha) = base_hashes.get(&path) {
-                        committed_base.insert(path.clone(), prev_sha.clone());
-                    }
-                    pending_disk.push(PendingDiskOp::SoftDelete { rel_path: path });
-                    deleted_local += 1;
-                }
-                SyncOp::DeleteRemote(path) => {
-                    delete_remote_queue.push(path);
-                }
-            }
-        }
 
         // 6. Commit remote changes BEFORE mutating local disk (retrying once on 422 non-fast-forward)
         let mut pushed = 0usize;
@@ -1590,29 +1675,183 @@ pub fn sync_with_github(
         let mut did_remote_commit = false;
 
         if !push_queue.is_empty() || !reused_blobs.is_empty() || !delete_remote_queue.is_empty() {
-            let mut all_pushed_blobs = upload_blobs_parallel(&api, vault_dir, &push_queue)?;
+            if api.host.kind == GitHostKind::Gitea {
+                // Gitea's git-database endpoints (trees/blobs/commits/refs) are
+                // read-only; every write goes through the batched Contents API
+                // (`POST /contents`), which applies all changes as one atomic
+                // commit on the branch.
+                let message = format!(
+                    "Krono sync (+{} updated, -{} removed)",
+                    push_queue.len() + reused_blobs.len(),
+                    delete_remote_queue.len()
+                );
+
+                // Files the remote already holds at the exact target SHA need no write.
+                let mut writes: Vec<PushItem> = Vec::new();
+                for item in push_queue {
+                    let already = match &item.payload {
+                        PushPayload::Local { expected_sha, .. } => remote_hashes
+                            .get(&item.rel_path)
+                            .map(String::as_str)
+                            == Some(expected_sha.as_str()),
+                        PushPayload::Staged(_) => false,
+                    };
+                    if already {
+                        if let PushPayload::Local { expected_sha, .. } = &item.payload {
+                            committed_base.insert(item.rel_path.clone(), expected_sha.clone());
+                        }
+                        pushed += 1;
+                    } else {
+                        writes.push(item);
+                    }
+                }
+                for (path, sha) in reused_blobs {
+                    if remote_hashes.get(&path).map(String::as_str) == Some(sha.as_str()) {
+                        committed_base.insert(path, sha);
+                        pushed += 1;
+                    } else {
+                        let is_binary =
+                            VaultFileKind::from_path(&path).is_some_and(vault_blob_is_binary);
+                        writes.push(PushItem {
+                            rel_path: path,
+                            payload: PushPayload::Local {
+                                expected_sha: sha,
+                                is_binary,
+                            },
+                        });
+                    }
+                }
+
+                let mut written_shas: Vec<(String, String)> = Vec::new();
+                let mut files: Vec<GiteaFileChange> = Vec::new();
+                for item in &writes {
+                    let bytes = match &item.payload {
+                        PushPayload::Local {
+                            expected_sha,
+                            is_binary,
+                        } => read_local_blob_for_push(
+                            vault_dir,
+                            &item.rel_path,
+                            *is_binary,
+                            expected_sha,
+                            lang,
+                        )?,
+                        PushPayload::Staged(blob) => blob.read()?,
+                    };
+                    let new_sha = git_blob_sha1(&bytes);
+                    let head_sha = remote_hashes.get(&item.rel_path).cloned();
+                    files.push(GiteaFileChange {
+                        operation: if head_sha.is_some() { "update" } else { "create" },
+                        path: join_repo_path(repo_prefix, &item.rel_path),
+                        content: Some(BASE64.encode(&bytes)),
+                        sha: head_sha,
+                    });
+                    written_shas.push((item.rel_path.clone(), new_sha));
+                }
+                for path in &delete_remote_queue {
+                    if let Some(head_sha) = remote_hashes.get(path) {
+                        files.push(GiteaFileChange {
+                            operation: "delete",
+                            path: join_repo_path(repo_prefix, path),
+                            content: None,
+                            sha: Some(head_sha.clone()),
+                        });
+                    }
+                }
+
+                if !files.is_empty() {
+                    let payload = GiteaBatchCommitReq {
+                        branch,
+                        message: &message,
+                        files,
+                    };
+                    let payload_bytes = serde_json::to_vec(&payload).map_err(|e| e.to_string())?;
+                    let batch_url = api.url("/contents");
+                    let result = api
+                        .budget
+                        .retry(
+                            &batch_url,
+                            || {
+                                let response = api
+                                    .authed(api.agent.post(&batch_url))
+                                    .set("Content-Type", "application/json")
+                                    .send_bytes(&payload_bytes)?;
+                                Ok(response)
+                            },
+                            SystemTime::now,
+                            std::thread::sleep,
+                        )
+                        .and_then(|response| {
+                            serde_json::from_reader(
+                                std::io::BufReader::new(response.into_reader()),
+                            )
+                            .map_err(GitHubRequestError::ResponseJson)
+                        });
+                    let resp: GiteaBatchCommitResp = match result {
+                        Ok(resp) => resp,
+                        Err(err) if is_replan_status(err.status().unwrap_or(500)) => continue,
+                        Err(err) => return Err(err.format(lang)),
+                    };
+
+                    let new_head = resp
+                        .files
+                        .iter()
+                        .filter_map(|file| file.last_commit_sha.clone())
+                        .next();
+                    final_head = match new_head {
+                        Some(head) => head,
+                        None => api.get_head(&ref_url).map_err(|err| err.format(lang))?,
+                    };
+                    did_remote_commit = true;
+                    pushed += writes.len();
+
+                    let pending_write_paths: HashSet<&str> = pending_disk
+                        .iter()
+                        .filter_map(|op| match op {
+                            PendingDiskOp::Write { rel_path, .. } => Some(rel_path.as_str()),
+                            PendingDiskOp::SoftDelete { .. } => None,
+                        })
+                        .collect();
+                    for (path, sha) in &written_shas {
+                        if !pending_write_paths.contains(path.as_str()) {
+                            committed_base.insert(path.clone(), sha.clone());
+                        }
+                    }
+                    for path in &delete_remote_queue {
+                        if remote_hashes.contains_key(path) {
+                            committed_base.remove(path);
+                        }
+                    }
+                } else {
+                    pushed += writes.len();
+                }
+            } else {
+            let mut all_pushed_blobs = upload_blobs_parallel(api, vault_dir, &push_queue)?;
             all_pushed_blobs.extend(reused_blobs);
             pushed = all_pushed_blobs.len();
 
-            let mut tree_entries: Vec<GhTreeUpdateEntry<'_>> = Vec::new();
+            let mut repo_paths: Vec<(String, String)> = Vec::new();
             for (path, sha) in &all_pushed_blobs {
-                tree_entries.push(GhTreeUpdateEntry {
-                    path: path.as_str(),
-                    mode: "100644",
-                    entry_type: "blob",
-                    sha: Some(sha.as_str()),
-                });
+                repo_paths.push((join_repo_path(repo_prefix, path), sha.clone()));
             }
             for path in &delete_remote_queue {
+                repo_paths.push((join_repo_path(repo_prefix, path), String::new()));
+            }
+            let mut tree_entries: Vec<GhTreeUpdateEntry<'_>> = Vec::new();
+            for (repo_path, sha) in &repo_paths {
                 tree_entries.push(GhTreeUpdateEntry {
-                    path: path.as_str(),
+                    path: repo_path.as_str(),
                     mode: "100644",
                     entry_type: "blob",
-                    sha: None,
+                    sha: if sha.is_empty() {
+                        None
+                    } else {
+                        Some(sha.as_str())
+                    },
                 });
             }
 
-            let new_tree_url = format!("{api_base}/git/trees");
+            let new_tree_url = api.url("/git/trees");
             let new_tree: GhShaResp = api.post_json(
                 &new_tree_url,
                 &new_tree_url,
@@ -1623,8 +1862,9 @@ pub fn sync_with_github(
             )?;
 
             let commit_msg = format!("Krono sync (+{pushed} updated, -{deleted_remote} removed)");
-            let new_commit_url = format!("{api_base}/git/commits");
-            let new_commit: GhShaResp = apply_headers(agent.post(&new_commit_url), token)
+            let new_commit_url = api.url("/git/commits");
+            let new_commit: GhShaResp = api
+                .authed(api.agent.post(&new_commit_url))
                 .send_json(GhCreateCommitReq {
                     message: &commit_msg,
                     tree: &new_tree.sha,
@@ -1634,12 +1874,12 @@ pub fn sync_with_github(
                 .into_json()
                 .map_err(|e| e.to_string())?;
 
-            let update_ref_url = format!("{api_base}/git/refs/heads/{encoded_branch}");
+            let update_ref_url = api.url(&format!("/git/refs/heads/{encoded_branch}"));
             match resolve_ref_update_with_retry(
                 &head_commit_sha,
                 &new_commit.sha,
                 |sha| {
-                    apply_headers(agent.patch(&update_ref_url), token)
+                    api.authed(api.agent.patch(&update_ref_url))
                         .send_json(GhUpdateRefReq { sha, force: false })?;
                     Ok(())
                 },
@@ -1674,6 +1914,7 @@ pub fn sync_with_github(
                 }
                 RefUpdateOutcome::BranchMoved => continue,
             }
+            }
         }
 
         // 7. Apply buffered local disk writes/deletes strictly after remote commit succeeds
@@ -1685,7 +1926,7 @@ pub fn sync_with_github(
             &mut committed_base,
             &local_hashes,
             &conflict_ts,
-            &mut reserved_conflict_paths,
+            &mut ctx.reserved_conflict_paths,
             &mut conflicts,
             did_remote_commit,
         )?;
@@ -1698,14 +1939,1041 @@ pub fn sync_with_github(
             deleted_remote,
             conflicts,
             head_sha: final_head,
+            pending_conflicts: ctx.pending_conflicts,
         });
     }
 
-    Err(match lang {
-        Lang::Ru => "Ветка на GitHub изменилась во время синхронизации. Повторите попытку.".into(),
-        Lang::En => "GitHub branch moved concurrently during sync. Please retry.".into(),
-        Lang::Zh => "同步过程中 GitHub 分支发生了变化，请重试。".into(),
+    Err(branch_moved_error(lang))
+}
+
+/// Gitee and GitCode expose read-only git-database endpoints (trees, blobs,
+/// branches) but no batch write API, so pushes go through the Contents API
+/// file-by-file (one commit per file).
+fn sync_gitee_impl(
+    api: &GitHubApi<'_>,
+    vault_dir: &Path,
+    base_hashes: &HashMap<String, String>,
+    branch: &str,
+    encoded_branch: &str,
+    conflict_ts: String,
+    repo_prefix: &str,
+    conflict_resolutions: &HashMap<String, ConflictSide>,
+) -> Result<SyncSummary, String> {
+    let lang = api.lang;
+    let branch_url = api.host.branch_url(encoded_branch, api.token);
+
+    for _ in 0..2 {
+        // 1. Read and hash one file at a time.
+        let mut local_hashes = collect_local_hashes_from(&list_vault_files_strict(vault_dir)?)?;
+
+        // 2. Resolve the branch head (Gitee returns head + tree SHA in one call).
+        let (head_commit_sha, base_tree_sha) = match api.get_json::<GiteeBranchResp>(&branch_url) {
+            Ok(resp) => (resp.commit.sha, resp.commit.commit.tree.sha),
+            Err(err) if matches!(err.status(), Some(404 | 409)) => {
+                let _repo_check: GhRepoResp =
+                    api.get_json(&api.repo_root_url()).map_err(|err| err.format(lang))?;
+
+                check_mass_delete_guard(
+                    base_hashes.len(),
+                    local_hashes.len(),
+                    base_hashes.len(),
+                    lang,
+                )?;
+                let (boot_path, boot_bytes) = pick_bootstrap_file(vault_dir, &mut local_hashes)?;
+
+                let encoded_boot = encode_url_path(&join_repo_path(repo_prefix, &boot_path));
+                let boot_url = api.url(&format!("/contents/{encoded_boot}"));
+                let b64 = BASE64.encode(&boot_bytes);
+                let value: serde_json::Value = api.post_json(
+                    &boot_url,
+                    &boot_url,
+                    GhPutContentsReq {
+                        message: "Initialize Krono vault",
+                        content: &b64,
+                        branch,
+                    },
+                )?;
+                let head = bootstrap_head_sha_from_value(&value)
+                    .ok_or_else(|| branch_moved_error(lang))?;
+                let resp: GiteeBranchResp = api
+                    .get_json(&branch_url)
+                    .map_err(|err| err.format(lang))?;
+                (head, resp.commit.commit.tree.sha)
+            }
+            Err(err) => return Err(err.format(lang)),
+        };
+
+        // 3. Read the remote tree (per-directory BFS; Gitee ignores recursive=1).
+        let remote_tree = strip_remote_tree(repo_prefix, fetch_remote_tree(api, &base_tree_sha)?);
+        let remote_hashes = &remote_tree.hashes;
+
+        // 4. Plan 3-way merge
+        let mut ctx = build_sync_plan(
+            api,
+            vault_dir,
+            base_hashes,
+            &local_hashes,
+            remote_hashes,
+            &conflict_ts,
+            conflict_resolutions,
+        )?;
+
+        // 5. Download remote blobs and build the buffered queues.
+        let PullPhase {
+            staging: _staging,
+            pending_disk,
+            push_queue,
+            reused_blobs,
+            delete_remote_queue,
+            pulled,
+            deleted_local,
+            mut conflicts,
+            mut committed_base,
+        } = run_pull_phase(
+            api,
+            vault_dir,
+            base_hashes,
+            &local_hashes,
+            &remote_tree,
+            &mut ctx,
+            &conflict_ts,
+            &|sha| fetch_blob(api, sha),
+        )?;
+
+        // 6. Push through the Contents API (one commit per file), then re-read head.
+        let mut pushed = 0usize;
+        let deleted_remote = delete_remote_queue.len();
+        let mut final_head = head_commit_sha.clone();
+        let mut did_remote_commit = false;
+
+        if !push_queue.is_empty() || !reused_blobs.is_empty() || !delete_remote_queue.is_empty() {
+            let message = format!(
+                "Krono sync (+{} updated, -{} removed)",
+                push_queue.len() + reused_blobs.len(),
+                delete_remote_queue.len()
+            );
+
+            // Files the remote already holds at the exact target SHA need no write.
+            let mut writes: Vec<PushItem> = Vec::new();
+            for item in push_queue {
+                let already = match &item.payload {
+                    PushPayload::Local { expected_sha, .. } => remote_hashes
+                        .get(&item.rel_path)
+                        .map(String::as_str)
+                        == Some(expected_sha.as_str()),
+                    PushPayload::Staged(_) => false,
+                };
+                if already {
+                    if let PushPayload::Local { expected_sha, .. } = &item.payload {
+                        committed_base.insert(item.rel_path.clone(), expected_sha.clone());
+                    }
+                    pushed += 1;
+                } else {
+                    writes.push(item);
+                }
+            }
+            for (path, sha) in reused_blobs {
+                if remote_hashes.get(&path).map(String::as_str) == Some(sha.as_str()) {
+                    committed_base.insert(path, sha);
+                    pushed += 1;
+                } else {
+                    let is_binary =
+                        VaultFileKind::from_path(&path).is_some_and(vault_blob_is_binary);
+                    writes.push(PushItem {
+                        rel_path: path,
+                        payload: PushPayload::Local {
+                            expected_sha: sha,
+                            is_binary,
+                        },
+                    });
+                }
+            }
+
+            let mut replan = false;
+            for item in &writes {
+                let bytes = match &item.payload {
+                    PushPayload::Local {
+                        expected_sha,
+                        is_binary,
+                    } => read_local_blob_for_push(
+                        vault_dir,
+                        &item.rel_path,
+                        *is_binary,
+                        expected_sha,
+                        lang,
+                    )?,
+                    PushPayload::Staged(blob) => blob.read()?,
+                };
+                let b64 = BASE64.encode(&bytes);
+                let encoded_path = encode_url_path(&join_repo_path(repo_prefix, &item.rel_path));
+                let result = if let Some(head_blob_sha) = remote_hashes.get(&item.rel_path) {
+                    let url = api.url(&format!("/contents/{encoded_path}"));
+                    api.send_json(
+                        "PUT",
+                        &url,
+                        &url,
+                        GhContentsUpdateReq {
+                            message: &message,
+                            content: &b64,
+                            sha: head_blob_sha,
+                            branch,
+                        },
+                    )
+                } else {
+                    let url = api.url(&format!("/contents/{encoded_path}"));
+                    api.send_json(
+                        "POST",
+                        &url,
+                        &url,
+                        GhPutContentsReq {
+                            message: &message,
+                            content: &b64,
+                            branch,
+                        },
+                    )
+                };
+                match result {
+                    Ok(()) => {
+                        committed_base.insert(item.rel_path.clone(), git_blob_sha1(&bytes));
+                        pushed += 1;
+                    }
+                    Err(err) if is_replan_status(err.status().unwrap_or(500)) => {
+                        replan = true;
+                        break;
+                    }
+                    Err(err) => return Err(err.format(lang)),
+                }
+            }
+
+            if !replan {
+                for path in &delete_remote_queue {
+                    let Some(head_blob_sha) = remote_hashes.get(path) else {
+                        continue;
+                    };
+                    let encoded_path = encode_url_path(&join_repo_path(repo_prefix, path));
+                    let url = api.url(&format!("/contents/{encoded_path}"));
+                    match api.send_json(
+                        "DELETE",
+                        &url,
+                        &url,
+                        GhContentsDeleteReq {
+                            message: &message,
+                            sha: head_blob_sha,
+                            branch,
+                        },
+                    ) {
+                        Ok(()) => {
+                            committed_base.remove(path);
+                        }
+                        Err(err) if is_replan_status(err.status().unwrap_or(500)) => {
+                            replan = true;
+                            break;
+                        }
+                        Err(err) => return Err(err.format(lang)),
+                    }
+                }
+            }
+
+            if replan {
+                continue;
+            }
+            if pushed > 0 || !delete_remote_queue.is_empty() {
+                // Every contents write creates its own commit; re-read the head.
+                let resp: GiteeBranchResp = api
+                    .get_json(&branch_url)
+                    .map_err(|err| err.format(lang))?;
+                final_head = resp.commit.sha;
+                did_remote_commit = true;
+            }
+        }
+
+        // 7. Apply buffered local disk writes/deletes strictly after remote commit succeeds
+        apply_pending_disk_ops_with_checkpoint(
+            vault_dir,
+            &api.host.canonical_repo,
+            branch,
+            pending_disk,
+            &mut committed_base,
+            &local_hashes,
+            &conflict_ts,
+            &mut ctx.reserved_conflict_paths,
+            &mut conflicts,
+            did_remote_commit,
+        )?;
+
+        return Ok(SyncSummary {
+            new_base_hashes: committed_base,
+            pushed,
+            pulled,
+            deleted_local,
+            deleted_remote,
+            conflicts,
+            head_sha: final_head,
+            pending_conflicts: ctx.pending_conflicts,
+        });
+    }
+
+    Err(branch_moved_error(lang))
+}
+
+/// GitLab speaks its own v4 API: tree listings, raw blobs and batched
+/// multi-file commits instead of the git-database API.
+fn sync_gitlab_impl(
+    api: &GitHubApi<'_>,
+    vault_dir: &Path,
+    base_hashes: &HashMap<String, String>,
+    branch: &str,
+    encoded_branch: &str,
+    conflict_ts: String,
+    repo_prefix: &str,
+    conflict_resolutions: &HashMap<String, ConflictSide>,
+) -> Result<SyncSummary, String> {
+    let lang = api.lang;
+    let project_root = api
+        .host
+        .gitlab_project_url
+        .clone()
+        .unwrap_or_else(|| api.host.api_base.clone());
+    let branch_url = api.host.branch_url(encoded_branch, api.token);
+    let commits_url =
+        api.host.with_token(&format!("{project_root}/repository/commits"), api.token);
+
+    for _ in 0..2 {
+        // 1. Read and hash one file at a time.
+        let mut local_hashes = collect_local_hashes_from(&list_vault_files_strict(vault_dir)?)?;
+
+        // 2. Resolve the branch head (GitLab branch response carries the commit id).
+        let head_commit_sha = match api.get_json::<GitLabBranchResp>(&branch_url) {
+            Ok(resp) => resp.commit.id,
+            Err(err) if matches!(err.status(), Some(404)) => {
+                let _repo_check: GhGitLabRepoResp = api
+                    .get_json(&api.host.with_token(&project_root, api.token))
+                    .map_err(|err| err.format(lang))?;
+
+                check_mass_delete_guard(
+                    base_hashes.len(),
+                    local_hashes.len(),
+                    base_hashes.len(),
+                    lang,
+                )?;
+                let (boot_path, boot_bytes) = pick_bootstrap_file(vault_dir, &mut local_hashes)?;
+                let b64 = BASE64.encode(&boot_bytes);
+                let boot_repo_path = join_repo_path(repo_prefix, &boot_path);
+                let resp: serde_json::Value = api.post_json(
+                    &commits_url,
+                    &commits_url,
+                    GlCommitReq {
+                        branch,
+                        commit_message: "Initialize Krono vault",
+                        actions: vec![GlCommitAction {
+                            action: "create",
+                            file_path: boot_repo_path,
+                            content: b64,
+                            encoding: "base64",
+                        }],
+                    },
+                )
+                .map_err(|err| format!("{err} {}", gitlab_empty_repo_hint(lang)))?;
+                let head = resp
+                    .get("id")
+                    .and_then(serde_json::Value::as_str)
+                    .unwrap_or("")
+                    .to_string();
+                if head.is_empty() {
+                    let resp: GitLabBranchResp = api
+                        .get_json(&branch_url)
+                        .map_err(|err| err.format(lang))?;
+                    resp.commit.id
+                } else {
+                    head
+                }
+            }
+            Err(err) => {
+                if err.status() == Some(404) {
+                    return Err(format!(
+                        "{} {}",
+                        err.format(lang),
+                        gitlab_empty_repo_hint(lang)
+                    ));
+                }
+                return Err(err.format(lang));
+            }
+        };
+
+        // 3. Read the remote tree through the paginated tree API.
+        let remote_tree =
+            strip_remote_tree(repo_prefix, fetch_remote_tree_gitlab(api, &head_commit_sha)?);
+        let remote_hashes = &remote_tree.hashes;
+
+        // 4. Plan 3-way merge
+        let mut ctx = build_sync_plan(
+            api,
+            vault_dir,
+            base_hashes,
+            &local_hashes,
+            remote_hashes,
+            &conflict_ts,
+            conflict_resolutions,
+        )?;
+
+        // 5. Download remote blobs and build the buffered queues.
+        let PullPhase {
+            staging: _staging,
+            pending_disk,
+            push_queue,
+            reused_blobs,
+            delete_remote_queue,
+            pulled,
+            deleted_local,
+            mut conflicts,
+            mut committed_base,
+        } = run_pull_phase(
+            api,
+            vault_dir,
+            base_hashes,
+            &local_hashes,
+            &remote_tree,
+            &mut ctx,
+            &conflict_ts,
+            &|sha| fetch_blob_gitlab(api, sha),
+        )?;
+
+        // 6. Push everything as ONE batched multi-file commit.
+        let mut pushed = 0usize;
+        let deleted_remote = delete_remote_queue.len();
+        let mut final_head = head_commit_sha.clone();
+        let mut did_remote_commit = false;
+
+        if !push_queue.is_empty() || !reused_blobs.is_empty() || !delete_remote_queue.is_empty() {
+            let message = format!(
+                "Krono sync (+{} updated, -{} removed)",
+                push_queue.len() + reused_blobs.len(),
+                delete_remote_queue.len()
+            );
+            let mut actions: Vec<GlCommitAction> = Vec::new();
+            let mut new_shas: Vec<(String, String)> = Vec::new();
+
+            for (path, sha) in &reused_blobs {
+                if remote_hashes.get(path).map(String::as_str) == Some(sha.as_str()) {
+                    committed_base.insert(path.clone(), sha.clone());
+                    pushed += 1;
+                    continue;
+                }
+                let is_binary =
+                    VaultFileKind::from_path(path).is_some_and(vault_blob_is_binary);
+                let bytes = read_local_blob_for_push(vault_dir, path, is_binary, sha, lang)?;
+                let repo_path = join_repo_path(repo_prefix, path);
+                actions.push(GlCommitAction {
+                    action: if remote_hashes.contains_key(path.as_str()) {
+                        "update"
+                    } else {
+                        "create"
+                    },
+                    file_path: repo_path,
+                    content: BASE64.encode(&bytes),
+                    encoding: "base64",
+                });
+                new_shas.push((path.clone(), git_blob_sha1(&bytes)));
+                pushed += 1;
+            }
+            for item in &push_queue {
+                let bytes = match &item.payload {
+                    PushPayload::Local {
+                        expected_sha,
+                        is_binary,
+                    } => read_local_blob_for_push(
+                        vault_dir,
+                        &item.rel_path,
+                        *is_binary,
+                        expected_sha,
+                        lang,
+                    )?,
+                    PushPayload::Staged(blob) => blob.read()?,
+                };
+                let repo_path = join_repo_path(repo_prefix, &item.rel_path);
+                actions.push(GlCommitAction {
+                    action: if remote_hashes.contains_key(item.rel_path.as_str()) {
+                        "update"
+                    } else {
+                        "create"
+                    },
+                    file_path: repo_path,
+                    content: BASE64.encode(&bytes),
+                    encoding: "base64",
+                });
+                new_shas.push((item.rel_path.clone(), git_blob_sha1(&bytes)));
+                pushed += 1;
+            }
+            for path in &delete_remote_queue {
+                if remote_hashes.contains_key(path.as_str()) {
+                    let repo_path = join_repo_path(repo_prefix, path);
+                    actions.push(GlCommitAction {
+                        action: "delete",
+                        file_path: repo_path,
+                        content: String::new(),
+                        encoding: "base64",
+                    });
+                }
+            }
+
+            match api.send_json(
+                "POST",
+                &commits_url,
+                &commits_url,
+                GlCommitReq {
+                    branch,
+                    commit_message: &message,
+                    actions,
+                },
+            ) {
+                Ok(()) => {
+                    let resp: GitLabBranchResp = api
+                        .get_json(&branch_url)
+                        .map_err(|err| err.format(lang))?;
+                    final_head = resp.commit.id;
+                    did_remote_commit = true;
+                    for (path, sha) in &new_shas {
+                        committed_base.insert(path.clone(), sha.clone());
+                    }
+                    for path in &delete_remote_queue {
+                        committed_base.remove(path);
+                    }
+                }
+                Err(err)
+                    if err.status() == Some(400) || is_replan_status(err.status().unwrap_or(500)) =>
+                {
+                    continue;
+                }
+                Err(err) => return Err(err.format(lang)),
+            }
+        }
+
+        // 7. Apply buffered local disk writes/deletes strictly after remote commit succeeds
+        apply_pending_disk_ops_with_checkpoint(
+            vault_dir,
+            &api.host.canonical_repo,
+            branch,
+            pending_disk,
+            &mut committed_base,
+            &local_hashes,
+            &conflict_ts,
+            &mut ctx.reserved_conflict_paths,
+            &mut conflicts,
+            did_remote_commit,
+        )?;
+
+        return Ok(SyncSummary {
+            new_base_hashes: committed_base,
+            pushed,
+            pulled,
+            deleted_local,
+            deleted_remote,
+            conflicts,
+            head_sha: final_head,
+            pending_conflicts: ctx.pending_conflicts,
+        });
+    }
+
+    Err(branch_moved_error(lang))
+}
+
+// ---------------------------------------------------------------------------
+// Shared planning / pull-phase helpers (provider independent)
+// ---------------------------------------------------------------------------
+
+struct PlanContext {
+    plan: SyncPlan,
+    transfer_opt: TransferOptimization,
+    reserved_conflict_paths: HashSet<String>,
+    case_redirects: HashMap<String, String>,
+    pending_conflicts: Vec<String>,
+}
+
+fn build_sync_plan(
+    api: &GitHubApi<'_>,
+    vault_dir: &Path,
+    base_hashes: &HashMap<String, String>,
+    local_hashes: &HashMap<String, String>,
+    remote_hashes: &HashMap<String, String>,
+    conflict_ts: &str,
+    conflict_resolutions: &HashMap<String, ConflictSide>,
+) -> Result<PlanContext, String> {
+    let lang = api.lang;
+    let mut plan = plan_sync(base_hashes, local_hashes, remote_hashes);
+
+    // Apply the user's conflict resolutions. Conflicts without a resolution
+    // are deferred untouched to the UI, which asks the user and re-runs the
+    // sync with a resolution map.
+    let mut pending_conflicts = Vec::new();
+    plan.ops = std::mem::take(&mut plan.ops)
+        .into_iter()
+        .filter_map(|op| match op {
+            SyncOp::Conflict { path, remote_sha } => match conflict_resolutions.get(&path) {
+                Some(ConflictSide::Local) => Some(SyncOp::Push(path)),
+                Some(ConflictSide::Remote) => Some(SyncOp::Pull { path, remote_sha }),
+                Some(ConflictSide::Both) => Some(SyncOp::Conflict { path, remote_sha }),
+                None => {
+                    pending_conflicts.push(path);
+                    None
+                }
+            },
+            other => Some(other),
+        })
+        .collect();
+    pending_conflicts.sort();
+    let delete_remote_count = plan
+        .ops
+        .iter()
+        .filter(|op| matches!(op, SyncOp::DeleteRemote(_)))
+        .count();
+    check_mass_delete_guard(
+        base_hashes.len(),
+        local_hashes.len(),
+        delete_remote_count,
+        lang,
+    )?;
+    let transfer_opt = optimize_plan_transfers(&plan, local_hashes, remote_hashes);
+
+    // Include incoming paths that have yet to reach disk.
+    let mut reserved_conflict_paths: HashSet<String> = local_hashes
+        .keys()
+        .chain(remote_hashes.keys())
+        .map(|path| conflict_path_key(path))
+        .collect();
+
+    // Guard against case-insensitive collisions on Windows / macOS
+    let case_redirects = if cfg!(any(target_os = "windows", target_os = "macos")) {
+        let deleted_set: HashSet<&str> = plan
+            .ops
+            .iter()
+            .filter_map(|op| match op {
+                SyncOp::DeleteLocal(p) => Some(p.as_str()),
+                _ => None,
+            })
+            .collect();
+        let surviving: Vec<String> = local_hashes
+            .keys()
+            .filter(|p| !deleted_set.contains(p.as_str()))
+            .cloned()
+            .collect();
+        compute_case_collision_redirects(
+            vault_dir,
+            &surviving,
+            &plan.ops,
+            conflict_ts,
+            &mut reserved_conflict_paths,
+        )?
+    } else {
+        HashMap::new()
+    };
+    Ok(PlanContext {
+        plan,
+        transfer_opt,
+        reserved_conflict_paths,
+        case_redirects,
+        pending_conflicts,
     })
+}
+
+struct PullPhase {
+    staging: SyncStaging,
+    pending_disk: Vec<PendingDiskOp>,
+    push_queue: Vec<PushItem>,
+    reused_blobs: Vec<(String, String)>,
+    delete_remote_queue: Vec<String>,
+    pulled: usize,
+    deleted_local: usize,
+    conflicts: Vec<String>,
+    committed_base: HashMap<String, String>,
+}
+
+/// Downloads remote blobs into staging and prepares the buffered disk/push
+/// queues. Identical for every provider; only blob fetching differs.
+#[allow(clippy::too_many_arguments)]
+fn run_pull_phase(
+    api: &GitHubApi<'_>,
+    vault_dir: &Path,
+    base_hashes: &HashMap<String, String>,
+    local_hashes: &HashMap<String, String>,
+    remote_tree: &RemoteTree,
+    ctx: &mut PlanContext,
+    conflict_ts: &str,
+    fetch_blob_fn: &(dyn Fn(&str) -> Result<Vec<u8>, String> + Sync),
+) -> Result<PullPhase, String> {
+    let lang = api.lang;
+    let plan = &ctx.plan;
+    let transfer_opt = &ctx.transfer_opt;
+    let case_redirects = &ctx.case_redirects;
+
+    // Download remote blobs to the staging directory (reusing local renames
+    // where SHA matches).
+    let staging = SyncStaging::create(vault_dir)?;
+    let mut local_staged_by_sha: HashMap<String, PathBuf> = HashMap::new();
+    for op in &plan.ops {
+        if let SyncOp::Pull { path, remote_sha } = op {
+            if local_staged_by_sha.contains_key(remote_sha) {
+                continue;
+            }
+            if let Some(src_path) = transfer_opt.local_copy_pulls.get(path) {
+                if let Ok((staged, actual_sha)) =
+                    stage_local_file(vault_dir, &staging, src_path)
+                {
+                    if actual_sha == *remote_sha {
+                        local_staged_by_sha.insert(remote_sha.clone(), staged.path);
+                    }
+                }
+            }
+        }
+    }
+
+    let mut needed_shas = BTreeSet::new();
+    for op in &plan.ops {
+        if let SyncOp::Pull { remote_sha, .. } | SyncOp::Conflict { remote_sha, .. } = op {
+            if !local_staged_by_sha.contains_key(remote_sha) {
+                needed_shas.insert(remote_sha.clone());
+            }
+        }
+    }
+    let mut downloaded = fetch_blobs_parallel(
+        &needed_shas.into_iter().collect::<Vec<_>>(),
+        &remote_tree.sizes,
+        &staging,
+        fetch_blob_fn,
+    )?;
+    downloaded.extend(local_staged_by_sha);
+
+    // Prepare buffered disk operations + remote push/delete queues
+    let mut committed_base = plan.unchanged.clone();
+    let mut pulled = 0usize;
+    let mut deleted_local = 0usize;
+    let mut conflicts = Vec::new();
+    let mut push_queue: Vec<PushItem> = Vec::new();
+    let mut reused_blobs: Vec<(String, String)> = Vec::new();
+    let mut delete_remote_queue: Vec<String> = Vec::new();
+    let mut pending_disk: Vec<PendingDiskOp> = Vec::new();
+
+    for op in plan.ops.iter().cloned() {
+        match op {
+            SyncOp::Push(path) => {
+                if let Some(expected_sha) = local_hashes.get(&path) {
+                    if let Some(reused_sha) = transfer_opt.reusable_push_shas.get(&path) {
+                        let disk_sha = current_disk_blob_sha(vault_dir, &path)?;
+                        if disk_sha.as_deref() != Some(reused_sha.as_str()) {
+                            return Err(local_changed_error(&path, lang));
+                        }
+                        reused_blobs.push((path, reused_sha.clone()));
+                    } else {
+                        let is_binary =
+                            VaultFileKind::from_path(&path).is_some_and(vault_blob_is_binary);
+                        push_queue.push(PushItem {
+                            rel_path: path,
+                            payload: PushPayload::Local {
+                                expected_sha: expected_sha.clone(),
+                                is_binary,
+                            },
+                        });
+                    }
+                }
+            }
+            SyncOp::Pull { path, remote_sha } => {
+                let staged_path = downloaded
+                    .get(&remote_sha)
+                    .ok_or_else(|| format!("missing downloaded blob {remote_sha}"))?;
+                let is_bin = VaultFileKind::from_path(&path).is_some_and(vault_blob_is_binary);
+                let blob = StagedBlob {
+                    path: staged_path.clone(),
+                    is_binary: is_bin,
+                };
+                if let Some(safe_conflict) = case_redirects.get(&path) {
+                    pending_disk.push(PendingDiskOp::Write {
+                        rel_path: safe_conflict.clone(),
+                        blob: blob.clone(),
+                        committed_sha: None,
+                        check_local_race: false,
+                    });
+                    push_queue.push(PushItem {
+                        rel_path: safe_conflict.clone(),
+                        payload: PushPayload::Staged(blob),
+                    });
+                    conflicts.push(safe_conflict.clone());
+                } else {
+                    if let Some(prev_sha) = base_hashes.get(&path) {
+                        committed_base.insert(path.clone(), prev_sha.clone());
+                    }
+                    pending_disk.push(PendingDiskOp::Write {
+                        rel_path: path.clone(),
+                        blob,
+                        committed_sha: Some(remote_sha),
+                        check_local_race: true,
+                    });
+                    pulled += 1;
+                }
+            }
+            SyncOp::Conflict { path, remote_sha } => {
+                let (push, write) = stage_conflict_backup(
+                    vault_dir,
+                    &staging,
+                    &path,
+                    conflict_ts,
+                    &mut ctx.reserved_conflict_paths,
+                )?;
+                conflicts.push(push.rel_path.clone());
+                pending_disk.push(write);
+                push_queue.push(push);
+                let staged_path = downloaded
+                    .get(&remote_sha)
+                    .ok_or_else(|| format!("missing downloaded blob {remote_sha}"))?;
+                let is_bin = VaultFileKind::from_path(&path).is_some_and(vault_blob_is_binary);
+                if let Some(prev_sha) = base_hashes.get(&path) {
+                    committed_base.insert(path.clone(), prev_sha.clone());
+                }
+                pending_disk.push(PendingDiskOp::Write {
+                    rel_path: path.clone(),
+                    blob: StagedBlob {
+                        path: staged_path.clone(),
+                        is_binary: is_bin,
+                    },
+                    committed_sha: Some(remote_sha),
+                    check_local_race: true,
+                });
+                pulled += 1;
+            }
+            SyncOp::DeleteLocal(path) => {
+                if let Some(prev_sha) = base_hashes.get(&path) {
+                    committed_base.insert(path.clone(), prev_sha.clone());
+                }
+                pending_disk.push(PendingDiskOp::SoftDelete { rel_path: path });
+                deleted_local += 1;
+            }
+            SyncOp::DeleteRemote(path) => {
+                delete_remote_queue.push(path);
+            }
+        }
+    }
+
+    Ok(PullPhase {
+        staging,
+        pending_disk,
+        push_queue,
+        reused_blobs,
+        delete_remote_queue,
+        pulled,
+        deleted_local,
+        conflicts,
+        committed_base,
+    })
+}
+
+/// Chooses the file that seeds a brand-new branch (first local file, or a
+/// generated welcome note when the vault is empty).
+fn pick_bootstrap_file(
+    vault_dir: &Path,
+    local_hashes: &mut HashMap<String, String>,
+) -> Result<(String, Vec<u8>), String> {
+    match local_hashes.keys().next().cloned() {
+        Some(path) => {
+            let full = crate::storage::vault::full_vault_path(vault_dir, &path)?;
+            let raw = fs::read(&full).map_err(|e| format!("read '{path}' for bootstrap: {e}"))?;
+            let is_binary = VaultFileKind::from_path(&path).is_some_and(vault_blob_is_binary);
+            let bytes = normalize_blob(raw, is_binary);
+            local_hashes.insert(path.clone(), git_blob_sha1(&bytes));
+            Ok((path, bytes))
+        }
+        None => {
+            let starter =
+                b"---\ntitle: Welcome\nstatus: Todo\ntags: krono\n---\n\n# Krono Vault\n"
+                    .to_vec();
+            let _ = write_note_bytes_atomic(vault_dir, "welcome.md", &starter);
+            local_hashes.insert("welcome.md".into(), git_blob_sha1(&starter));
+            Ok(("welcome.md".to_string(), starter))
+        }
+    }
+}
+
+/// Reads the new head SHA from a Contents-API response, accepting both the
+/// GitHub (`commit.sha`) and Gitea/Gitea-like (`commit.id`) shapes.
+fn bootstrap_head_sha_from_value(value: &serde_json::Value) -> Option<String> {
+    if let Some(sha) = value
+        .get("commit")
+        .and_then(|commit| {
+            commit
+                .get("sha")
+                .or_else(|| commit.get("id"))
+                .and_then(serde_json::Value::as_str)
+        })
+    {
+        return Some(sha.to_string());
+    }
+    // Gitea's Contents API reports the resulting commit as `last_commit_sha`.
+    value
+        .get("last_commit_sha")
+        .and_then(serde_json::Value::as_str)
+        .map(str::to_string)
+}
+
+// ---------------------------------------------------------------------------
+// Provider-specific API types and endpoints
+// ---------------------------------------------------------------------------
+
+/// Gitea batched multi-file commit (`POST /contents`, repoChangeFiles): all
+/// file operations are applied as one atomic commit on the branch.
+#[derive(Serialize)]
+struct GiteaBatchCommitReq<'a> {
+    branch: &'a str,
+    message: &'a str,
+    files: Vec<GiteaFileChange>,
+}
+
+#[derive(Serialize)]
+struct GiteaFileChange {
+    /// `"create"` | `"update"` | `"delete"` (Gitea's ChangeFileOperation).
+    operation: &'static str,
+    path: String,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    content: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    sha: Option<String>,
+}
+
+#[derive(Deserialize)]
+struct GiteaBatchCommitResp {
+    #[serde(default)]
+    files: Vec<GiteaChangedFile>,
+}
+
+#[derive(Deserialize)]
+struct GiteaChangedFile {
+    #[serde(rename = "last_commit_sha")]
+    last_commit_sha: Option<String>,
+}
+
+#[derive(Deserialize)]
+struct GiteeBranchResp {
+    commit: GiteeBranchCommit,
+}
+
+#[derive(Deserialize)]
+struct GiteeBranchCommit {
+    sha: String,
+    commit: GiteeBranchInner,
+}
+
+#[derive(Deserialize)]
+struct GiteeBranchInner {
+    tree: GhObject,
+}
+
+#[derive(Deserialize)]
+struct GitLabBranchResp {
+    commit: GitLabBranchCommit,
+}
+
+#[derive(Deserialize)]
+struct GitLabBranchCommit {
+    id: String,
+}
+
+#[derive(Deserialize)]
+struct GhGitLabRepoResp {
+    #[serde(default)]
+    path_with_namespace: Option<String>,
+    #[serde(default)]
+    default_branch: Option<String>,
+    #[serde(default)]
+    visibility: Option<String>,
+}
+
+#[derive(Serialize)]
+struct GhContentsUpdateReq<'a> {
+    message: &'a str,
+    content: &'a str,
+    sha: &'a str,
+    branch: &'a str,
+}
+
+#[derive(Serialize)]
+struct GhContentsDeleteReq<'a> {
+    message: &'a str,
+    sha: &'a str,
+    branch: &'a str,
+}
+
+#[derive(Serialize)]
+struct GlCommitAction {
+    action: &'static str,
+    file_path: String,
+    content: String,
+    encoding: &'static str,
+}
+
+#[derive(Serialize)]
+struct GlCommitReq<'a> {
+    branch: &'a str,
+    commit_message: &'a str,
+    actions: Vec<GlCommitAction>,
+}
+
+#[derive(Deserialize)]
+struct GitlabTreeEntry {
+    id: String,
+    path: String,
+    #[serde(rename = "type")]
+    entry_type: String,
+}
+
+/// GitLab raw blob endpoint (no JSON envelope, base64 not used).
+fn fetch_blob_gitlab(api: &GitHubApi<'_>, blob_sha: &str) -> Result<Vec<u8>, String> {
+    let root = api
+        .host
+        .gitlab_project_url
+        .as_deref()
+        .unwrap_or(api.host.api_base.as_str());
+    let url = api
+        .host
+        .with_token(&format!("{root}/repository/blobs/{blob_sha}/raw"), api.token);
+    let response = api
+        .authed(api.agent.get(&url))
+        .call()
+        .map_err(|e| format_ureq_err(e, api.lang))?;
+    let mut bytes = Vec::new();
+    response
+        .into_reader()
+        .read_to_end(&mut bytes)
+        .map_err(|e| e.to_string())?;
+    Ok(bytes)
+}
+
+/// GitLab recursive tree listing with pagination (entries carry full paths).
+fn fetch_remote_tree_gitlab(api: &GitHubApi<'_>, head_sha: &str) -> Result<RemoteTree, String> {
+    let root = api
+        .host
+        .gitlab_project_url
+        .as_deref()
+        .unwrap_or(api.host.api_base.as_str());
+    let mut remote = RemoteTree::default();
+    const PER_PAGE: usize = 100;
+    let mut page = 1usize;
+    loop {
+        let url = api.host.with_token(
+            &format!(
+                "{root}/repository/tree?ref={head_sha}&recursive=true&per_page={PER_PAGE}&page={page}"
+            ),
+            api.token,
+        );
+        let entries: Vec<GitlabTreeEntry> = api.get_json(&url).map_err(|err| err.format(api.lang))?;
+        for entry in entries.iter().take(PER_PAGE) {
+            if entry.entry_type == "blob" && is_syncable(&entry.path) {
+                if let Ok((clean_path, _)) = validate_vault_path(&entry.path) {
+                    remote.hashes.insert(clean_path, entry.id.clone());
+                }
+            }
+        }
+        if entries.len() < PER_PAGE || page >= 500 {
+            break;
+        }
+        page += 1;
+    }
+    Ok(remote)
 }
 
 #[derive(Default)]
@@ -1743,18 +3011,22 @@ fn collect_tree_entries(
 }
 
 fn fetch_remote_tree(api: &GitHubApi<'_>, root_tree_sha: &str) -> Result<RemoteTree, String> {
-    let tree_url = format!("{}/git/trees/{root_tree_sha}?recursive=1", api.base);
     let lang = api.lang;
-    let tree_resp: GhTreeResp = api.get_json(&tree_url).map_err(|err| err.format(lang))?;
-
     let mut remote = RemoteTree::default();
-    if !tree_resp.truncated {
-        let mut ignored = Vec::new();
-        collect_tree_entries("", tree_resp.tree, &mut remote, &mut ignored);
-        return Ok(remote);
+
+    if api.host.supports_recursive_tree() {
+        let tree_url = api.url(&format!("/git/trees/{root_tree_sha}?recursive=1"));
+        let tree_resp: GhTreeResp = api.get_json(&tree_url).map_err(|err| err.format(lang))?;
+        if !tree_resp.truncated {
+            let mut ignored = Vec::new();
+            collect_tree_entries("", tree_resp.tree, &mut remote, &mut ignored);
+            return Ok(remote);
+        }
     }
 
-    // Fallback when `?recursive=1` is truncated on large repos: BFS per directory tree.
+    // BFS per directory tree: the only option on providers without a
+    // recursive tree endpoint (Gitee/GitCode ignore `recursive=1`), and the
+    // fallback when a truncated recursive listing comes back on GitHub/Gitea.
     const MAX_TREE_DEPTH: usize = 64;
     let mut queue: VecDeque<(String, String)> = VecDeque::new();
     let mut visited: HashSet<String> = HashSet::new();
@@ -1762,15 +3034,15 @@ fn fetch_remote_tree(api: &GitHubApi<'_>, root_tree_sha: &str) -> Result<RemoteT
     visited.insert(root_tree_sha.to_string());
 
     while let Some((prefix, sha)) = queue.pop_front() {
-        let dir_url = format!("{}/git/trees/{sha}", api.base);
+        let dir_url = api.url(&format!("/git/trees/{sha}"));
         let resp: GhTreeResp = api.get_json(&dir_url).map_err(|err| err.format(lang))?;
         if resp.truncated {
             return Err(match lang {
                 Lang::Ru => {
-                    "Каталог в репозитории слишком велик (GitHub API обрезал дерево файлов).".into()
+                    "Каталог в репозитории слишком велик (API обрезал дерево файлов).".into()
                 }
-                Lang::En => "Repository directory tree was truncated by GitHub API.".into(),
-                Lang::Zh => "仓库目录树过大（GitHub API 截断了文件树）。".into(),
+                Lang::En => "Repository directory tree was truncated by the remote API.".into(),
+                Lang::Zh => "仓库目录树过大（远程 API 截断了文件树）。".into(),
             });
         }
         let mut subtrees = Vec::new();
@@ -1884,16 +3156,16 @@ fn transfer_blobs_parallel<T: Sync, R: Send>(
 }
 
 fn fetch_blobs_parallel(
-    api: &GitHubApi<'_>,
     shas: &[String],
     sizes: &HashMap<String, u64>,
     staging: &SyncStaging,
+    fetch_blob_fn: &(dyn Fn(&str) -> Result<Vec<u8>, String> + Sync),
 ) -> Result<HashMap<String, PathBuf>, String> {
     let downloaded = transfer_blobs_parallel(
         shas,
         |sha| sizes.get(sha).copied().unwrap_or(UNKNOWN_BLOB_BYTES),
         |sha| {
-            let bytes = fetch_blob(api, sha)?;
+            let bytes = fetch_blob_fn(sha)?;
             let path = staging.blob_path(sha);
             fs::write(&path, &bytes)
                 .map_err(|err| format!("stage downloaded blob {sha}: {err}"))?;
@@ -1933,7 +3205,7 @@ fn upload_blobs_parallel(
         }
     }
 
-    let blob_url = format!("{}/git/blobs", api.base);
+    let blob_url = api.url("/git/blobs");
     let uploaded = transfer_blobs_parallel(
         &unique_items,
         |item| {
@@ -1987,7 +3259,7 @@ fn upload_blobs_parallel(
 }
 
 fn fetch_blob(api: &GitHubApi<'_>, blob_sha: &str) -> Result<Vec<u8>, String> {
-    let url = format!("{}/git/blobs/{blob_sha}", api.base);
+    let url = api.url(&format!("/git/blobs/{blob_sha}"));
     let blob: GhBlobResp = api.get_json(&url).map_err(|err| err.format(api.lang))?;
     decode_github_blob_content(blob.content, &blob.encoding, blob_sha)
 }
@@ -2023,6 +3295,7 @@ fn collect_local_hashes_from(
 #[cfg(test)]
 mod tests {
     use super::*;
+
 
     #[test]
     fn mass_delete_guard_checks_empty_vault_and_eighty_percent_threshold() {
@@ -3140,5 +4413,77 @@ mod tests {
         assert!(sibling.exists(), "sibling PID staging dir was deleted");
         drop(staging);
         let _ = fs::remove_dir_all(&dir);
+    }
+}
+
+#[cfg(test)]
+mod repo_prefix_tests {
+    use super::{join_repo_path, strip_repo_prefix, strip_remote_tree, RemoteTree};
+    use std::collections::HashMap;
+
+    #[test]
+    fn empty_prefix_is_identity() {
+        assert_eq!(join_repo_path("", "a/b.md"), "a/b.md");
+        assert_eq!(strip_repo_prefix("", "LightNote/x.md"), Some("LightNote/x.md"));
+        let tree = RemoteTree {
+            hashes: HashMap::from([("a.md".to_string(), "s".to_string())]),
+            sizes: HashMap::from([("a.md".to_string(), 1u64)]),
+        };
+        let stripped = strip_remote_tree("", tree);
+        assert_eq!(stripped.hashes.get("a.md").map(String::as_str), Some("s"));
+    }
+
+    #[test]
+    fn prefix_maps_and_filters_remote_paths() {
+        assert_eq!(join_repo_path("Krono", "note.md"), "Krono/note.md");
+        assert_eq!(
+            strip_repo_prefix("Krono", "Krono/note.md"),
+            Some("note.md")
+        );
+        // A sibling directory entry must not be mistaken for the prefix.
+        assert_eq!(strip_repo_prefix("Krono", "Kronofoo/x.md"), None);
+        assert_eq!(strip_repo_prefix("Krono", "LightNote/tasks.ndjson"), None);
+
+        let tree = RemoteTree {
+            hashes: HashMap::from([
+                ("Krono/note.md".to_string(), "s1".to_string()),
+                ("Krono/assets/img.png".to_string(), "s2".to_string()),
+                ("LightNote/tasks.ndjson".to_string(), "s3".to_string()),
+            ]),
+            sizes: HashMap::from([
+                ("Krono/note.md".to_string(), 10u64),
+                ("LightNote/tasks.ndjson".to_string(), 20u64),
+            ]),
+        };
+        let stripped = strip_remote_tree("Krono", tree);
+        assert_eq!(stripped.hashes.len(), 2);
+        assert_eq!(stripped.hashes.get("note.md").map(String::as_str), Some("s1"));
+        assert_eq!(
+            stripped.hashes.get("assets/img.png").map(String::as_str),
+            Some("s2")
+        );
+        assert_eq!(stripped.sizes.len(), 1);
+        assert_eq!(stripped.sizes.get("note.md"), Some(&10u64));
+    }
+}
+
+#[cfg(test)]
+mod commit_resp_tests {
+    use super::GhCommitResp;
+
+    #[test]
+    fn accepts_github_and_gitea_commit_shapes() {
+        let gh: GhCommitResp =
+            serde_json::from_str(r#"{"sha":"a","tree":{"sha":"t1"}}"#).unwrap();
+        assert_eq!(gh.tree_sha(), Some("t1"));
+
+        let gitea: GhCommitResp = serde_json::from_str(
+            r#"{"sha":"a","url":"u","commit":{"message":"m","tree":{"url":"tu","sha":"t2"}},"files":[]}"#,
+        )
+        .unwrap();
+        assert_eq!(gitea.tree_sha(), Some("t2"));
+
+        let broken: GhCommitResp = serde_json::from_str(r#"{"sha":"a"}"#).unwrap();
+        assert_eq!(broken.tree_sha(), None);
     }
 }

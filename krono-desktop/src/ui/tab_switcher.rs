@@ -247,7 +247,7 @@ fn kind_label(kind: VaultFileKind, s: &Strings) -> &'static str {
         VaultFileKind::Mindmap => s.create_kind_canvas,
         VaultFileKind::Storyboard => s.kind_storyboard,
         VaultFileKind::EnglishVocab => s.sb_module_english,
-        VaultFileKind::Asset => "",
+        VaultFileKind::Asset | VaultFileKind::Gitignore => "",
     }
 }
 

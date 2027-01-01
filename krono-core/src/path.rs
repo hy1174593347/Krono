@@ -11,6 +11,9 @@ pub enum VaultFileKind {
     Storyboard,
     EnglishVocab,
     Asset,
+    /// The vault-level `.gitignore` file: synced with the vault like user
+    /// content, but never indexed as a note/collection.
+    Gitignore,
 }
 
 pub const IMAGE_EXTENSIONS: [&str; 5] = [".png", ".jpg", ".jpeg", ".webp", ".gif"];
@@ -23,7 +26,12 @@ pub fn is_image_ext(path: &str) -> bool {
 impl VaultFileKind {
     pub fn from_path(path: &str) -> Option<Self> {
         let lower = path.trim().to_lowercase();
-        if lower.ends_with(".storyboard.json") {
+        let last = norm_last_segment(&lower);
+        // `.gitignore` itself and its conflict copies (`.gitignore.conflict-*`)
+        // are all Gitignore-kind vault content.
+        if last == ".gitignore" {
+            Some(Self::Gitignore)
+        } else if lower.ends_with(".storyboard.json") {
             Some(Self::Storyboard)
         } else if lower.ends_with(".english.json") {
             Some(Self::EnglishVocab)
@@ -61,6 +69,7 @@ impl VaultFileKind {
             Self::Storyboard => ".storyboard.json",
             Self::EnglishVocab => ".english.json",
             Self::Asset => ".png",
+            Self::Gitignore => ".gitignore",
         }
     }
 }
@@ -80,6 +89,10 @@ const KNOWN_EXTENSIONS: &[&str] = &[
     ".jpg",
     ".gif",
 ];
+
+fn norm_last_segment(path: &str) -> &str {
+    path.rsplit(['/', '\\']).next().unwrap_or(path)
+}
 
 fn strip_known_extension(s: &str) -> Option<(&str, &str)> {
     for ext in KNOWN_EXTENSIONS {
@@ -161,7 +174,16 @@ pub fn validate_vault_path(raw: &str) -> Result<(String, VaultFileKind), String>
 
     let mut clean_segments = Vec::new();
     for seg in replaced.split('/') {
-        if seg.is_empty() || seg == "." || seg == ".." || seg.starts_with('.') {
+        // Dot segments are system/hidden, except the `.gitignore` family
+        // (`.gitignore` and `.gitignore.conflict-*` copies), which is synced
+        // as regular vault content.
+        if seg.is_empty()
+            || seg == "."
+            || seg == ".."
+            || (seg.starts_with('.')
+                && seg != ".gitignore"
+                && !seg.starts_with(".gitignore."))
+        {
             return Err(format!("disallowed path segment '{seg}' in '{raw}'"));
         }
         clean_segments.push(seg);
@@ -511,6 +533,30 @@ mod tests {
             assert!(!is_syncable(p), "{p}");
             assert!(!is_mcp_accessible(p), "{p}");
         }
+
+        // `.gitignore` is syncable vault content; other dotfiles are not.
+        assert!(is_indexable(".gitignore"), ".gitignore");
+        assert!(is_syncable(".gitignore"), ".gitignore");
+        assert_eq!(
+            validate_vault_path(".gitignore").unwrap(),
+            (".gitignore".into(), VaultFileKind::Gitignore)
+        );
+        assert_eq!(
+            VaultFileKind::from_path("folder/.gitignore"),
+            Some(VaultFileKind::Gitignore)
+        );
+        assert!(!is_indexable("folder/.hidden.md"));
+        // Conflict copies of `.gitignore` stay in the Gitignore family.
+        let conflict = conflict_path(".gitignore", "20270101-120000");
+        assert_eq!(conflict, ".gitignore.conflict-20270101-120000");
+        assert!(is_syncable(&conflict), "{conflict}");
+        assert_eq!(
+            VaultFileKind::from_path(&conflict),
+            Some(VaultFileKind::Gitignore)
+        );
+        // A different dotfile whose name merely starts with `.gitignore`.
+        assert!(!is_indexable(".gitignoredb.md"));
+
 
         assert!(is_mcp_accessible("folder/note.md"));
         assert!(!is_mcp_accessible("notes/secret.md.enc"));

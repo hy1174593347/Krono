@@ -2032,6 +2032,8 @@ impl KronoApp {
                         VaultFileKind::Asset => {
                             let _ = self.index.remove_asset(path);
                         }
+                        // `.gitignore` is sync-only and never indexed.
+                        VaultFileKind::Gitignore => {}
                     }
                     self.config.recent_history.retain(|k| {
                         nav_target_from_key(k)
@@ -2306,6 +2308,9 @@ impl KronoApp {
                 }
             }
             VaultFileKind::EnglishVocab | VaultFileKind::Asset => return,
+            // `.gitignore` is sync-only and never indexed; the rename on disk
+            // already happened, so nothing else to update here.
+            VaultFileKind::Gitignore => return,
         }
 
         if self.note.selected_path.as_deref() == Some(old_path) {

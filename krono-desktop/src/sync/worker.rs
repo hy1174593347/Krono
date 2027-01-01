@@ -1,5 +1,7 @@
 use crate::i18n::Lang;
-use crate::sync::github::{sync_with_github, test_connection, RepoInfo, SyncSummary};
+use crate::sync::github::{
+    sync_with_github, test_connection, ConflictSide, RepoInfo, SyncSummary,
+};
 use eframe::egui;
 use std::{
     collections::HashMap,
@@ -50,6 +52,10 @@ pub struct SyncRequest {
     pub vault_epoch: u64,
     pub origin: SyncOrigin,
     pub save_revision: u64,
+    /// User decisions for previously detected modify/modify conflicts.
+    /// Empty on a normal run: unresolved conflicts are then reported back
+    /// via [`SyncSummary::pending_conflicts`] for the UI to ask about.
+    pub conflict_resolutions: HashMap<String, ConflictSide>,
 }
 
 impl SyncWorker {
@@ -131,6 +137,7 @@ impl SyncWorker {
                     &req.branch,
                     &req.token,
                     req.lang,
+                    &req.conflict_resolutions,
                 );
                 let _ = tx.send(SyncEvent::SyncResult {
                     identity: event_identity,
@@ -220,6 +227,7 @@ mod tests {
                 vault_epoch: 12,
                 origin: SyncOrigin::Auto,
                 save_revision: 34,
+                conflict_resolutions: HashMap::new(),
             },
             egui::Context::default(),
         );
@@ -265,6 +273,7 @@ mod tests {
                 vault_epoch: 1,
                 origin: SyncOrigin::Manual,
                 save_revision: 0,
+                conflict_resolutions: HashMap::new(),
             },
             egui::Context::default(),
         );

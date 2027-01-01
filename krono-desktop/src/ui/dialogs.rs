@@ -1,4 +1,5 @@
 use crate::i18n::{strings, Lang};
+use std::collections::HashMap;
 use crate::storage::vault::CustomTemplateInfo;
 use crate::ui::components::{
     focus_on_modal_open, hairline_h, icon_button, primary_button, reset_focus_gate,
@@ -934,6 +935,151 @@ pub fn render_delete_modal(
     confirmed
 }
 
+/// State of the "which side do you want to keep?" dialog shown when a sync
+/// detects files modified on both the local disk and the remote repository.
+#[derive(Clone, Debug)]
+pub struct SyncConflictDialogState {
+    pub paths: Vec<String>,
+    pub choices: HashMap<String, crate::sync::github::ConflictSide>,
+}
+
+pub enum SyncConflictOutcome {
+    None,
+    Confirmed,
+    Cancelled,
+}
+
+pub fn render_sync_conflict_dialog(
+    ctx: &egui::Context,
+    p: &ThemePalette,
+    lang: Lang,
+    state: &mut SyncConflictDialogState,
+) -> SyncConflictOutcome {
+    use crate::sync::github::ConflictSide;
+
+    let s = strings(lang);
+    if ctx.input(|i| i.key_pressed(egui::Key::Escape)) {
+        return SyncConflictOutcome::Cancelled;
+    }
+
+    render_modal_backdrop(ctx, p, "sync_conflict_backdrop", 1.0, || {});
+
+    let mut outcome = SyncConflictOutcome::None;
+    let modal_w = 460.0_f32.min((ctx.viewport_rect().width() - 56.0).max(280.0));
+    let modal_h = 420.0_f32.min((ctx.viewport_rect().height() - 80.0).max(220.0));
+
+    egui::Window::new(s.sync_conflict_dialog_title)
+        .collapsible(false)
+        .resizable(false)
+        .title_bar(false)
+        .anchor(Align2::CENTER_CENTER, vec2(0.0, 0.0))
+        .order(egui::Order::Foreground)
+        .frame(
+            egui::Frame::NONE
+                .fill(p.bg_elevated)
+                .stroke(Stroke::new(1.0_f32, p.border_subtle))
+                .corner_radius(CornerRadius::same(12))
+                .shadow(p.shadow_floating)
+                .inner_margin(Margin::same(20)),
+        )
+        .show(ctx, |ui| {
+            ui.set_width(modal_w);
+            ui.label(
+                egui::RichText::new(s.sync_conflict_dialog_title)
+                    .font(font_semibold(16.0))
+                    .color(p.text_primary),
+            );
+            ui.add_space(6.0);
+            ui.add(
+                egui::Label::new(
+                    egui::RichText::new(s.sync_conflict_dialog_desc)
+                        .font(font_body(13.0))
+                        .color(p.text_secondary),
+                )
+                .wrap(),
+            );
+            ui.add_space(10.0);
+            ui.horizontal(|ui| {
+                if secondary_button(ui, p, None, s.sync_conflict_all_local).clicked() {
+                    for path in &state.paths {
+                        state.choices.insert(path.clone(), ConflictSide::Local);
+                    }
+                }
+                if secondary_button(ui, p, None, s.sync_conflict_all_remote).clicked() {
+                    for path in &state.paths {
+                        state.choices.insert(path.clone(), ConflictSide::Remote);
+                    }
+                }
+            });
+            ui.add_space(8.0);
+            egui::ScrollArea::vertical()
+                .max_height(modal_h - 190.0)
+                .show(ui, |ui| {
+                    for path in &state.paths {
+                        let current = state
+                            .choices
+                            .get(path)
+                            .copied()
+                            .unwrap_or(ConflictSide::Both);
+                        egui::Frame::NONE
+                            .fill(p.bg_input)
+                            .stroke(Stroke::new(1.0_f32, p.border_hairline))
+                            .corner_radius(CornerRadius::same(8))
+                            .inner_margin(Margin::symmetric(10, 8))
+                            .show(ui, |ui| {
+                                ui.add(
+                                    egui::Label::new(
+                                        egui::RichText::new(path)
+                                            .font(font_medium(12.5))
+                                            .color(p.text_primary),
+                                    )
+                                    .truncate(),
+                                );
+                                ui.add_space(4.0);
+                                ui.horizontal_wrapped(|ui| {
+                                    for (side, label) in [
+                                        (ConflictSide::Local, s.sync_conflict_keep_local),
+                                        (ConflictSide::Remote, s.sync_conflict_keep_remote),
+                                        (ConflictSide::Both, s.sync_conflict_keep_both),
+                                    ] {
+                                        let selected = current == side;
+                                        let btn = egui::Button::new(
+                                            egui::RichText::new(label).font(font_medium(12.0))
+                                                .color(if selected {
+                                                    p.accent
+                                                } else {
+                                                    p.text_secondary
+                                                }),
+                                        )
+                                        .fill(if selected { p.bg_selected } else { p.bg_elevated })
+                                        .stroke(Stroke::new(
+                                            1.0_f32,
+                                            if selected { p.accent } else { p.border_hairline },
+                                        ))
+                                        .corner_radius(CornerRadius::same(6));
+                                        if ui.add(btn).clicked() {
+                                            state.choices.insert(path.clone(), side);
+                                        }
+                                    }
+                                });
+                            });
+                        ui.add_space(6.0);
+                    }
+                });
+            ui.add_space(10.0);
+            ui.horizontal(|ui| {
+                if primary_button(ui, p, None, s.sync_conflict_apply, false).clicked() {
+                    outcome = SyncConflictOutcome::Confirmed;
+                }
+                if secondary_button(ui, p, None, s.sync_conflict_skip).clicked() {
+                    outcome = SyncConflictOutcome::Cancelled;
+                }
+            });
+        });
+
+    outcome
+}
+
 fn render_modal_backdrop(
     ctx: &egui::Context,
     p: &ThemePalette,
@@ -1062,13 +1208,13 @@ pub fn render_first_run_screen(
                                 [
                                     "Локальные .md файлы",
                                     "Доски, таблицы и канвас",
-                                    "GitHub Sync (опционально)",
+                                    "Git Sync (опционально)",
                                 ]
                             } else {
                                 [
                                     "Local .md files",
                                     "Boards, tables & canvas",
-                                    "Optional GitHub Sync",
+                                    "Optional Git Sync",
                                 ]
                             };
                             ui.horizontal_wrapped(|ui| {

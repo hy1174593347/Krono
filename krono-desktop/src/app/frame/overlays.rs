@@ -35,6 +35,29 @@ impl KronoApp {
                 actions,
             );
         }
+        // Sync conflict resolution: ask the user which side to keep for
+        // files modified on both the local disk and the remote repository.
+        if self.sync_ui.conflict_dialog.is_some() {
+            let outcome = {
+                let state = self
+                    .sync_ui
+                    .conflict_dialog
+                    .as_mut()
+                    .expect("checked above");
+                crate::ui::dialogs::render_sync_conflict_dialog(ctx, palette, lang, state)
+            };
+            match outcome {
+                crate::ui::dialogs::SyncConflictOutcome::Confirmed => {
+                    self.apply_sync_conflict_resolutions(ctx);
+                }
+                _ => {
+                    self.dismiss_sync_conflict_dialog();
+                    let s = strings(lang);
+                    self.push_toast(s.sync_conflict_skipped, ToastKind::Info);
+                }
+            }
+        }
+
         if self.modals.confirm_close_dirty {
             let s = strings(lang);
             egui::Window::new(s.confirm_close_dirty_title)

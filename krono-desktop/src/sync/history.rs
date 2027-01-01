@@ -1,5 +1,6 @@
 use crate::i18n::Lang;
-use crate::sync::github::{apply_headers, build_agent, format_ureq_err, parse_owner_repo};
+use crate::sync::git_host::parse_git_host;
+use crate::sync::github::{build_agent, format_ureq_err, repository_input_error};
 use base64::{engine::general_purpose::STANDARD as BASE64, Engine as _};
 use krono_core::path::encode_url_path;
 use serde::Deserialize;
@@ -31,10 +32,41 @@ struct GhCommitAuthor {
     date: Option<String>,
 }
 
+/// GitLab returns flat commit entries in its v4 API.
+#[derive(Deserialize)]
+struct GitLabCommitListItem {
+    id: String,
+    #[serde(default)]
+    short_id: Option<String>,
+    #[serde(default)]
+    title: Option<String>,
+    #[serde(default)]
+    message: Option<String>,
+    #[serde(default)]
+    author_name: Option<String>,
+    #[serde(default)]
+    authored_date: Option<String>,
+}
+
 #[derive(Deserialize)]
 struct GhContentsResp {
     content: Option<String>,
     encoding: Option<String>,
+}
+
+fn authed_get(
+    host: &crate::sync::git_host::GitHost,
+    agent: &ureq::Agent,
+    url: &str,
+    token: &str,
+) -> Result<ureq::Response, ureq::Error> {
+    host.apply_auth(agent.get(url), token)
+        .set("Accept", "application/json")
+        .set(
+            "User-Agent",
+            concat!("Krono-Desktop/", env!("KRONO_APP_VERSION")),
+        )
+        .call()
 }
 
 pub fn fetch_file_commits(
@@ -47,34 +79,39 @@ pub fn fetch_file_commits(
     let token = token.trim();
     if token.is_empty() {
         return Err(match lang {
-            Lang::Ru => "Укажите GitHub Token в настройках синхронизации.".into(),
-            Lang::En => "Configure a GitHub Token in Sync settings.".into(),
-            Lang::Zh => "请在同步设置中配置 GitHub Token。".into(),
+            Lang::Ru => "Укажите токен доступа в настройках синхронизации.".into(),
+            Lang::En => "Configure an access token in Sync settings.".into(),
+            Lang::Zh => "请在同步设置中配置访问令牌。".into(),
         });
     }
-    let (owner, repo) = parse_owner_repo(repo_input, lang)?;
-    let url = build_commits_url(&owner, &repo, rel_path, limit);
+    let host = parse_git_host(repo_input).ok_or_else(|| repository_input_error(lang))?;
+    let url = build_commits_url(&host, rel_path, limit, token);
 
     let agent = build_agent();
-    let resp = apply_headers(agent.get(&url), token)
-        .call()
+    let resp = authed_get(&host, &agent, &url, token)
         .map_err(|e| format_ureq_err(e, lang))?;
 
-    let items: Vec<GhCommitListItem> = resp.into_json().map_err(|e| match lang {
-        Lang::Ru => format!("Ошибка разбора ответа GitHub: {e}"),
-        Lang::En => format!("Failed to parse GitHub commits response: {e}"),
-        Lang::Zh => format!("解析 GitHub 提交列表响应失败：{e}"),
-    })?;
-
-    Ok(parse_gh_commits(items))
+    if host.commits_are_flat() {
+        let items: Vec<GitLabCommitListItem> = resp.into_json().map_err(|e| match lang {
+            Lang::Ru => format!("Ошибка разбора ответа GitLab: {e}"),
+            Lang::En => format!("Failed to parse GitLab commits response: {e}"),
+            Lang::Zh => format!("解析 GitLab 提交列表响应失败：{e}"),
+        })?;
+        Ok(parse_gitlab_commits(items))
+    } else {
+        let items: Vec<GhCommitListItem> = resp.into_json().map_err(|e| match lang {
+            Lang::Ru => format!("Ошибка разбора ответа репозитория: {e}"),
+            Lang::En => format!("Failed to parse commits response: {e}"),
+            Lang::Zh => format!("解析提交列表响应失败：{e}"),
+        })?;
+        Ok(parse_gh_commits(items))
+    }
 }
 
-fn build_commits_url(owner: &str, repo: &str, rel_path: &str, limit: usize) -> String {
+fn build_commits_url(host: &crate::sync::git_host::GitHost, rel_path: &str, limit: usize, token: &str) -> String {
     let encoded_path = super::percent_encode_query_component(rel_path);
     let per_page = limit.clamp(1, 50);
-    format!(
-        "https://api.github.com/repos/{owner}/{repo}/commits?path={encoded_path}&per_page={per_page}"
-    )
+    host.commits_url(&encoded_path, per_page, token)
 }
 
 fn parse_gh_commits(items: Vec<GhCommitListItem>) -> Vec<FileCommit> {
@@ -113,6 +150,30 @@ fn parse_gh_commits(items: Vec<GhCommitListItem>) -> Vec<FileCommit> {
         .collect()
 }
 
+fn parse_gitlab_commits(items: Vec<GitLabCommitListItem>) -> Vec<FileCommit> {
+    items
+        .into_iter()
+        .map(|item| {
+            let short_sha = item
+                .short_id
+                .clone()
+                .unwrap_or_else(|| item.id.chars().take(7).collect());
+            let message = item
+                .message
+                .or(item.title)
+                .unwrap_or_default();
+            let first_line = message.lines().next().unwrap_or("").trim().to_string();
+            FileCommit {
+                sha: item.id,
+                short_sha,
+                message: first_line,
+                author: item.author_name.unwrap_or_default(),
+                date_iso: item.authored_date.unwrap_or_default(),
+            }
+        })
+        .collect()
+}
+
 pub fn fetch_file_at_ref(
     repo_input: &str,
     token: &str,
@@ -123,32 +184,31 @@ pub fn fetch_file_at_ref(
     let token = token.trim();
     if token.is_empty() {
         return Err(match lang {
-            Lang::Ru => "Укажите GitHub Token в настройках синхронизации.".into(),
-            Lang::En => "Configure a GitHub Token in Sync settings.".into(),
-            Lang::Zh => "请在同步设置中配置 GitHub Token。".into(),
+            Lang::Ru => "Укажите токен доступа в настройках синхронизации.".into(),
+            Lang::En => "Configure an access token in Sync settings.".into(),
+            Lang::Zh => "请在同步设置中配置访问令牌。".into(),
         });
     }
-    let (owner, repo) = parse_owner_repo(repo_input, lang)?;
-    let url = build_contents_url(&owner, &repo, rel_path, commit_sha);
+    let host = parse_git_host(repo_input).ok_or_else(|| repository_input_error(lang))?;
+    let url = build_contents_url(&host, rel_path, commit_sha, token);
 
     let agent = build_agent();
-    let resp = apply_headers(agent.get(&url), token)
-        .call()
+    let resp = authed_get(&host, &agent, &url, token)
         .map_err(|e| format_ureq_err(e, lang))?;
 
     let body: GhContentsResp = resp.into_json().map_err(|e| match lang {
-        Lang::Ru => format!("Ошибка разбора содержимого файла GitHub: {e}"),
-        Lang::En => format!("Failed to parse GitHub contents response: {e}"),
-        Lang::Zh => format!("解析 GitHub 文件内容响应失败：{e}"),
+        Lang::Ru => format!("Ошибка разбора содержимого файла: {e}"),
+        Lang::En => format!("Failed to parse file contents response: {e}"),
+        Lang::Zh => format!("解析文件内容响应失败：{e}"),
     })?;
 
     decode_gh_contents_response(body, lang)
 }
 
-fn build_contents_url(owner: &str, repo: &str, rel_path: &str, commit_sha: &str) -> String {
+fn build_contents_url(host: &crate::sync::git_host::GitHost, rel_path: &str, commit_sha: &str, token: &str) -> String {
     let encoded_path = encode_url_path(rel_path);
     let encoded_ref = super::percent_encode_query_component(commit_sha);
-    format!("https://api.github.com/repos/{owner}/{repo}/contents/{encoded_path}?ref={encoded_ref}")
+    host.contents_at_ref_url(&encoded_path, &encoded_ref, token)
 }
 
 fn decode_gh_contents_response(body: GhContentsResp, lang: Lang) -> Result<Vec<u8>, String> {
@@ -237,7 +297,8 @@ mod tests {
 
     #[test]
     fn build_commits_url_encodes_path_and_clamps_limit() {
-        let low = build_commits_url("alice", "vault", "папка/note #1&a=b?c.md", 0);
+        let host = parse_git_host("alice/vault").unwrap();
+        let low = build_commits_url(&host, "папка/note #1&a=b?c.md", 0, "");
         assert!(low.ends_with("&per_page=1"));
         assert!(low.starts_with("https://api.github.com/repos/alice/vault/commits?path="));
         assert!(!low.contains(' '));
@@ -247,13 +308,13 @@ mod tests {
         assert!(low.contains("%26"));
         assert!(low.contains("%3F"));
 
-        let high = build_commits_url("alice", "vault", "a.md", 100);
+        let high = build_commits_url(&host, "a.md", 100, "");
         assert_eq!(
             high,
             "https://api.github.com/repos/alice/vault/commits?path=a.md&per_page=50"
         );
 
-        let mid = build_commits_url("alice", "vault", "a.md", 20);
+        let mid = build_commits_url(&host, "a.md", 20, "");
         assert_eq!(
             mid,
             "https://api.github.com/repos/alice/vault/commits?path=a.md&per_page=20"
@@ -262,11 +323,26 @@ mod tests {
 
     #[test]
     fn build_contents_url_preserves_slashes_and_encodes_ref() {
-        let url = build_contents_url("alice", "vault", "папка/my note.md", "feat/a+b#1");
+        let host = parse_git_host("alice/vault").unwrap();
+        let url = build_contents_url(&host, "папка/my note.md", "feat/a+b#1", "");
         assert!(url.starts_with("https://api.github.com/repos/alice/vault/contents/"));
         assert!(url.contains("/my%20note.md?ref="));
         assert!(url.ends_with("feat%2Fa%2Bb%231"));
         assert!(!url.contains(' '));
+    }
+
+    #[test]
+    fn gitea_style_hosts_use_their_own_endpoints() {
+        let gitee = parse_git_host("https://gitee.com/alice/vault").unwrap();
+        let url = build_commits_url(&gitee, "a.md", 5, "tok");
+        assert!(url.starts_with("https://gitee.com/api/v5/repos/alice/vault/commits?path=a.md"));
+        assert!(url.contains("access_token=tok"));
+
+        let gitlab = parse_git_host("https://gitlab.com/group/vault").unwrap();
+        let c_url = build_contents_url(&gitlab, "dir/a.md", "abc", "tok");
+        assert!(c_url.starts_with("https://gitlab.com/api/v4/projects/group%2Fvault/repository/files/"));
+        assert!(c_url.contains("?ref=abc"));
+        assert!(gitlab.commits_are_flat());
     }
 
     #[test]
@@ -313,6 +389,27 @@ mod tests {
         assert_eq!(commits[2].message, "Only line");
         assert_eq!(commits[2].author, "");
         assert_eq!(commits[2].date_iso, "");
+    }
+
+    #[test]
+    fn parse_gitlab_commits_maps_flat_fields() {
+        let json = r#"[
+            {
+                "id": "1234567890abcdef1234567890abcdef12345678",
+                "short_id": "1234567",
+                "title": "  First line  ",
+                "message": "  First line  \n\nBody",
+                "author_name": "Alice",
+                "authored_date": "2026-12-01T10:00:00Z"
+            }
+        ]"#;
+        let items: Vec<GitLabCommitListItem> = serde_json::from_str(json).unwrap();
+        let commits = parse_gitlab_commits(items);
+        assert_eq!(commits.len(), 1);
+        assert_eq!(commits[0].short_sha, "1234567");
+        assert_eq!(commits[0].message, "First line");
+        assert_eq!(commits[0].author, "Alice");
+        assert_eq!(commits[0].date_iso, "2026-12-01T10:00:00Z");
     }
 
     #[test]

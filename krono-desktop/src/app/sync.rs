@@ -312,6 +312,7 @@ impl KronoApp {
                     vault_epoch: self.watcher.vault_epoch(),
                     origin,
                     save_revision: self.input.save_revision,
+                    conflict_resolutions: std::mem::take(&mut self.sync_ui.conflict_resolutions),
                 },
                 ctx.clone(),
             )
@@ -532,6 +533,10 @@ impl KronoApp {
         if summary.pulled > 0 || summary.deleted_local > 0 || !summary.conflicts.is_empty() {
             self.schedule_background_index_refresh(ctx, Vec::new(), false, true, true);
         } else if saved.is_ok() {
+            // Baseline entries for non-indexable synced files (e.g.
+            // `.gitignore`) would linger forever and make the footer count
+            // them as unsynced changes; drop them after persisting.
+            let _ = self.index.prune_sync_state_to_indexed();
             self.reload_dirty_caches(super::DirtyCaches::SYNC);
         }
         if self.input.save_revision == identity.save_revision
@@ -599,6 +604,18 @@ impl KronoApp {
         self.sync_ui.last_sync_ts = Some(now);
         self.sync_ui.last_sync_commit = Some(summary.head_sha);
 
+        if !summary.pending_conflicts.is_empty() {
+            let conflict_count = summary.pending_conflicts.len();
+            self.open_sync_conflict_dialog(summary.pending_conflicts);
+            let s = strings(self.config.language);
+            let msg = s
+                .sync_conflict_prompt_toast
+                .replace("{}", &conflict_count.to_string());
+            self.settings_ui.test_feedback = Some((true, msg.clone()));
+            self.push_toast(msg, ToastKind::Info);
+            return;
+        }
+
         let removed = summary.deleted_local + summary.deleted_remote;
         if identity.origin == SyncOrigin::Auto
             && summary.conflicts.is_empty()
@@ -614,7 +631,7 @@ impl KronoApp {
             Lang::Zh => "冲突",
         };
         let msg = format!(
-            "GitHub Sync: +{} / ↓{} / -{removed} · {conflict_label}: {}",
+            "Git Sync: +{} / ↓{} / -{removed} · {conflict_label}: {}",
             summary.pushed,
             summary.pulled,
             summary.conflicts.len()
@@ -643,6 +660,35 @@ impl KronoApp {
         });
         self.sync_ui.last_sync_commit =
             head_sha.or_else(|| self.index.get_meta("last_sync_commit").ok().flatten());
+    }
+
+    fn open_sync_conflict_dialog(&mut self, paths: Vec<String>) {
+        use crate::sync::github::ConflictSide;
+        let mut choices = std::collections::HashMap::new();
+        for path in &paths {
+            // Default mirrors the previous automatic behaviour: keep both
+            // sides (remote takes the path, local becomes a copy).
+            choices.insert(path.clone(), ConflictSide::Both);
+        }
+        self.sync_ui.conflict_dialog = Some(crate::ui::dialogs::SyncConflictDialogState {
+            paths,
+            choices,
+        });
+    }
+
+    /// User confirmed the conflict dialog: store the decisions and re-run the
+    /// sync so the engine applies them.
+    pub(super) fn apply_sync_conflict_resolutions(&mut self, ctx: &egui::Context) {
+        if let Some(dialog) = self.sync_ui.conflict_dialog.take() {
+            self.sync_ui.conflict_resolutions = dialog.choices;
+            let _ = self.trigger_sync(ctx);
+        }
+    }
+
+    /// User skipped the conflict dialog: leave the files untouched for now.
+    pub(super) fn dismiss_sync_conflict_dialog(&mut self) {
+        self.sync_ui.conflict_dialog = None;
+        self.sync_ui.conflict_resolutions.clear();
     }
 
     fn clear_local_sync_checkpoint(&self, repo: &str, branch: &str) {
@@ -1230,6 +1276,7 @@ mod tests {
                 deleted_remote: 0,
                 conflicts: Vec::new(),
                 head_sha: "new-head".into(),
+                pending_conflicts: Vec::new(),
             }),
         );
         let path = crate::sync::github::sync_checkpoint_path(&dir);
@@ -1254,7 +1301,7 @@ mod tests {
             .modals
             .toasts
             .iter()
-            .all(|toast| !toast.message.starts_with("GitHub Sync:")));
+            .all(|toast| !toast.message.starts_with("Git Sync:")));
         assert!(app.index.load_sync_state().unwrap().is_empty());
         assert_eq!(app.index.get_meta("last_sync_time").unwrap(), None);
 
@@ -1327,6 +1374,7 @@ mod tests {
                     deleted_remote: 0,
                     conflicts: Vec::new(),
                     head_sha: head.into(),
+                    pending_conflicts: Vec::new(),
                 }),
             );
         };

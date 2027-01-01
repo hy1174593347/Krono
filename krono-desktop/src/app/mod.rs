@@ -273,6 +273,12 @@ pub(crate) struct SyncRuntimeState {
     pub(crate) pending_sync_changes: usize,
     pub(crate) pending_local_sync_reconcile: bool,
     pub(crate) pending_local_sync_commits: HashMap<(String, String), PendingLocalSyncCommit>,
+    /// Set when a sync deferred modify/modify conflicts for the user to
+    /// resolve; rendered as a modal dialog.
+    pub(crate) conflict_dialog: Option<crate::ui::dialogs::SyncConflictDialogState>,
+    /// Decisions collected from the conflict dialog, consumed by the next
+    /// sync run.
+    pub(crate) conflict_resolutions: HashMap<String, crate::sync::github::ConflictSide>,
 }
 
 pub(crate) struct SettingsUiState {
@@ -456,6 +462,27 @@ impl KronoApp {
             has_github_token()
         };
 
+        // Auto-associate an enclosing git repository when no sync repository
+        // is configured yet. The vault may live inside a larger repository
+        // (e.g. `local_game_data/Krono` inside repo `local_game_data`); the
+        // sync engine maps the subdirectory prefix automatically.
+        let mut auto_linked_repo: Option<String> = None;
+        if !is_shot_mode && config.github_repo.trim().is_empty() {
+            if let Some(ctx) =
+                crate::sync::git_local::detect_local_git_context(&config.vault_dir)
+            {
+                if !ctx.remote_url.is_empty() {
+                    config.github_repo = ctx.remote_url.clone();
+                    if let Some(branch) = ctx.branch.filter(|b| !b.trim().is_empty()) {
+                        config.github_branch = branch;
+                    }
+                    if config.save().is_ok() {
+                        auto_linked_repo = Some(ctx.remote_url);
+                    }
+                }
+            }
+        }
+
         let (mut index, index_recovered) = if first_run_open {
             match VaultIndex::open_in_memory_checked() {
                 Ok(idx) => (idx, false),
@@ -479,6 +506,13 @@ impl KronoApp {
             }
             (idx, rec)
         };
+
+        // Keep `.gitignore` complete for the vault and its enclosing git
+        // repository so local commits never pick up `.krono` / `.trash`.
+        if !is_shot_mode {
+            crate::sync::git_local::ensure_gitignore_files(&config.vault_dir);
+        }
+
         let today = today_local();
 
         let github_configured = config.is_github_configured(has_saved_github_token);
@@ -533,6 +567,7 @@ impl KronoApp {
                                 vault_epoch: watcher.vault_epoch(),
                                 origin: SyncOrigin::Auto,
                                 save_revision: 0,
+                                conflict_resolutions: HashMap::new(),
                             },
                             cc.egui_ctx.clone(),
                         );
@@ -662,6 +697,8 @@ impl KronoApp {
                 pending_sync_changes: 0,
                 pending_local_sync_reconcile,
                 pending_local_sync_commits: HashMap::new(),
+                conflict_dialog: None,
+                conflict_resolutions: HashMap::new(),
             },
             responsive: ResponsiveDrawerState::default(),
             nav: NavHistoryState::default(),
@@ -692,6 +729,10 @@ impl KronoApp {
         if index_recovered {
             let s = strings(app.config.language);
             app.push_toast(s.toast_index_recovered, ToastKind::Info);
+        }
+        if let Some(repo) = auto_linked_repo {
+            let s = strings(app.config.language);
+            app.push_toast(s.toast_git_auto_linked.replace("{}", repo.as_str()), ToastKind::Info);
         }
         match app.config.startup_mode {
             crate::config::StartupMode::EmptyScreen => {
@@ -1077,7 +1118,8 @@ impl KronoApp {
                 VaultFileKind::EnglishVocab
                 | VaultFileKind::Asset
                 | VaultFileKind::Markdown
-                | VaultFileKind::EncryptedMarkdown => {}
+                | VaultFileKind::EncryptedMarkdown
+                | VaultFileKind::Gitignore => {}
             }
         }
         counts
@@ -1872,6 +1914,8 @@ mod tests {
                     pending_sync_changes: 0,
                     pending_local_sync_reconcile: false,
                     pending_local_sync_commits: HashMap::new(),
+                    conflict_dialog: None,
+                    conflict_resolutions: HashMap::new(),
                 },
                 responsive: ResponsiveDrawerState::default(),
                 nav: NavHistoryState::default(),

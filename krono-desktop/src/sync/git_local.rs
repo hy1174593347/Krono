@@ -684,3 +684,413 @@ pub fn discard(work_dir: &Path, paths: &[String], all: bool) -> Result<String, S
     }
     run_git(work_dir, &args)
 }
+
+// ---------------------------------------------------------------------------
+// Enclosing-repository detection (no git CLI required)
+// ---------------------------------------------------------------------------
+
+/// Local git repository context for the repository enclosing `vault_dir`.
+/// The vault itself may be the repository root (`prefix` empty) or live in a
+/// subdirectory of a larger repository (e.g. `local_game_data/Krono` inside
+/// repo `local_game_data`), in which case `prefix` is the repo-relative
+/// directory of the vault.
+pub struct LocalGitContext {
+    /// Repo root; currently only used for prefix computation but kept for
+    /// callers that need the enclosing repository location.
+    #[allow(dead_code)]
+    pub repo_root: std::path::PathBuf,
+    /// URL of the `origin` remote (or the first configured remote);
+    /// empty when the repository has no remote.
+    pub remote_url: String,
+    /// Current branch parsed from `HEAD`; `None` when detached.
+    pub branch: Option<String>,
+    /// Repo-relative slash path of the vault, never ending with `/`.
+    pub prefix: String,
+}
+
+/// Detect the git repository enclosing `vault_dir` by reading `.git` metadata
+/// directly (no git executable needed). Returns `None` when no `.git` exists
+/// at or above `vault_dir`.
+pub fn detect_local_git_context(vault_dir: &Path) -> Option<LocalGitContext> {
+    let (gitdir, repo_root) = find_git_dir_with_root(vault_dir)?;
+    let config = std::fs::read_to_string(gitdir.join("config")).unwrap_or_default();
+    let remote_url = parse_git_config_remote_url(&config);
+    let branch = std::fs::read_to_string(gitdir.join("HEAD"))
+        .ok()
+        .and_then(|head| {
+            head.trim()
+                .strip_prefix("ref: refs/heads/")
+                .map(str::trim)
+                .filter(|b| !b.is_empty())
+                .map(str::to_string)
+        });
+    let prefix = relative_subdir(&repo_root, vault_dir);
+    Some(LocalGitContext {
+        repo_root,
+        remote_url,
+        branch,
+        prefix,
+    })
+}
+
+/// Locate the `.git` entry at or above `dir`. Handles both a `.git` directory
+/// and a `.git` *file* (worktrees/submodules point at the real gitdir).
+/// Returns `(gitdir, repo_root)`.
+fn find_git_dir_with_root(dir: &Path) -> Option<(std::path::PathBuf, std::path::PathBuf)> {
+    let mut current = dir.to_path_buf();
+    loop {
+        let dot_git = current.join(".git");
+        if dot_git.is_dir() {
+            return Some((dot_git, current));
+        }
+        if dot_git.is_file() {
+            if let Ok(raw) = std::fs::read_to_string(&dot_git) {
+                if let Some(target) = raw.trim().strip_prefix("gitdir:") {
+                    let target = target.trim();
+                    if !target.is_empty() {
+                        let gitdir = {
+                            let p = Path::new(target);
+                            if p.is_absolute() {
+                                p.to_path_buf()
+                            } else {
+                                current.join(p)
+                            }
+                        };
+                        if gitdir.is_dir() {
+                            return Some((gitdir, current));
+                        }
+                    }
+                }
+            }
+        }
+        current = current.parent()?.to_path_buf();
+    }
+}
+
+/// Minimal `.git/config` reader: returns the `origin` remote URL, falling
+/// back to the first `[remote "*"]` URL. Empty string when none exists.
+fn parse_git_config_remote_url(config_text: &str) -> String {
+    let mut section = String::new();
+    let mut first: Option<String> = None;
+    let mut origin: Option<String> = None;
+    for raw in config_text.lines() {
+        let line = raw.trim();
+        if let Some(rest) = line.strip_prefix('[') {
+            section = rest.trim_end_matches(']').trim().to_ascii_lowercase();
+            continue;
+        }
+        if line.starts_with('#') || line.starts_with(';') {
+            continue;
+        }
+        let Some(value) = git_config_key_value(line, "url") else {
+            continue;
+        };
+        if value.is_empty() {
+            continue;
+        }
+        if section.starts_with("remote ") || section.starts_with("remote\t") {
+            if section.ends_with("origin\"") {
+                origin = Some(value);
+            } else if first.is_none() {
+                first = Some(value);
+            }
+        }
+    }
+    origin.or(first).unwrap_or_default()
+}
+
+/// Extract `key = value` (or `key\tvalue`) from one `.git/config` line.
+fn git_config_key_value(line: &str, key: &str) -> Option<String> {
+    let rest = line.strip_prefix(key)?;
+    let mut rest = rest.trim_start();
+    if let Some(after) = rest.strip_prefix('=') {
+        rest = after.trim_start();
+    } else if rest.starts_with([' ', '\t']) {
+        rest = rest.trim_start();
+    } else {
+        return None;
+    }
+    Some(rest.trim().trim_matches('"').to_string())
+}
+
+/// Repo-relative slash path of `dir` under `root`; empty when `dir` is the
+/// root itself or not below it. Comparison is case-insensitive on Windows.
+fn relative_subdir(root: &Path, dir: &Path) -> String {
+    let canon = |p: &Path| std::fs::canonicalize(p).unwrap_or_else(|_| p.to_path_buf());
+    let root_c = canon(root);
+    let dir_c = canon(dir);
+    let lowered = parts_of(dir_c.clone(), true);
+    let original = parts_of(dir_c, false);
+    let root_parts = parts_of(root_c, true);
+    if root_parts.is_empty()
+        || lowered.len() < root_parts.len()
+        || lowered[..root_parts.len()] != root_parts[..]
+    {
+        return String::new();
+    }
+    original[root_parts.len()..].join("/")
+}
+
+fn parts_of(path: std::path::PathBuf, lower: bool) -> Vec<String> {
+    path.components()
+        .map(|c| {
+            let s = c.as_os_str().to_string_lossy().to_string();
+            if lower {
+                s.to_lowercase()
+            } else {
+                s
+            }
+        })
+        .collect()
+}
+
+/// Repo-relative directory of the vault for path mapping against `repo_input`,
+/// but only when the enclosing repository's remote actually points at the
+/// configured sync repository (host + owner + repo must match). Returns an
+/// empty string for the common vault-is-root case, when there is no enclosing
+/// repository, or when the remotes differ.
+pub fn resolve_repo_prefix(vault_dir: &Path, repo_input: &str) -> String {
+    let configured = match crate::sync::git_host::parse_git_host(repo_input) {
+        Some(host) => host,
+        None => return String::new(),
+    };
+    let Some(ctx) = detect_local_git_context(vault_dir) else {
+        return String::new();
+    };
+    if ctx.prefix.is_empty() {
+        return String::new();
+    }
+    match crate::sync::git_host::parse_git_host(&ctx.remote_url) {
+        Some(remote) if remote.api_base.eq_ignore_ascii_case(&configured.api_base) => ctx.prefix,
+        _ => String::new(),
+    }
+}
+
+// ---------------------------------------------------------------------------
+// .gitignore management for the vault and its enclosing repository
+// ---------------------------------------------------------------------------
+
+/// Directories that must never reach a git commit: the Krono internal store
+/// and the trash. The sync engine already skips them; this keeps local `git`
+/// commits consistent.
+pub const GITIGNORE_ENTRIES: [&str; 2] = [".krono/", ".trash/"];
+
+/// Ensure the vault directory has a `.gitignore` covering [`GITIGNORE_ENTRIES`],
+/// and do the same in the enclosing repository root when it differs from the
+/// vault (the nearest ancestor containing `.git` or `.github`). When no such
+/// ancestor exists up to the filesystem root, no second file is created.
+/// Missing entries are appended; existing lines are preserved untouched.
+pub fn ensure_gitignore_files(vault_dir: &Path) {
+    ensure_gitignore_in(vault_dir);
+    if let Some(root) = find_repo_marker_root(vault_dir) {
+        let same = std::fs::canonicalize(&root)
+            .ok()
+            .zip(std::fs::canonicalize(vault_dir).ok())
+            .is_some_and(|(a, b)| a == b);
+        if !same {
+            ensure_gitignore_in(&root);
+        }
+    }
+}
+
+/// Append missing [`GITIGNORE_ENTRIES`] lines to `dir/.gitignore`, creating
+/// the file (and directory) when absent. Silent on failure: startup must not
+/// break because a folder is read-only.
+fn ensure_gitignore_in(dir: &Path) {
+    let path = dir.join(".gitignore");
+    let existing = std::fs::read_to_string(&path).unwrap_or_default();
+    let missing: Vec<&str> = GITIGNORE_ENTRIES
+        .iter()
+        .copied()
+        .filter(|entry| !gitignore_covers(&existing, entry))
+        .collect();
+    if missing.is_empty() {
+        return;
+    }
+    let mut content = existing;
+    if !content.is_empty() && !content.ends_with('\n') {
+        content.push('\n');
+    }
+    for entry in &missing {
+        content.push_str(entry);
+        content.push('\n');
+    }
+    if std::fs::create_dir_all(dir).is_ok() {
+        let _ = std::fs::write(&path, content);
+    }
+}
+
+/// True when `content` already ignores `entry` (any of `.krono`, `.krono/`,
+/// `/.krono/`, `/.krono` spellings; comments and blank lines skipped).
+fn gitignore_covers(content: &str, entry: &str) -> bool {
+    let want = entry.trim_end_matches('/');
+    content.lines().any(|line| {
+        let line = line.trim();
+        if line.is_empty() || line.starts_with('#') {
+            return false;
+        }
+        let line = line.strip_prefix('/').unwrap_or(line);
+        let line = line.trim_end_matches('/');
+        line.eq_ignore_ascii_case(want)
+    })
+}
+
+/// The nearest directory at or above `dir` that looks like a repository
+/// root: contains `.git` or `.github`. `None` when neither exists anywhere
+/// up to the filesystem root.
+fn find_repo_marker_root(dir: &Path) -> Option<std::path::PathBuf> {
+    let mut current = dir.to_path_buf();
+    loop {
+        if current.join(".git").exists() || current.join(".github").exists() {
+            return Some(current);
+        }
+        current = current.parent()?.to_path_buf();
+    }
+}
+
+#[cfg(test)]
+mod local_context_tests {
+    use super::*;
+
+    fn write(path: &std::path::Path, text: &str) {
+        std::fs::create_dir_all(path.parent().unwrap()).unwrap();
+        std::fs::write(path, text).unwrap();
+    }
+
+    #[test]
+    fn parses_remote_urls_preferring_origin() {
+        let config = "[core]\n\trepositoryformatversion = 0\n\
+                      [remote \"other\"]\n\turl = https://example.com/a/b.git\n\
+                      [remote \"origin\"]\n\turl = http://175.178.7.193:3456/hy/local_game_data.git\n\
+                      [branch \"main\"]\n\tremote = origin\n";
+        assert_eq!(
+            parse_git_config_remote_url(config),
+            "http://175.178.7.193:3456/hy/local_game_data.git"
+        );
+        let no_origin = "[remote \"upstream\"]\n\turl = git@gitlab.com:group/proj.git\n";
+        assert_eq!(
+            parse_git_config_remote_url(no_origin),
+            "git@gitlab.com:group/proj.git"
+        );
+        assert_eq!(parse_git_config_remote_url("[core]\n\tpathed = 1\n"), "");
+    }
+
+    #[test]
+    fn detects_enclosing_repo_and_subdirectory_prefix() {
+        let dir = std::env::temp_dir().join(format!("krono_git_ctx_{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        let vault = dir.join("local_game_data").join("Krono");
+        write(
+            &dir.join("local_game_data").join(".git").join("config"),
+            "[remote \"origin\"]\n\turl = http://175.178.7.193:3456/hy/local_game_data.git\n",
+        );
+        write(
+            &dir.join("local_game_data").join(".git").join("HEAD"),
+            "ref: refs/heads/main\n",
+        );
+        write(&vault.join("note.md"), "# hi\n");
+
+        let ctx = detect_local_git_context(&vault).expect("context");
+        assert_eq!(ctx.prefix, "Krono");
+        assert_eq!(ctx.branch.as_deref(), Some("main"));
+        assert_eq!(
+            ctx.remote_url,
+            "http://175.178.7.193:3456/hy/local_game_data.git"
+        );
+        let root_ctx = detect_local_git_context(&dir.join("local_game_data")).unwrap();
+        assert!(root_ctx.prefix.is_empty());
+
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn repo_prefix_requires_remote_match() {
+        let dir = std::env::temp_dir().join(format!("krono_git_prefix_{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        let vault = dir.join("repo").join("vault");
+        write(
+            &dir.join("repo").join(".git").join("config"),
+            "[remote \"origin\"]\n\turl = https://gitea.example.com/hy/data.git\n",
+        );
+        write(&vault.join("a.md"), "x\n");
+
+        assert_eq!(
+            resolve_repo_prefix(&vault, "https://gitea.example.com/hy/data.git"),
+            "vault"
+        );
+        assert_eq!(
+            resolve_repo_prefix(&vault, "gitea.example.com/hy/data"),
+            "vault"
+        );
+        assert!(resolve_repo_prefix(&vault, "someone/else").is_empty());
+        assert!(resolve_repo_prefix(&vault, "https://github.com/hy/other.git").is_empty());
+
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn gitignore_covers_matches_common_spellings() {
+        assert!(gitignore_covers(".krono/\n", ".krono/"));
+        assert!(gitignore_covers("/.krono\n", ".krono/"));
+        assert!(gitignore_covers("# comment\n.kRONO/\n", ".krono/"));
+        assert!(!gitignore_covers("*.log\nnotes/\n", ".krono/"));
+        assert!(!gitignore_covers("", ".trash/"));
+    }
+
+    #[test]
+    fn ensure_gitignore_creates_completes_and_is_idempotent() {
+        let dir = std::env::temp_dir().join(format!("krono_gitignore_{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+
+        // Creates the file with both entries.
+        ensure_gitignore_in(&dir);
+        let content = std::fs::read_to_string(dir.join(".gitignore")).unwrap();
+        assert!(gitignore_covers(&content, ".krono/"));
+        assert!(gitignore_covers(&content, ".trash/"));
+
+        // Idempotent: no duplicates on a second run.
+        ensure_gitignore_in(&dir);
+        let content2 = std::fs::read_to_string(dir.join(".gitignore")).unwrap();
+        assert_eq!(content, content2);
+
+        // Completes a partial file, preserving existing lines.
+        let dir2 = std::env::temp_dir().join(format!("krono_gitignore2_{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir2);
+        std::fs::create_dir_all(&dir2).unwrap();
+        std::fs::write(dir2.join(".gitignore"), "*.log\n.trash").unwrap();
+        ensure_gitignore_in(&dir2);
+        let content3 = std::fs::read_to_string(dir2.join(".gitignore")).unwrap();
+        assert!(content3.starts_with("*.log\n.trash\n"));
+        assert!(gitignore_covers(&content3, ".krono/"));
+
+        let _ = std::fs::remove_dir_all(&dir);
+        let _ = std::fs::remove_dir_all(&dir2);
+    }
+
+    #[test]
+    fn repo_marker_root_accepts_github_dir_and_stops_at_none() {
+        let dir = std::env::temp_dir().join(format!("krono_marker_root_{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        let vault = dir.join("a").join("b");
+        std::fs::create_dir_all(vault.join(".github")).unwrap();
+
+        // The vault itself has `.github` -> it is its own repo root.
+        assert_eq!(find_repo_marker_root(&vault).as_deref(), Some(vault.as_path()));
+
+        // An ancestor with `.git` wins over nothing; nothing above -> None.
+        let dir2 = std::env::temp_dir().join(format!("krono_marker_root2_{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir2);
+        let vault2 = dir2.join("x").join("vault");
+        std::fs::create_dir_all(vault2.join("sub")).unwrap();
+        assert_eq!(find_repo_marker_root(&vault2), None);
+        std::fs::create_dir_all(dir2.join("x").join(".git")).unwrap();
+        assert_eq!(
+            find_repo_marker_root(&vault2).as_deref(),
+            Some(dir2.join("x").as_path())
+        );
+
+        let _ = std::fs::remove_dir_all(&dir);
+        let _ = std::fs::remove_dir_all(&dir2);
+    }
+}

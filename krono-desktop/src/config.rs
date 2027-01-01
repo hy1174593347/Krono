@@ -922,28 +922,10 @@ fn replace_file_atomic(tmp: &Path, target: &Path) -> std::io::Result<()> {
     fs::rename(tmp, target)
 }
 
-/// Accepts `"owner/repo"` or `"https://github.com/owner/repo(.git)"`.
+/// Accepts `"owner/repo"` (GitHub by default) or a repository URL on any
+/// supported host (GitHub/Gitee/GitCode/GitLab/Gitea, incl. GitLab subgroups).
 pub fn normalize_github_repo(input: &str) -> Option<(String, String)> {
-    let trimmed = input.trim().trim_end_matches('/');
-    if trimmed.is_empty() {
-        return None;
-    }
-    let stripped = trimmed
-        .strip_prefix("https://github.com/")
-        .or_else(|| trimmed.strip_prefix("http://github.com/"))
-        .or_else(|| trimmed.strip_prefix("git@github.com:"))
-        .unwrap_or(trimmed);
-    let stripped = stripped.strip_suffix(".git").unwrap_or(stripped);
-    let mut parts = stripped.split('/');
-    let owner = parts.next()?.trim();
-    let repo = parts.next()?.trim();
-    if owner.is_empty() || repo.is_empty() || parts.next().is_some() {
-        return None;
-    }
-    if owner.contains(' ') || repo.contains(' ') {
-        return None;
-    }
-    Some((owner.to_string(), repo.to_string()))
+    crate::sync::git_host::parse_git_host(input).map(|host| (host.owner, host.repo))
 }
 
 #[cfg(test)]

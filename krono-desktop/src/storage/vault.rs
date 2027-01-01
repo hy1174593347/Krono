@@ -44,7 +44,15 @@ fn is_hidden(entry: &DirEntry) -> bool {
     entry
         .file_name()
         .to_str()
-        .map(krono_core::path::is_hidden_name)
+        .map(|name| {
+            // `.gitignore` files are vault content and must stay visible to
+            // the walker (and therefore to sync); other dot entries are hidden.
+            if name == ".gitignore" && entry.file_type().is_file() {
+                false
+            } else {
+                krono_core::path::is_hidden_name(name)
+            }
+        })
         .unwrap_or(false)
 }
 
@@ -1879,6 +1887,24 @@ mod tests {
         assert_eq!(files.len(), 1);
         assert_eq!(files[0].rel_path, "remaining.md");
         fs::remove_dir_all(&dir).unwrap();
+    }
+
+    #[test]
+    fn gitignore_file_stays_visible_to_walker() {
+        let dir = std::env::temp_dir().join(format!("krono_gitignore_walk_{}", std::process::id()));
+        fs::create_dir_all(&dir).unwrap();
+        fs::write(dir.join(".gitignore"), b".krono/\n").unwrap();
+        fs::write(dir.join(".hidden_dotfile"), b"x").unwrap();
+        fs::write(dir.join("note.md"), b"# hi").unwrap();
+        let rel: Vec<String> = list_vault_files_strict(&dir)
+            .unwrap()
+            .into_iter()
+            .map(|info| info.rel_path)
+            .collect();
+        assert!(rel.iter().any(|r| r.ends_with(".gitignore")), "{rel:?}");
+        assert!(rel.iter().any(|r| r.ends_with("note.md")), "{rel:?}");
+        assert!(!rel.iter().any(|r| r.ends_with(".hidden_dotfile")), "{rel:?}");
+        let _ = fs::remove_dir_all(&dir);
     }
 
     #[test]

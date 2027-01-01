@@ -140,9 +140,9 @@ impl KronoApp {
             self.history.commits.clear();
             self.history.loading_commits = false;
             self.history.commits_error = Some(match lang {
-                Lang::Ru => "Репозиторий GitHub не настроен.".into(),
-                Lang::En => "GitHub repository is not configured.".into(),
-                Lang::Zh => "GitHub 仓库未配置。".into(),
+                Lang::Ru => "Репозиторий синхронизации не настроен.".into(),
+                Lang::En => "Sync repository is not configured.".into(),
+                Lang::Zh => "同步仓库未配置。".into(),
             });
             return;
         }
@@ -151,9 +151,9 @@ impl KronoApp {
             self.history.commits.clear();
             self.history.loading_commits = false;
             self.history.commits_error = Some(match lang {
-                Lang::Ru => "Токен GitHub не найден в связке ключей.".into(),
-                Lang::En => "GitHub token not found in keychain.".into(),
-                Lang::Zh => "钥匙串中未找到 GitHub 令牌。".into(),
+                Lang::Ru => "Токен доступа не найден в связке ключей.".into(),
+                Lang::En => "Access token not found in keychain.".into(),
+                Lang::Zh => "钥匙串中未找到访问令牌。".into(),
             });
             return;
         };
@@ -167,9 +167,12 @@ impl KronoApp {
 
         let (tx, rx) = mpsc::channel();
         self.history.commits_rx = Some(rx);
+        let repo_prefix =
+            crate::sync::git_local::resolve_repo_prefix(&self.config.vault_dir, &repo);
+        let repo_path = crate::sync::github::join_repo_path(&repo_prefix, path);
         let path_owned = path.to_string();
         std::thread::spawn(move || {
-            let res = fetch_file_commits(&repo, &token, &path_owned, 20, lang);
+            let res = fetch_file_commits(&repo, &token, &repo_path, 20, lang);
             let _ = tx.send((path_owned, res));
         });
     }
@@ -182,9 +185,9 @@ impl KronoApp {
         let repo = self.config.github_repo.trim().to_string();
         let Ok(Some(token)) = load_github_token() else {
             self.history.content_error = Some(match lang {
-                Lang::Ru => "Токен GitHub не найден.".into(),
-                Lang::En => "GitHub token not found.".into(),
-                Lang::Zh => "未找到 GitHub 令牌。".into(),
+                Lang::Ru => "Токен доступа не найден.".into(),
+                Lang::En => "Access token not found.".into(),
+                Lang::Zh => "未找到访问令牌。".into(),
             });
             return;
         };
@@ -197,11 +200,14 @@ impl KronoApp {
 
         let (tx, rx) = mpsc::channel();
         self.history.content_rx = Some(rx);
+        let repo_prefix =
+            crate::sync::git_local::resolve_repo_prefix(&self.config.vault_dir, &repo);
+        let repo_path = crate::sync::github::join_repo_path(&repo_prefix, path);
         let path_owned = path.to_string();
         let sha_owned = sha.to_string();
         std::thread::spawn(move || {
             let res =
-                fetch_file_at_ref(&repo, &token, &path_owned, &sha_owned, lang).and_then(|bytes| {
+                fetch_file_at_ref(&repo, &token, &repo_path, &sha_owned, lang).and_then(|bytes| {
                     String::from_utf8(bytes).map_err(|_| match lang {
                         Lang::Ru => "Файл в этой ревизии не является UTF-8 текстом.".into(),
                         Lang::En => "File at this revision is not valid UTF-8 text.".into(),

@@ -157,6 +157,7 @@ fn kind_icon(kind: VaultFileKind) -> Icon {
         VaultFileKind::Storyboard => Icon::Clapperboard,
         VaultFileKind::EnglishVocab => Icon::Globe,
         VaultFileKind::Asset => Icon::Image,
+        VaultFileKind::Gitignore => Icon::Document,
     }
 }
 
@@ -198,6 +199,8 @@ fn open_action_for(kind: VaultFileKind, rel_path: String, actions: &mut Vec<UiAc
         VaultFileKind::Asset => {
             actions.push(ShellAction::OpenImageLightbox(rel_path).into());
         }
+        // `.gitignore` is sync-only; it is not listed in the vault map.
+        VaultFileKind::Gitignore => {}
     }
 }
 
