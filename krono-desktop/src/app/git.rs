@@ -63,6 +63,10 @@ pub struct GitUiState {
     rx: Option<mpsc::Receiver<GitJobEvent>>,
     auto_sync_due: Option<Instant>,
     push_after_commit: bool,
+    /// Set while a fetch/pull cycle was kicked off by a successful Krono
+    /// sync; fetch/pull toasts are suppressed in this mode so only the
+    /// sync toast stays visible.
+    silent_git_cycle: bool,
 
     // winc-parity UI state
     pub view: GitView,
@@ -184,6 +188,23 @@ impl KronoApp {
         if !self.git_ui.repo_present || self.git_ui.rx.is_some() {
             return;
         }
+        let vault_dir = self.config.vault_dir.clone();
+        self.spawn_git_job(ctx, move || {
+            GitJobEvent::Fetch(git_local::fetch(&vault_dir))
+        });
+    }
+
+    /// Silent local-git refresh after a successful Krono sync: fetch, then
+    /// pull --rebase when a remote exists. No toasts are shown; the sync
+    /// toast is the only feedback. Manual git actions keep their toasts.
+    pub(super) fn git_after_sync_silent_cycle(&mut self, ctx: &egui::Context) {
+        if self.git_ui.rx.is_some() || self.git_ui.silent_git_cycle {
+            return;
+        }
+        if !git_local::has_local_git_repo(&self.config.vault_dir) {
+            return;
+        }
+        self.git_ui.silent_git_cycle = true;
         let vault_dir = self.config.vault_dir.clone();
         self.spawn_git_job(ctx, move || {
             GitJobEvent::Fetch(git_local::fetch(&vault_dir))
@@ -597,6 +618,7 @@ impl KronoApp {
                 self.git_ui.last_error = Some(err);
             }
             GitJobEvent::Pull(Ok(msg)) => {
+                let silent = std::mem::replace(&mut self.git_ui.silent_git_cycle, false);
                 self.git_ui.last_error = None;
                 self.git_ui.last_sync_ts = Some(chrono::Utc::now().timestamp());
                 let shown = if msg.trim().is_empty() {
@@ -604,14 +626,19 @@ impl KronoApp {
                 } else {
                     msg
                 };
-                self.push_toast(shown, ToastKind::Success);
+                if !silent {
+                    self.push_toast(shown, ToastKind::Success);
+                }
                 self.schedule_background_index_refresh(ctx, vec![], true, true, true);
                 self.refresh_git_status_after_mutation(ctx);
             }
             GitJobEvent::Pull(Err(err)) => {
                 // A failed pull must never masquerade as "synced".
+                let silent = std::mem::replace(&mut self.git_ui.silent_git_cycle, false);
                 self.git_ui.last_error = Some(err.clone());
-                self.push_toast(translate_git_error(&err, lang), ToastKind::Error);
+                if !silent {
+                    self.push_toast(translate_git_error(&err, lang), ToastKind::Error);
+                }
                 self.refresh_git_status_after_mutation(ctx);
             }
             GitJobEvent::Push(Ok(msg)) => {
@@ -636,12 +663,28 @@ impl KronoApp {
             }
             GitJobEvent::Fetch(Ok(_)) => {
                 self.git_ui.last_error = None;
-                self.push_toast(s.git_fetch_done.to_string(), ToastKind::Success);
+                if self.git_ui.silent_git_cycle {
+                    // Sync-triggered cycle: stay silent, chain into pull.
+                    if git_local::has_remote(&self.config.vault_dir) {
+                        let vault_dir = self.config.vault_dir.clone();
+                        self.spawn_git_job(ctx, move || {
+                            GitJobEvent::Pull(git_local::pull_rebase(&vault_dir))
+                        });
+                    } else {
+                        self.git_ui.silent_git_cycle = false;
+                    }
+                } else {
+                    self.push_toast(s.git_fetch_done.to_string(), ToastKind::Success);
+                }
                 self.refresh_git_status_after_mutation(ctx);
             }
             GitJobEvent::Fetch(Err(err)) => {
                 self.git_ui.last_error = Some(err.clone());
-                self.push_toast(translate_git_error(&err, lang), ToastKind::Error);
+                if self.git_ui.silent_git_cycle {
+                    self.git_ui.silent_git_cycle = false;
+                } else {
+                    self.push_toast(translate_git_error(&err, lang), ToastKind::Error);
+                }
                 self.refresh_git_status_after_mutation(ctx);
             }
             GitJobEvent::Stash(Ok(out)) => {

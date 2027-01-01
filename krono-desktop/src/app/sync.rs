@@ -643,6 +643,9 @@ impl KronoApp {
         };
         self.settings_ui.test_feedback = Some((true, msg.clone()));
         self.push_toast(msg, kind);
+        // Keep the local git repository up to date after a successful sync:
+        // silent fetch + pull --rebase (no git toasts, only the sync one).
+        self.git_after_sync_silent_cycle(ctx);
     }
 
     pub(super) fn refresh_last_sync_metadata(
