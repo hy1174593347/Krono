@@ -447,6 +447,7 @@ pub fn next_vocab_id(doc: &EnglishVocabDoc) -> String {
     format!("v_{}", max_num + 1)
 }
 
+#[allow(clippy::too_many_arguments)]
 pub fn add_entry_if_new(
     doc: &mut EnglishVocabDoc,
     en: &str,

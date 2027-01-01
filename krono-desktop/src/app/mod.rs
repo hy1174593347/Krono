@@ -102,6 +102,10 @@ pub(crate) enum BaselineSha<'a> {
     Unknown,
 }
 
+/// Viewport geometry snapshot handed to `track_window_geometry`:
+/// `(inner_size, maximized)` from eframe's `ViewportInfo`.
+type WindowGeometryViewport = (Option<([f32; 2], [f32; 2])>, Option<bool>);
+
 impl FlushOutcome {
     pub(crate) fn is_ok(&self) -> bool {
         self.failures.is_empty()
@@ -468,9 +472,7 @@ impl KronoApp {
         // sync engine maps the subdirectory prefix automatically.
         let mut auto_linked_repo: Option<String> = None;
         if !is_shot_mode && config.github_repo.trim().is_empty() {
-            if let Some(ctx) =
-                crate::sync::git_local::detect_local_git_context(&config.vault_dir)
-            {
+            if let Some(ctx) = crate::sync::git_local::detect_local_git_context(&config.vault_dir) {
                 if !ctx.remote_url.is_empty() {
                     config.github_repo = ctx.remote_url.clone();
                     if let Some(branch) = ctx.branch.filter(|b| !b.trim().is_empty()) {
@@ -732,7 +734,10 @@ impl KronoApp {
         }
         if let Some(repo) = auto_linked_repo {
             let s = strings(app.config.language);
-            app.push_toast(s.toast_git_auto_linked.replace("{}", repo.as_str()), ToastKind::Info);
+            app.push_toast(
+                s.toast_git_auto_linked.replace("{}", repo.as_str()),
+                ToastKind::Info,
+            );
         }
         match app.config.startup_mode {
             crate::config::StartupMode::EmptyScreen => {
@@ -1256,10 +1261,7 @@ impl KronoApp {
 
     /// Track the current window geometry; persist to config when the window
     /// loses focus or on exit so the next launch reuses it.
-    fn track_window_geometry(
-        &mut self,
-        vp: (Option<([f32; 2], [f32; 2])>, Option<bool>),
-    ) {
+    fn track_window_geometry(&mut self, vp: WindowGeometryViewport) {
         let Some((size, pos)) = vp.0 else {
             return;
         };
@@ -1855,7 +1857,7 @@ mod tests {
                 index,
                 watcher,
                 sync_worker: SyncWorker::new(),
-            git_ui: Default::default(),
+                git_ui: Default::default(),
                 index_refresh_worker: index_refresh::IndexRefreshWorker::new(ctx.clone()),
                 vault: VaultCaches::default(),
                 note: ActiveNoteState::default(),

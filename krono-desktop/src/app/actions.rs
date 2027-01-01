@@ -282,16 +282,14 @@ impl KronoApp {
                 self.config.language = self.config.language.toggle();
                 let _ = self.config.save();
                 if self.active_collection.path.is_some() {
-                    let mut localized = self.active_collection.doc
-                        .localize_media_library_in_place(
-                            self.config.language == Lang::Ru,
-                            self.config.language == Lang::Zh,
-                        );
-                    localized |= self.active_collection.doc
-                        .localize_board_defaults_in_place(
-                            self.config.language == Lang::Ru,
-                            self.config.language == Lang::Zh,
-                        );
+                    let mut localized = self.active_collection.doc.localize_media_library_in_place(
+                        self.config.language == Lang::Ru,
+                        self.config.language == Lang::Zh,
+                    );
+                    localized |= self.active_collection.doc.localize_board_defaults_in_place(
+                        self.config.language == Lang::Ru,
+                        self.config.language == Lang::Zh,
+                    );
                     if localized {
                         self.save_current_collection();
                     }
@@ -352,13 +350,12 @@ impl KronoApp {
                         }
                         _ => true,
                     };
-                    self.view_mode = if self.previous_view_mode == ViewMode::Settings
-                        || !back_visible
-                    {
-                        ViewMode::Editor
-                    } else {
-                        self.previous_view_mode
-                    };
+                    self.view_mode =
+                        if self.previous_view_mode == ViewMode::Settings || !back_visible {
+                            ViewMode::Editor
+                        } else {
+                            self.previous_view_mode
+                        };
                 }
             }
             ShellAction::ToastInfo(msg) => {
@@ -426,16 +423,14 @@ impl KronoApp {
                 self.set_target_palette(ctx, false);
                 let _ = self.config.save();
                 if self.active_collection.path.is_some() {
-                    let mut localized = self.active_collection.doc
-                        .localize_media_library_in_place(
-                            self.config.language == Lang::Ru,
-                            self.config.language == Lang::Zh,
-                        );
-                    localized |= self.active_collection.doc
-                        .localize_board_defaults_in_place(
-                            self.config.language == Lang::Ru,
-                            self.config.language == Lang::Zh,
-                        );
+                    let mut localized = self.active_collection.doc.localize_media_library_in_place(
+                        self.config.language == Lang::Ru,
+                        self.config.language == Lang::Zh,
+                    );
+                    localized |= self.active_collection.doc.localize_board_defaults_in_place(
+                        self.config.language == Lang::Ru,
+                        self.config.language == Lang::Zh,
+                    );
                     if localized {
                         self.save_current_collection();
                     }

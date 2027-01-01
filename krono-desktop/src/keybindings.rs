@@ -912,14 +912,18 @@ impl FixedShortcut {
             Self::Undo => ("Отменить", "Undo", "撤销"),
             Self::Redo | Self::RedoShift => ("Повторить", "Redo", "重做"),
             Self::SmartCleanup => ("Умная очистка", "Smart cleanup", "智能清理"),
-            Self::CleanPaste => ("Вставка с очисткой HTML", "Clean HTML paste", "粘贴并清除 HTML 格式"),
-            Self::Today => ("Вставить сегодняшнюю дату", "Insert today's date", "插入今天日期"),
-            Self::Task => ("Список задач", "Task list", "任务列表"),
-            Self::DuplicateLine => (
-                "Дублировать строку",
-                "Duplicate line",
-                "复制一行",
+            Self::CleanPaste => (
+                "Вставка с очисткой HTML",
+                "Clean HTML paste",
+                "粘贴并清除 HTML 格式",
             ),
+            Self::Today => (
+                "Вставить сегодняшнюю дату",
+                "Insert today's date",
+                "插入今天日期",
+            ),
+            Self::Task => ("Список задач", "Task list", "任务列表"),
+            Self::DuplicateLine => ("Дублировать строку", "Duplicate line", "复制一行"),
             Self::InsertToc => (
                 "Вставить/обновить оглавление",
                 "Insert / update TOC",

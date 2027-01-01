@@ -112,10 +112,7 @@ pub(super) fn entry_matches_filter(entry: TreeEntry<'_>, filter: PagesKindFilter
     }
 }
 
-pub(super) fn classify_space_root(
-    top_seg: &str,
-    modules: &SidebarModulesState,
-) -> Option<bool> {
+pub(super) fn classify_space_root(top_seg: &str, modules: &SidebarModulesState) -> Option<bool> {
     use super::tree::normalize_folder_key;
     let root = normalize_folder_key(top_seg);
     let root = root.as_str();
@@ -154,4 +151,3 @@ pub(super) fn classify_space_root(
     };
     is_language_root.then_some(modules.show_block && modules.show_english)
 }
-

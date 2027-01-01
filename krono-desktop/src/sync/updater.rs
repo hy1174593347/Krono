@@ -524,9 +524,7 @@ pub(crate) fn verify_release_provenance(
             Lang::En => {
                 "Build has no release signing key configured — automatic install blocked.".into()
             }
-            Lang::Zh => {
-                "构建版本未配置发布签名密钥 — 自动安装已锁定。".into()
-            }
+            Lang::Zh => "构建版本未配置发布签名密钥 — 自动安装已锁定。".into(),
         });
     }
 

@@ -670,10 +670,8 @@ impl KronoApp {
             // sides (remote takes the path, local becomes a copy).
             choices.insert(path.clone(), ConflictSide::Both);
         }
-        self.sync_ui.conflict_dialog = Some(crate::ui::dialogs::SyncConflictDialogState {
-            paths,
-            choices,
-        });
+        self.sync_ui.conflict_dialog =
+            Some(crate::ui::dialogs::SyncConflictDialogState { paths, choices });
     }
 
     /// User confirmed the conflict dialog: store the decisions and re-run the
@@ -681,7 +679,7 @@ impl KronoApp {
     pub(super) fn apply_sync_conflict_resolutions(&mut self, ctx: &egui::Context) {
         if let Some(dialog) = self.sync_ui.conflict_dialog.take() {
             self.sync_ui.conflict_resolutions = dialog.choices;
-            let _ = self.trigger_sync(ctx);
+            self.trigger_sync(ctx);
         }
     }
 

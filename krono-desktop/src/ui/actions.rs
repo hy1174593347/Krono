@@ -219,36 +219,64 @@ pub enum VaultAction {
 #[derive(Clone, Debug)]
 pub enum SyncAction {
     SyncNow,
-    GitCommit { push: bool },
+    GitCommit {
+        push: bool,
+    },
     GitRefresh,
     GitPull,
     GitPush,
     GitFetch,
     GitStash,
     GitStashesLoad,
-    GitStashApply { index: usize, pop: bool },
-    GitStashDrop { index: usize },
+    GitStashApply {
+        index: usize,
+        pop: bool,
+    },
+    GitStashDrop {
+        index: usize,
+    },
     GitBranchesLoad,
-    GitCheckout { branch: String },
-    GitDeleteBranch { branch: String },
+    GitCheckout {
+        branch: String,
+    },
+    GitDeleteBranch {
+        branch: String,
+    },
     GitCreateBranch,
     GitTagsLoad,
     GitRemotesLoad,
     GitWorktreesLoad,
     GitLogLoad,
     /// winc parity: pull from a chosen remote/branch.
-    GitPullFrom { remote: String, branch: String },
+    GitPullFrom {
+        remote: String,
+        branch: String,
+    },
     /// winc parity: push the current branch to a chosen remote.
-    GitPushTo { remote: String, branch: String },
+    GitPushTo {
+        remote: String,
+        branch: String,
+    },
     /// winc parity: fetch from one remote.
-    GitFetchRemote { remote: String },
+    GitFetchRemote {
+        remote: String,
+    },
     /// winc parity: add a remote (name + url).
-    GitRemoteAdd { name: String, url: String },
+    GitRemoteAdd {
+        name: String,
+        url: String,
+    },
     /// winc parity: remove a remote by name.
-    GitRemoteRemove { name: String },
+    GitRemoteRemove {
+        name: String,
+    },
     /// winc parity: discard checked (or all) changes.
-    GitDiscard { all: bool },
-    GitRevertFiles { paths: Vec<String> },
+    GitDiscard {
+        all: bool,
+    },
+    GitRevertFiles {
+        paths: Vec<String>,
+    },
     TestGitHubConnection,
     SaveGitHubToken,
     DeleteGitHubToken,
@@ -257,8 +285,14 @@ pub enum SyncAction {
     CheckForUpdates,
     InstallUpdate,
     LoadNoteHistory(String),
-    SelectHistoryVersion { path: String, sha: String },
-    RestoreHistoryVersion { path: String, content: String },
+    SelectHistoryVersion {
+        path: String,
+        sha: String,
+    },
+    RestoreHistoryVersion {
+        path: String,
+        content: String,
+    },
 }
 
 #[derive(Clone, Debug)]

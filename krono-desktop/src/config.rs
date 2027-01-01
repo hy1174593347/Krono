@@ -529,16 +529,12 @@ impl AppConfig {
 
     pub fn localized_study_language(&self) -> String {
         let cur = self.effective_study_language();
-        if let Some((_, ru, en, zh)) =
-            STUDY_LANGUAGE_PRESETS
-                .iter()
-                .find(|(id, ru, en, zh)| {
-                    id.eq_ignore_ascii_case(cur)
-                        || ru.eq_ignore_ascii_case(cur)
-                        || en.eq_ignore_ascii_case(cur)
-                        || *zh == cur
-                })
-        {
+        if let Some((_, ru, en, zh)) = STUDY_LANGUAGE_PRESETS.iter().find(|(id, ru, en, zh)| {
+            id.eq_ignore_ascii_case(cur)
+                || ru.eq_ignore_ascii_case(cur)
+                || en.eq_ignore_ascii_case(cur)
+                || *zh == cur
+        }) {
             return match self.language {
                 Lang::Ru => (*ru).to_string(),
                 Lang::En => (*en).to_string(),

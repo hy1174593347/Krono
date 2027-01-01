@@ -7,9 +7,8 @@ fn space_roots_follow_modules_and_folder_preference() {
         search::classify_space_root,
         tree::{build_flat_sidebar_tree, FlatSidebarRow},
     };
-    let is_system_root_folder = |name: &str, m: &SidebarModulesState| {
-        classify_space_root(name, m).unwrap_or(false)
-    };
+    let is_system_root_folder =
+        |name: &str, m: &SidebarModulesState| classify_space_root(name, m).unwrap_or(false);
     use crate::ui::{PagesKindFilter, PagesSortOrder, SidebarModulesState, TagFilterMode};
     let mut modules = SidebarModulesState {
         show_block: true,

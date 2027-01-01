@@ -665,25 +665,17 @@ pub fn render_custom_board(
                                             drag_id,
                                             Sense::click_and_drag(),
                                         );
-                                        let over_quick_btn = btn_rects.is_some_and(
-                                            |(c, u, d)| {
-                                                ui.rect_contains_pointer(c.unwrap_or(Rect::ZERO))
-                                                    || u.is_some_and(|r| {
-                                                        ui.rect_contains_pointer(r)
-                                                    })
-                                                    || d.is_some_and(|r| {
-                                                        ui.rect_contains_pointer(r)
-                                                    })
-                                            },
-                                        );
+                                        let over_quick_btn = btn_rects.is_some_and(|(c, u, d)| {
+                                            ui.rect_contains_pointer(c.unwrap_or(Rect::ZERO))
+                                                || u.is_some_and(|r| ui.rect_contains_pointer(r))
+                                                || d.is_some_and(|r| ui.rect_contains_pointer(r))
+                                        });
                                         if card_resp.hovered() {
-                                            card_resp.clone().on_hover_cursor(
-                                                if over_quick_btn {
-                                                    CursorIcon::PointingHand
-                                                } else {
-                                                    CursorIcon::Grab
-                                                },
-                                            );
+                                            card_resp.clone().on_hover_cursor(if over_quick_btn {
+                                                CursorIcon::PointingHand
+                                            } else {
+                                                CursorIcon::Grab
+                                            });
                                         }
                                         if card_resp.is_pointer_button_down_on()
                                             && ui.input(|i| i.pointer.primary_pressed())
@@ -706,31 +698,24 @@ pub fn render_custom_board(
                                             let mut handled = false;
                                             if let Some(pt) = pt {
                                                 if let Some((c_rect, u_rect, d_rect)) = btn_rects {
-                                                    if c_rect
-                                                        .is_some_and(|r| r.contains(pt))
-                                                    {
-                                                        convert_record_id =
-                                                            Some(rec.id.clone());
+                                                    if c_rect.is_some_and(|r| r.contains(pt)) {
+                                                        convert_record_id = Some(rec.id.clone());
                                                         handled = true;
-                                                    } else if u_rect.is_some_and(|r| {
-                                                        r.contains(pt)
-                                                    }) {
+                                                    } else if u_rect.is_some_and(|r| r.contains(pt))
+                                                    {
                                                         pending_reorder =
                                                             Some((rec.id.clone(), -1));
                                                         handled = true;
-                                                    } else if d_rect.is_some_and(|r| {
-                                                        r.contains(pt)
-                                                    }) {
-                                                        pending_reorder =
-                                                            Some((rec.id.clone(), 1));
+                                                    } else if d_rect.is_some_and(|r| r.contains(pt))
+                                                    {
+                                                        pending_reorder = Some((rec.id.clone(), 1));
                                                         handled = true;
                                                     }
                                                 }
                                             }
                                             if !handled {
                                                 state.modal_new_tag.clear();
-                                                state.editing_record_id =
-                                                    Some(rec.id.clone());
+                                                state.editing_record_id = Some(rec.id.clone());
                                             }
                                         }
                                         card_resp.context_menu(|ui| {
@@ -1342,10 +1327,7 @@ fn paint_custom_card(
             );
             rx -= 2.0;
 
-            for &(enabled, lbl, is_down) in &[
-                (has_down, "↓", true),
-                (has_up, "↑", false),
-            ] {
+            for &(enabled, lbl, is_down) in &[(has_down, "↓", true), (has_up, "↑", false)] {
                 if !enabled {
                     continue;
                 }

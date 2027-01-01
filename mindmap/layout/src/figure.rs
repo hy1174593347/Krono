@@ -572,7 +572,8 @@ fn hatch(face: &[P], pattern: FillPattern) -> Vec<Vec<P>> {
             let mut cuts: Vec<f32> = (0..turned.len())
                 .filter_map(|i| {
                     let (a, b) = (turned[i], turned[(i + 1) % turned.len()]);
-                    ((a.1 <= y) != (b.1 <= y)).then(|| a.0 + (b.0 - a.0) * (y - a.1) / (b.1 - a.1))
+                    ((a.1 <= y) != (b.1 <= y))
+                        .then_some(a.0 + (b.0 - a.0) * (y - a.1) / (b.1 - a.1))
                 })
                 .collect();
             cuts.sort_by(f32::total_cmp);

@@ -395,9 +395,7 @@ pub fn render_markdown_editor_chunk_ex(
     let mut did_dup_line = false;
     if !did_undo_redo && dup_line {
         let (sel_a, sel_b) = raw_state_selection_range(ui, editor_id, body);
-        if let Some((next_body, new_a, new_b)) =
-            duplicate_selected_lines(body, sel_a, sel_b)
-        {
+        if let Some((next_body, new_a, new_b)) = duplicate_selected_lines(body, sel_a, sel_b) {
             undo_hist.checkpoint(body, sel_a);
             *body = next_body;
             undo_hist.sync_after_mutation(body, new_a);
@@ -769,8 +767,7 @@ pub fn render_markdown_editor_chunk_ex(
                     .unwrap_or(body.len());
                 let prefix_len = {
                     let line = &body[line_start..line_end];
-                    wys_block_prefix_len(line)
-                        .map(|pl| pl.min(line_end - line_start))
+                    wys_block_prefix_len(line).map(|pl| pl.min(line_end - line_start))
                 };
                 if let Some(pl) = prefix_len {
                     let prefix_end = line_start + pl;
@@ -786,8 +783,8 @@ pub fn render_markdown_editor_chunk_ex(
                         let new_caret = caret - deleted_chars;
                         undo_hist.checkpoint(body, caret);
                         body.replace_range(line_start..caret_byte, "");
-                        let mut st = egui::TextEdit::load_state(ui.ctx(), editor_id)
-                            .unwrap_or_default();
+                        let mut st =
+                            egui::TextEdit::load_state(ui.ctx(), editor_id).unwrap_or_default();
                         st.cursor.set_char_range(Some(egui::text::CCursorRange::one(
                             egui::text::CCursor::new(new_caret),
                         )));
@@ -824,7 +821,11 @@ pub fn render_markdown_editor_chunk_ex(
     // means switching 源码/阅读 can never serve a galley that was laid out
     // with the other mode's syntax hiding, which previously produced a
     // one-frame jump between views.
-    let galley_cache_id = editor_id.with(if prefs.md_wysiwyg { "editor_galley_cache_wys" } else { "editor_galley_cache_src" });
+    let galley_cache_id = editor_id.with(if prefs.md_wysiwyg {
+        "editor_galley_cache_wys"
+    } else {
+        "editor_galley_cache_src"
+    });
     // WYSIWYG reading view: hide every markdown syntax marker; the source
     // view shows them all. The mode is part of the galley cache key.
     let wys = if prefs.md_wysiwyg {
@@ -901,29 +902,29 @@ pub fn render_markdown_editor_chunk_ex(
             }
 
             if !blocks.is_empty() && !galley.rows.is_empty() {
-                let ranges: Vec<(usize, usize)> =
-                    blocks.iter().map(|(_, a, b)| (*a, *b)).collect();
+                let ranges: Vec<(usize, usize)> = blocks.iter().map(|(_, a, b)| (*a, *b)).collect();
                 let spans = super::code_block_row_spans(&galley, &ranges);
                 let s = strings(lang);
                 // "Copied" feedback state for the copy buttons.
-                let copied_state = ui
-                    .data(|d| d.get_temp::<(usize, Instant)>(editor_id.with("wys_copied")));
-                let copied_active =
-                    copied_state.map(|(_, t)| t.elapsed().as_secs_f32() < 1.2).unwrap_or(false);
+                let copied_state =
+                    ui.data(|d| d.get_temp::<(usize, Instant)>(editor_id.with("wys_copied")));
+                let copied_active = copied_state
+                    .map(|(_, t)| t.elapsed().as_secs_f32() < 1.2)
+                    .unwrap_or(false);
                 if copied_active {
                     ui.ctx().request_repaint();
                 }
-                for (bi, ((block_lang, a, b), span)) in
-                    blocks.iter().zip(spans.iter()).enumerate()
+                for (bi, ((block_lang, a, b), span)) in blocks.iter().zip(spans.iter()).enumerate()
                 {
                     let Some((ra, rb)) = *span else { continue };
                     // The opening fence row is the row right above the first
                     // content row; it hosts the card header strip.
-                    let Some(fence_row) = ra.checked_sub(1) else { continue };
+                    let Some(fence_row) = ra.checked_sub(1) else {
+                        continue;
+                    };
                     let head_top = galley_top + galley.rows[fence_row].pos.y;
                     let head_bot = head_top + galley.rows[fence_row].row.size.y;
-                    let row_bot = galley_top + galley.rows[rb].pos.y
-                        + galley.rows[rb].row.size.y;
+                    let row_bot = galley_top + galley.rows[rb].pos.y + galley.rows[rb].row.size.y;
                     // The preview keeps a 14 px inner margin around the code
                     // text. Instead of indenting the text (which would change
                     // every caret column), widen the card 14 px on each side
@@ -961,12 +962,15 @@ pub fn render_markdown_editor_chunk_ex(
                         p.text_muted,
                     );
 
-                    let is_copied = copied_active
-                        && copied_state.map(|(i, _)| i == bi).unwrap_or(false);
+                    let is_copied =
+                        copied_active && copied_state.map(|(i, _)| i == bi).unwrap_or(false);
                     let btn_txt = if is_copied { s.copied_btn } else { s.copy_btn };
-                    let fg = if is_copied { p.success } else { p.text_secondary };
-                    let tg =
-                        painter.layout_no_wrap(btn_txt.to_string(), font_medium(11.5), fg);
+                    let fg = if is_copied {
+                        p.success
+                    } else {
+                        p.text_secondary
+                    };
+                    let tg = painter.layout_no_wrap(btn_txt.to_string(), font_medium(11.5), fg);
                     let bw = tg.size().x + 32.0;
                     let brect = egui::Rect::from_min_max(
                         pos2(card.right() - 14.0 - bw, hy - 11.0),
@@ -975,21 +979,15 @@ pub fn render_markdown_editor_chunk_ex(
                     if ui.rect_contains_pointer(brect) {
                         painter.rect_filled(brect, CornerRadius::same(5), p.bg_hover);
                     }
-                    let ir = Rect::from_center_size(
-                        pos2(brect.left() + 11.0, hy),
-                        vec2(12.0, 12.0),
-                    );
+                    let ir =
+                        Rect::from_center_size(pos2(brect.left() + 11.0, hy), vec2(12.0, 12.0));
                     draw_icon(
                         painter,
                         ir,
                         if is_copied { Icon::Check } else { Icon::Copy },
                         fg,
                     );
-                    painter.galley(
-                        pos2(brect.left() + 20.0, hy - tg.size().y * 0.5),
-                        tg,
-                        fg,
-                    );
+                    painter.galley(pos2(brect.left() + 20.0, hy - tg.size().y * 0.5), tg, fg);
 
                     // The code text itself for the copy action.
                     let chars: Vec<char> = body.chars().collect();
@@ -2272,11 +2270,7 @@ pub fn render_markdown_editor_chunk_ex(
             .order(egui::Order::Foreground)
             .anchor(egui::Align2::CENTER_TOP, [0.0, 96.0])
             .show(ui.ctx(), |ui| {
-                let stroke_col = if gp.error {
-                    p.danger
-                } else {
-                    p.border_subtle
-                };
+                let stroke_col = if gp.error { p.danger } else { p.border_subtle };
                 egui::Frame::NONE
                     .fill(p.bg_elevated)
                     .stroke(Stroke::new(1.0, stroke_col))
@@ -2333,9 +2327,7 @@ pub fn render_markdown_editor_chunk_ex(
                         egui::text::CCursor::new(idx.min(body.chars().count())),
                     )));
                     st.store(ui.ctx(), editor_id);
-                    ui.data_mut(|d| {
-                        d.insert_temp(editor_id.with("scroll_to_caret"), true)
-                    });
+                    ui.data_mut(|d| d.insert_temp(editor_id.with("scroll_to_caret"), true));
                     ui.memory_mut(|m| m.request_focus(editor_id));
                     changed = true;
                 }

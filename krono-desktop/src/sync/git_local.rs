@@ -87,10 +87,8 @@ pub fn find_git_root(dir: &Path) -> Option<std::path::PathBuf> {
         if current.join(".git").exists() {
             return Some(current.to_path_buf());
         }
-        match current.parent() {
-            Some(p) => current = p,
-            None => return None,
-        }
+        let parent = current.parent()?;
+        current = parent;
     }
 }
 
@@ -176,7 +174,10 @@ fn output_console() -> &'static Mutex<Vec<String>> {
 }
 
 pub fn console_lines() -> Vec<String> {
-    output_console().lock().map(|v| v.clone()).unwrap_or_default()
+    output_console()
+        .lock()
+        .map(|v| v.clone())
+        .unwrap_or_default()
 }
 
 pub fn clear_console() {
@@ -373,12 +374,11 @@ pub fn collect_status(work_dir: &Path) -> Result<GitRepoStatus, String> {
         }
         // Filter/rewrite untracked files outside the vault directory.
         if codes == "??" {
-            match &prefix {
-                Some(pref) => match path.strip_prefix(pref.as_str()) {
+            if let Some(pref) = &prefix {
+                match path.strip_prefix(pref.as_str()) {
                     Some(rest) if !rest.is_empty() => path = rest.to_string(),
                     _ => continue,
-                },
-                None => {}
+                }
             }
         }
         let change = GitChange {
@@ -392,10 +392,13 @@ pub fn collect_status(work_dir: &Path) -> Result<GitRepoStatus, String> {
             changes.push(change);
         }
     }
-    changes.sort_by(|a, b| a.path.to_lowercase().cmp(&b.path.to_lowercase()));
-    untracked.sort_by(|a, b| a.path.to_lowercase().cmp(&b.path.to_lowercase()));
-    let numstat = run_git(work_dir, &["-c", "core.quotepath=false", "diff", "--numstat", "HEAD"])
-        .unwrap_or_default();
+    changes.sort_by_key(|c| c.path.to_lowercase());
+    untracked.sort_by_key(|c| c.path.to_lowercase());
+    let numstat = run_git(
+        work_dir,
+        &["-c", "core.quotepath=false", "diff", "--numstat", "HEAD"],
+    )
+    .unwrap_or_default();
     let mut stat_map: HashMap<String, (usize, usize)> = HashMap::new();
     for line in numstat.lines() {
         let mut cols = line.split('\t');
@@ -545,7 +548,10 @@ pub fn list_branches(work_dir: &Path) -> Result<Vec<BranchInfo>, String> {
             let mut cols = line.split('\t');
             let name = cols.next()?.trim().to_string();
             let head = cols.next().unwrap_or("").trim() == "*";
-            Some(BranchInfo { name, current: head })
+            Some(BranchInfo {
+                name,
+                current: head,
+            })
         })
         .collect())
 }
@@ -608,7 +614,6 @@ pub fn auto_sync_cycle(work_dir: &Path, message: &str) -> Result<(usize, String,
     };
     Ok((committed, pull, push_out))
 }
-
 
 /// winc menu parity: pull from a specific remote/branch (merge, like winc's
 /// "Pull from…" dialog default action).
@@ -1076,7 +1081,10 @@ mod local_context_tests {
         std::fs::create_dir_all(vault.join(".github")).unwrap();
 
         // The vault itself has `.github` -> it is its own repo root.
-        assert_eq!(find_repo_marker_root(&vault).as_deref(), Some(vault.as_path()));
+        assert_eq!(
+            find_repo_marker_root(&vault).as_deref(),
+            Some(vault.as_path())
+        );
 
         // An ancestor with `.git` wins over nothing; nothing above -> None.
         let dir2 = std::env::temp_dir().join(format!("krono_marker_root2_{}", std::process::id()));

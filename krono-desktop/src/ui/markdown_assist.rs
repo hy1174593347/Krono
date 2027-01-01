@@ -3,9 +3,7 @@ use crate::i18n::Lang;
 use crate::ui::icons::{draw_icon, Icon};
 use crate::ui::motion::{anim_bool_eased, with_alpha};
 use crate::ui::theme::{font_medium, font_mono, ThemePalette};
-use eframe::egui::{
-    self, pos2, vec2, Color32, CornerRadius, Margin, Pos2, Rect, Sense, Stroke,
-};
+use eframe::egui::{self, pos2, vec2, Color32, CornerRadius, Margin, Pos2, Rect, Sense, Stroke};
 use krono_core::note::NoteMeta;
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -758,20 +756,21 @@ pub fn render_assist_popup(
     // earlier frame) inside the popup: `any_click` fires exactly on the
     // release frame, and the press frame itself had no released event yet.
     let click_in_popup = ctx.input(|i| {
-        i.pointer.any_click()
-            && pointer_pos.is_some_and(|pos| judge_rect.contains(pos))
+        i.pointer.any_click() && pointer_pos.is_some_and(|pos| judge_rect.contains(pos))
     });
     if click_in_popup {
         if let Some(pos) = pointer_pos {
             if let Some(idx) = prev_row_rects.iter().position(|r| r.contains(pos)) {
                 result = match trigger {
-                    AssistTrigger::Slash { .. } => {
-                        slash_items.get(idx).map(|c| AssistPopupAction::AcceptSlash(c.clone()))
-                    }
+                    AssistTrigger::Slash { .. } => slash_items
+                        .get(idx)
+                        .map(|c| AssistPopupAction::AcceptSlash(c.clone())),
                     AssistTrigger::WikiLink { .. } => {
-                        note_items.get(idx).map(|n| AssistPopupAction::AcceptWikiLink {
-                            target_title: n.title.clone(),
-                        })
+                        note_items
+                            .get(idx)
+                            .map(|n| AssistPopupAction::AcceptWikiLink {
+                                target_title: n.title.clone(),
+                            })
                     }
                 };
             }
@@ -844,7 +843,15 @@ pub fn render_assist_popup(
                                         if hov_here {
                                             *selected_idx = idx;
                                         }
-                                        paint_popup_row_bg(ctx, ui, p, rect, &resp, is_sel || hov_here, idx);
+                                        paint_popup_row_bg(
+                                            ctx,
+                                            ui,
+                                            p,
+                                            rect,
+                                            &resp,
+                                            is_sel || hov_here,
+                                            idx,
+                                        );
                                         draw_icon(
                                             ui.painter(),
                                             Rect::from_center_size(
@@ -902,14 +909,12 @@ pub fn render_assist_popup(
                                             resp.scroll_to_me(None);
                                         }
                                         let clicked_here = click_in_popup
-                                            && prev_row_rects
-                                                .get(idx)
-                                                .is_some_and(|r| {
-                                                    r.contains(
-                                                        ctx.input(|i| i.pointer.interact_pos())
-                                                            .unwrap_or_default(),
-                                                    )
-                                                });
+                                            && prev_row_rects.get(idx).is_some_and(|r| {
+                                                r.contains(
+                                                    ctx.input(|i| i.pointer.interact_pos())
+                                                        .unwrap_or_default(),
+                                                )
+                                            });
                                         if (accept_now && is_sel) || clicked_here {
                                             result =
                                                 Some(AssistPopupAction::AcceptSlash(cmd.clone()));
@@ -931,7 +936,15 @@ pub fn render_assist_popup(
                                         if hov_here {
                                             *selected_idx = idx;
                                         }
-                                        paint_popup_row_bg(ctx, ui, p, rect, &resp, is_sel || hov_here, idx);
+                                        paint_popup_row_bg(
+                                            ctx,
+                                            ui,
+                                            p,
+                                            rect,
+                                            &resp,
+                                            is_sel || hov_here,
+                                            idx,
+                                        );
                                         draw_icon(
                                             ui.painter(),
                                             Rect::from_center_size(
@@ -999,14 +1012,12 @@ pub fn render_assist_popup(
                                             resp.scroll_to_me(None);
                                         }
                                         let clicked_here = click_in_popup
-                                            && prev_row_rects
-                                                .get(idx)
-                                                .is_some_and(|r| {
-                                                    r.contains(
-                                                        ctx.input(|i| i.pointer.interact_pos())
-                                                            .unwrap_or_default(),
-                                                    )
-                                                });
+                                            && prev_row_rects.get(idx).is_some_and(|r| {
+                                                r.contains(
+                                                    ctx.input(|i| i.pointer.interact_pos())
+                                                        .unwrap_or_default(),
+                                                )
+                                            });
                                         if (accept_now && is_sel) || clicked_here {
                                             result = Some(AssistPopupAction::AcceptWikiLink {
                                                 target_title: note.title.clone(),

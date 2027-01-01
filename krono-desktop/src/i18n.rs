@@ -4513,17 +4513,17 @@ mod tests {
                         e.chars().any(|c| c.is_ascii_alphabetic()),
                         "missing English: {key}"
                     );
-                    assert!(
-                        !z.trim().is_empty(),
-                        "empty Chinese: {key}"
-                    );
+                    assert!(!z.trim().is_empty(), "empty Chinese: {key}");
                 }
                 continue;
             }
             let r = value.as_str().unwrap().trim();
             let e = en[key].as_str().unwrap().trim();
             let z = zh[key].as_str().unwrap().trim();
-            assert!(!r.is_empty() && !e.is_empty() && !z.is_empty(), "empty translation: {key}");
+            assert!(
+                !r.is_empty() && !e.is_empty() && !z.is_empty(),
+                "empty translation: {key}"
+            );
             // Preset names, GitHub examples and film/English notation are shared.
             if matches!(
                 key.as_str(),
@@ -4616,7 +4616,11 @@ mod tests {
                 en.toast_sync_db_read_failed,
                 zh.toast_sync_db_read_failed,
             ),
-            (ru.toast_details_hint, en.toast_details_hint, zh.toast_details_hint),
+            (
+                ru.toast_details_hint,
+                en.toast_details_hint,
+                zh.toast_details_hint,
+            ),
         ] {
             assert!(!ru.trim().is_empty());
             assert!(!en.trim().is_empty());

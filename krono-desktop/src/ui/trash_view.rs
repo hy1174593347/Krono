@@ -24,8 +24,7 @@ fn scan_trash(dir: &Path, rel_prefix: &str, depth: usize) -> Vec<TrashNode> {
     entries.sort_by(|a, b| {
         let da = b.is_dir();
         let db = a.is_dir();
-        da.cmp(&db)
-            .then_with(|| a.file_name().cmp(&b.file_name()))
+        da.cmp(&db).then_with(|| a.file_name().cmp(&b.file_name()))
     });
     for path in entries {
         let name = path
@@ -143,7 +142,7 @@ pub fn render_trash_view(
     egui::ScrollArea::vertical()
         .auto_shrink([false, false])
         .show(ui, |ui| {
-            render_trash_nodes(ui, ctx, p, lang, &nodes, actions);
+            render_trash_nodes(ui, ctx, p, &nodes, actions);
         });
 
     draw_trash_menu(ctx, p, lang, actions);
@@ -153,7 +152,6 @@ fn render_trash_nodes(
     ui: &mut Ui,
     ctx: &egui::Context,
     p: &ThemePalette,
-    lang: Lang,
     nodes: &[TrashNode],
     actions: &mut Vec<UiAction>,
 ) {
@@ -192,20 +190,16 @@ fn render_trash_nodes(
             draw_icon(
                 ui.painter(),
                 icon_rect,
-                if open {
-                    Icon::FolderOpen
-                } else {
-                    Icon::Folder
-                },
+                if open { Icon::FolderOpen } else { Icon::Folder },
                 if hovered {
                     p.text_primary
                 } else {
                     p.text_secondary
                 },
             );
-            let g = ui
-                .painter()
-                .layout_no_wrap(node.name.clone(), font_medium(12.5), p.text_primary);
+            let g =
+                ui.painter()
+                    .layout_no_wrap(node.name.clone(), font_medium(12.5), p.text_primary);
             ui.painter().galley(
                 pos2(rect.left() + 40.0, rect.center().y - g.size().y * 0.5),
                 g,
@@ -224,7 +218,7 @@ fn render_trash_nodes(
             }
             if open {
                 ui.indent(("trash_indent", &node.rel), |ui| {
-                    render_trash_nodes(ui, ctx, p, lang, &node.children, actions);
+                    render_trash_nodes(ui, ctx, p, &node.children, actions);
                 });
             }
         } else {
@@ -322,12 +316,7 @@ fn open_trash_menu(ctx: &egui::Context, rel: &str) {
 /// Draws the right-click popup (Restore / Delete permanently) plus a
 /// background click-catcher that closes it. Persisted across frames via
 /// temp data; rows call `open_trash_menu` on secondary click.
-fn draw_trash_menu(
-    ctx: &egui::Context,
-    p: &ThemePalette,
-    lang: Lang,
-    actions: &mut Vec<UiAction>,
-) {
+fn draw_trash_menu(ctx: &egui::Context, p: &ThemePalette, lang: Lang, actions: &mut Vec<UiAction>) {
     let open_id = egui::Id::unique("trash_ctx_open");
     let Some(menu) = ctx.data(|d| d.get_temp::<TrashMenuOpen>(open_id)) else {
         return;
@@ -367,9 +356,9 @@ fn draw_trash_menu(
                         ui.painter()
                             .rect_filled(r, CornerRadius::same(5), p.surface_hover(glass));
                     }
-                    let g = ui
-                        .painter()
-                        .layout_no_wrap(label.to_string(), font_medium(12.0), color);
+                    let g =
+                        ui.painter()
+                            .layout_no_wrap(label.to_string(), font_medium(12.0), color);
                     ui.painter().galley(
                         pos2(r.left() + 10.0, r.center().y - g.size().y * 0.5),
                         g,

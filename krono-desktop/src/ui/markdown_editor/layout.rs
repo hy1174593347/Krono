@@ -159,7 +159,9 @@ pub(super) fn wys_syntax_only_line(line: &str) -> bool {
         }
         let rest = trimmed[1..].trim_start();
         if rest.starts_with('[')
-            && rest.chars().all(|c| matches!(c, '[' | ']' | 'x' | 'X' | ' '))
+            && rest
+                .chars()
+                .all(|c| matches!(c, '[' | ']' | 'x' | 'X' | ' '))
         {
             return true;
         }

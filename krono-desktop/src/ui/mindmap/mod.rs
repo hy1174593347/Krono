@@ -95,8 +95,8 @@ pub fn render_mindmap_view(
             // ctx.memory 的读锁闭包里（read→write 重入会死锁），
             // 所以先用短读锁取出 focused id，再到锁外查询状态。
             let focused = ctx.memory(|m| m.focused());
-            let keep_focus = focused
-                .is_some_and(|id| egui::TextEdit::load_state(ctx, id).is_some());
+            let keep_focus =
+                focused.is_some_and(|id| egui::TextEdit::load_state(ctx, id).is_some());
             if !keep_focus && ctx.egui_wants_keyboard_input() {
                 ctx.memory_mut(|m| {
                     if let Some(focused) = m.focused() {
@@ -165,7 +165,6 @@ fn sync_host_theme(
     }
 }
 
-
 #[cfg(test)]
 mod embedded_tests {
     //! 在完整的 Krono 帧里驱动内嵌编辑器，验证迁移过来的快捷键在
@@ -215,10 +214,7 @@ mod embedded_tests {
     ) {
         let mut out = ctx.run_ui(
             egui::RawInput {
-                screen_rect: Some(Rect::from_min_size(
-                    Pos2::ZERO,
-                    Vec2::new(1400.0, 900.0),
-                )),
+                screen_rect: Some(Rect::from_min_size(Pos2::ZERO, Vec2::new(1400.0, 900.0))),
                 events,
                 ..Default::default()
             },

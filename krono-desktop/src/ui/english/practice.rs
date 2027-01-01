@@ -97,9 +97,9 @@ pub(super) fn render_practice(
                 && !state.doc.entries.is_empty()
             {
                 let exit_lbl = format!("{} ×", s.eng_free_practice_badge);
-                let exit_g = ui
-                    .painter()
-                    .layout_no_wrap(exit_lbl.clone(), font_medium(11.5), p.accent_text);
+                let exit_g =
+                    ui.painter()
+                        .layout_no_wrap(exit_lbl.clone(), font_medium(11.5), p.accent_text);
                 let exit_btn = egui::Button::new(
                     RichText::new(exit_lbl)
                         .font(font_medium(11.5))

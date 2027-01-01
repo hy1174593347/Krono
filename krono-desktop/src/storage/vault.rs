@@ -1903,7 +1903,10 @@ mod tests {
             .collect();
         assert!(rel.iter().any(|r| r.ends_with(".gitignore")), "{rel:?}");
         assert!(rel.iter().any(|r| r.ends_with("note.md")), "{rel:?}");
-        assert!(!rel.iter().any(|r| r.ends_with(".hidden_dotfile")), "{rel:?}");
+        assert!(
+            !rel.iter().any(|r| r.ends_with(".hidden_dotfile")),
+            "{rel:?}"
+        );
         let _ = fs::remove_dir_all(&dir);
     }
 

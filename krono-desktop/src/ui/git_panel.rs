@@ -68,18 +68,14 @@ fn file_icon_for(path: &str) -> Icon {
     }
 }
 
-pub fn render_git_panel(
-    ui: &mut Ui,
-    p: &ThemePalette,
-    ctx: &mut GitPanelCtx<'_>,
-) -> Vec<UiAction> {
+pub fn render_git_panel(ui: &mut Ui, p: &ThemePalette, ctx: &mut GitPanelCtx<'_>) -> Vec<UiAction> {
     let mut actions: Vec<UiAction> = Vec::new();
     let s = strings(ctx.lang);
     let ctrl_enter = ui.input(|i| i.modifiers.ctrl && i.key_pressed(egui::Key::Enter));
 
-    render_header(ui, p, ctx, &mut actions, &s);
+    render_header(ui, p, ctx, &mut actions, s);
     ui.add_space(4.0);
-    render_view_tabs(ui, p, ctx, &mut actions, &s);
+    render_view_tabs(ui, p, ctx, &mut actions, s);
 
     if let Some(err) = ctx.git_ui.last_error.as_deref() {
         ui.add_space(3.0);
@@ -145,13 +141,13 @@ pub fn render_git_panel(
         render_stashes_window(ui, p, ctx, &mut actions);
     }
     if ctx.git_ui.show_pull_from {
-        render_transfer_window(ui, p, ctx, &mut actions, &s, false);
+        render_transfer_window(ui, p, ctx, &mut actions, s, false);
     }
     if ctx.git_ui.show_push_to {
-        render_transfer_window(ui, p, ctx, &mut actions, &s, true);
+        render_transfer_window(ui, p, ctx, &mut actions, s, true);
     }
     if ctx.git_ui.show_remote_add {
-        render_remote_add_window(ui, p, ctx, &mut actions, &s);
+        render_remote_add_window(ui, p, ctx, &mut actions, s);
     }
 
     actions
@@ -181,15 +177,25 @@ fn render_view_tabs(
                 ui.spacing_mut().item_spacing.x = 2.0;
                 for &(val, lbl) in &tabs {
                     let active = ctx.git_ui.view == val;
-                    let fg = if active { p.accent_text } else { p.text_secondary };
+                    let fg = if active {
+                        p.accent_text
+                    } else {
+                        p.text_secondary
+                    };
                     // Pre-measure so hover does not resize the button.
                     let galley =
-                        ui.painter().layout_no_wrap(lbl.to_string(), font_medium(12.0), fg);
-                    let btn = egui::Button::new(RichText::new(lbl).font(font_medium(12.0)).color(fg))
-                        .fill(if active { p.accent_soft } else { Color32::TRANSPARENT })
-                        .stroke(Stroke::NONE)
-                        .corner_radius(CornerRadius::same(6))
-                        .min_size(vec2(galley.size().x + 21.0, 26.0));
+                        ui.painter()
+                            .layout_no_wrap(lbl.to_string(), font_medium(12.0), fg);
+                    let btn =
+                        egui::Button::new(RichText::new(lbl).font(font_medium(12.0)).color(fg))
+                            .fill(if active {
+                                p.accent_soft
+                            } else {
+                                Color32::TRANSPARENT
+                            })
+                            .stroke(Stroke::NONE)
+                            .corner_radius(CornerRadius::same(6))
+                            .min_size(vec2(galley.size().x + 21.0, 26.0));
                     if ui
                         .add(btn)
                         .on_hover_cursor(CursorIcon::PointingHand)
@@ -233,10 +239,7 @@ fn render_header(
         // Branch selector button: "⎇ branch  ↑N ↓N"
         let mut label = String::new();
         if let Some(st) = ctx.git_ui.status.as_ref() {
-            label.push_str(&format!(
-                "\u{e0a2} {}",
-                st.branch.as_deref().unwrap_or("—")
-            ));
+            label.push_str(&format!("\u{e0a2} {}", st.branch.as_deref().unwrap_or("—")));
             if st.ahead > 0 {
                 label.push_str(&format!("  \u{2191}{}", st.ahead));
             }
@@ -247,7 +250,9 @@ fn render_header(
             label.push_str("\u{e0a2} …");
         }
         let branch_resp = egui::Button::new(
-            egui::RichText::new(label).font(font_mono(12.0)).color(p.text_secondary),
+            egui::RichText::new(label)
+                .font(font_mono(12.0))
+                .color(p.text_secondary),
         )
         .min_size(vec2(0.0, 24.0));
         if ui.add(branch_resp).clicked() {
@@ -265,11 +270,26 @@ fn render_header(
             let btn = egui::Button::new(
                 RichText::new("\u{00b7}\u{00b7}\u{00b7}")
                     .font(font_semibold(14.0))
-                    .color(if menu_open { p.accent } else { p.text_secondary }),
+                    .color(if menu_open {
+                        p.accent
+                    } else {
+                        p.text_secondary
+                    }),
             )
             .min_size(vec2(26.0, 24.0))
-            .fill(if menu_open { p.bg_hover } else { Color32::TRANSPARENT })
-            .stroke(Stroke::new(1.0, if menu_open { p.border_subtle } else { Color32::TRANSPARENT }))
+            .fill(if menu_open {
+                p.bg_hover
+            } else {
+                Color32::TRANSPARENT
+            })
+            .stroke(Stroke::new(
+                1.0,
+                if menu_open {
+                    p.border_subtle
+                } else {
+                    Color32::TRANSPARENT
+                },
+            ))
             .corner_radius(CornerRadius::same(6));
             let btn_resp = ui.add(btn);
             if btn_resp.clicked() {
@@ -280,9 +300,7 @@ fn render_header(
             } else if ctx.git_ui.show_menu {
                 pending_menu = Some(btn_resp.rect);
             }
-            if icon_button(ui, p, Icon::Sync, s.git_refresh_btn, false).clicked()
-                && !busy_header
-            {
+            if icon_button(ui, p, Icon::Sync, s.git_refresh_btn, false).clicked() && !busy_header {
                 actions.push(SyncAction::GitRefresh.into());
             }
             if icon_button(ui, p, Icon::FileOutput, s.git_output, out_active).clicked() {
@@ -455,7 +473,12 @@ struct MenuSnap {
 
 fn menu_snap(ctx: &GitPanelCtx<'_>) -> MenuSnap {
     let (has_remote, remote, branch, ahead) = match ctx.git_ui.status.as_ref() {
-        Some(st) => (st.remote.is_some(), st.remote.clone(), st.branch.clone(), st.ahead),
+        Some(st) => (
+            st.remote.is_some(),
+            st.remote.clone(),
+            st.branch.clone(),
+            st.ahead,
+        ),
         None => (false, None, None, 0),
     };
     let all_paths = ctx
@@ -496,7 +519,6 @@ fn menu_ops(snap: MenuSnap, git_ui: &mut crate::app::git::GitUiState) -> MenuOps
     }
 }
 
-
 /// Build the full winc-style menu (order matches winc's `commit_more_menu`).
 fn build_command_menu(s: &crate::i18n::Strings, ops: &MenuOps) -> Vec<MenuEntrySpec> {
     let mut entries: Vec<MenuEntrySpec> = Vec::new();
@@ -525,7 +547,7 @@ fn build_command_menu(s: &crate::i18n::Strings, ops: &MenuOps) -> Vec<MenuEntryS
     };
     if ops.ahead == 0 {
         push_sub.push_str(" · ");
-        push_sub.push_str(&s.git_push_nothing);
+        push_sub.push_str(s.git_push_nothing);
     }
     entries.push(menu_item_spec(
         s.git_push_btn.to_string(),
@@ -819,9 +841,7 @@ fn menu_level_width(ectx: &egui::Context, entries: &[MenuEntrySpec]) -> f32 {
             continue;
         }
         let t = ectx
-            .fonts_mut(|f| {
-                f.layout_no_wrap(entry.label.clone(), font_medium(12.5), Color32::WHITE)
-            })
+            .fonts_mut(|f| f.layout_no_wrap(entry.label.clone(), font_medium(12.5), Color32::WHITE))
             .size()
             .x;
         // Width is driven by the TITLE only: subtitles (URLs etc.) never
@@ -839,7 +859,12 @@ fn menu_level_width(ectx: &egui::Context, entries: &[MenuEntrySpec]) -> f32 {
 }
 
 /// Ellipsize `text` so its galley width fits within `max_w`.
-fn ellipsize_to_width(ectx: &egui::Context, text: &str, font_id: egui::FontId, max_w: f32) -> String {
+fn ellipsize_to_width(
+    ectx: &egui::Context,
+    text: &str,
+    font_id: egui::FontId,
+    max_w: f32,
+) -> String {
     let fits = |s: &str| {
         ectx.fonts_mut(|f| f.layout_no_wrap(s.to_string(), font_id.clone(), egui::Color32::WHITE))
             .size()
@@ -852,7 +877,7 @@ fn ellipsize_to_width(ectx: &egui::Context, text: &str, font_id: egui::FontId, m
     let mut lo = 0usize;
     let mut hi = text.chars().count();
     while lo < hi {
-        let mid = (lo + hi + 1) / 2;
+        let mid = (lo + hi).div_ceil(2);
         let cand: String = text.chars().take(mid).collect();
         if fits(&cand) {
             lo = mid;
@@ -875,7 +900,12 @@ fn menu_row_height(entry: &MenuEntrySpec) -> f32 {
     }
 }
 
-fn menu_exec(cmd: MenuCmd, s: &crate::i18n::Strings, ops: &mut MenuOps, actions: &mut Vec<UiAction>) {
+fn menu_exec(
+    cmd: MenuCmd,
+    s: &crate::i18n::Strings,
+    ops: &mut MenuOps,
+    actions: &mut Vec<UiAction>,
+) {
     match cmd {
         MenuCmd::None => {}
         MenuCmd::Pull => actions.push(SyncAction::GitPull.into()),
@@ -973,6 +1003,7 @@ fn menu_exec(cmd: MenuCmd, s: &crate::i18n::Strings, ops: &mut MenuOps, actions:
 
 /// Draw one level of the command menu as a floating Area. Submenu children
 /// open on hover, flipped to the left near the right screen edge.
+#[allow(clippy::too_many_arguments)]
 fn draw_menu_level(
     ectx: &egui::Context,
     p: &ThemePalette,
@@ -1063,15 +1094,20 @@ fn draw_menu_level(
             } else {
                 let max_w = (rect.max.x - text_x - 6.0).max(40.0);
                 let shown = ellipsize_to_width(ectx, &entry.subtitle, font_body(10.5), max_w);
-                Some(ui.painter().layout_no_wrap(shown, font_body(10.5), p.text_muted))
+                Some(
+                    ui.painter()
+                        .layout_no_wrap(shown, font_body(10.5), p.text_muted),
+                )
             };
-            let block_h =
-                title_g.size().y + sub_g.as_ref().map_or(0.0, |g| g.size().y + 2.0);
+            let block_h = title_g.size().y + sub_g.as_ref().map_or(0.0, |g| g.size().y + 2.0);
             let ty = rect.center().y - block_h * 0.5;
             ui.painter().galley(pos2(text_x, ty), title_g.clone(), fg);
             if let Some(g) = &sub_g {
-                ui.painter()
-                    .galley(pos2(text_x, ty + title_g.size().y + 2.0), g.clone(), p.text_muted);
+                ui.painter().galley(
+                    pos2(text_x, ty + title_g.size().y + 2.0),
+                    g.clone(),
+                    p.text_muted,
+                );
             }
 
             // Submenu arrow.
@@ -1087,8 +1123,7 @@ fn draw_menu_level(
 
             // Click handling.
             if entry.enabled && resp.clicked() {
-                let keep_open =
-                    matches!(entry.cmd, MenuCmd::ToggleAmend | MenuCmd::SetSort(_));
+                let keep_open = matches!(entry.cmd, MenuCmd::ToggleAmend | MenuCmd::SetSort(_));
                 menu_exec(clone_cmd(&entry.cmd), s, ops, actions);
                 if !keep_open && entry.children.is_empty() {
                     ops.git_ui.show_menu = false;
@@ -1100,42 +1135,43 @@ fn draw_menu_level(
             // in GitUiState, so once a submenu is open it STAYS open when the
             // pointer leaves it; it is only replaced when another row of the
             // same menu is hovered, and closed when the menu closes.
-            if !entry.children.is_empty() {
-                if hovered || ops.git_ui.menu_path.starts_with(&row_path) {
-                    ops.git_ui.menu_path.truncate(depth);
-                    ops.git_ui.menu_path.push(idx);
-                    let screen = ectx.viewport_rect();
-                    let child_h: f32 =
-                        entry.children.iter().map(menu_row_height).sum::<f32>() + 8.0;
-                    let child_w = menu_level_width(ectx, &entry.children);
-                    // Place the submenu to the RIGHT of the parent menu
-                    // (level x origin), aligned with the hovered row's top
-                    // edge. When the right side has no room on screen, flip
-                    // to the LEFT of the parent menu instead.
-                    let menu_left = pos.x;
-                    let menu_right = pos.x + menu_w;
-                    let child_x = if menu_right + child_w + 8.0 <= screen.max.x {
-                        menu_right + 4.0
-                    } else {
-                        (menu_left - child_w - 4.0).max(screen.min.x + 4.0)
-                    };
-                    let child_y = rect.min.y
-                        .min((screen.max.y - child_h - 8.0).max(screen.min.y + 4.0))
-                        .max(screen.min.y + 4.0);
-                    path.push(idx);
-                    draw_menu_level(
-                        ectx,
-                        p,
-                        menu_id,
-                        pos2(child_x, child_y),
-                        depth + 1,
-                        path,
-                        &entry.children,
-                        s,
-                        ops,
-                        actions,
-                    );
-                }
+            if !entry.children.is_empty()
+                && (hovered || ops.git_ui.menu_path.starts_with(&row_path))
+            {
+                ops.git_ui.menu_path.truncate(depth);
+                ops.git_ui.menu_path.push(idx);
+                let screen = ectx.viewport_rect();
+                let child_h: f32 = entry.children.iter().map(menu_row_height).sum::<f32>() + 8.0;
+                let child_w = menu_level_width(ectx, &entry.children);
+                // Place the submenu to the RIGHT of the parent menu
+                // (level x origin), aligned with the hovered row's top
+                // edge. When the right side has no room on screen, flip
+                // to the LEFT of the parent menu instead.
+                let menu_left = pos.x;
+                let menu_right = pos.x + menu_w;
+                let child_x = if menu_right + child_w + 8.0 <= screen.max.x {
+                    menu_right + 4.0
+                } else {
+                    (menu_left - child_w - 4.0).max(screen.min.x + 4.0)
+                };
+                let child_y = rect
+                    .min
+                    .y
+                    .min((screen.max.y - child_h - 8.0).max(screen.min.y + 4.0))
+                    .max(screen.min.y + 4.0);
+                path.push(idx);
+                draw_menu_level(
+                    ectx,
+                    p,
+                    menu_id,
+                    pos2(child_x, child_y),
+                    depth + 1,
+                    path,
+                    &entry.children,
+                    s,
+                    ops,
+                    actions,
+                );
             }
         }
     };
@@ -1222,8 +1258,8 @@ fn render_command_menu(
 
     let entries = build_command_menu(s, ops);
     let top_w = menu_level_width(ectx, &entries);
-    let menu_x = (anchor.center().x - top_w * 0.5)
-        .clamp(screen.min.x + 8.0, screen.max.x - top_w - 8.0);
+    let menu_x =
+        (anchor.center().x - top_w * 0.5).clamp(screen.min.x + 8.0, screen.max.x - top_w - 8.0);
     let menu_pos = pos2(menu_x, anchor.max.y + 6.0);
     let mut path: Vec<usize> = Vec::new();
     draw_menu_level(
@@ -1250,14 +1286,20 @@ fn render_transfer_window(
     s: &crate::i18n::Strings,
     push: bool,
 ) {
-    let open_field: &mut bool = if push { &mut ctx.git_ui.show_push_to } else { &mut ctx.git_ui.show_pull_from };
+    let open_field: &mut bool = if push {
+        &mut ctx.git_ui.show_push_to
+    } else {
+        &mut ctx.git_ui.show_pull_from
+    };
     let mut open = *open_field;
     let title = if push { s.git_push_to } else { s.git_pull_from };
     let branches: Vec<BranchInfo> = ctx.git_ui.branches.to_vec();
     let remotes: Vec<String> = ctx.git_ui.remote_names.to_vec();
     let busy = ctx.busy;
     egui::Window::new(
-        egui::RichText::new(title).font(font_medium(13.0)).color(p.text_primary),
+        egui::RichText::new(title)
+            .font(font_medium(13.0))
+            .color(p.text_primary),
     )
     .open(&mut open)
     .anchor(egui::Align2::CENTER_CENTER, vec2(0.0, 0.0))
@@ -1293,7 +1335,10 @@ fn render_transfer_window(
                 .show_ui(ui, |ui| {
                     apply_popup_visuals(ui, p);
                     for r in &remotes {
-                        if ui.selectable_label(ctx.git_ui.pick_remote == *r, r).clicked() {
+                        if ui
+                            .selectable_label(ctx.git_ui.pick_remote == *r, r)
+                            .clicked()
+                        {
                             ctx.git_ui.pick_remote = r.clone();
                         }
                     }
@@ -1421,8 +1466,9 @@ fn render_remote_add_window(
         );
         ui.add_space(12.0);
         ui.horizontal(|ui| {
-            let can_run =
-                !ctx.busy && !ctx.git_ui.remote_name_draft.trim().is_empty() && !ctx.git_ui.remote_url_draft.trim().is_empty();
+            let can_run = !ctx.busy
+                && !ctx.git_ui.remote_name_draft.trim().is_empty()
+                && !ctx.git_ui.remote_url_draft.trim().is_empty();
             let resp = primary_button(ui, p, Some(Icon::Plus), s.git_add_btn, !can_run);
             if resp.clicked() && can_run {
                 actions.push(
@@ -1468,22 +1514,24 @@ fn render_plain_window(
     .frame(themed_frame(p, Margin::same(16)))
     .show(ui.ctx(), |ui| {
         apply_popup_visuals(ui, p);
-            egui::ScrollArea::vertical()
-                .auto_shrink([false, true])
-                .show(ui, |ui| {
-                    if text.trim().is_empty() {
-                        ui.label(
-                            egui::RichText::new("—").font(font_mono(12.0)).color(p.text_muted),
-                        );
-                    } else {
-                        ui.label(
-                            egui::RichText::new(text)
-                                .font(font_mono(12.0))
-                                .color(p.text_secondary),
-                        );
-                    }
-                });
-        });
+        egui::ScrollArea::vertical()
+            .auto_shrink([false, true])
+            .show(ui, |ui| {
+                if text.trim().is_empty() {
+                    ui.label(
+                        egui::RichText::new("—")
+                            .font(font_mono(12.0))
+                            .color(p.text_muted),
+                    );
+                } else {
+                    ui.label(
+                        egui::RichText::new(text)
+                            .font(font_mono(12.0))
+                            .color(p.text_secondary),
+                    );
+                }
+            });
+    });
     if !open {
         match id {
             "git_tags_win" => ctx.git_ui.show_tags = false,
@@ -1516,76 +1564,75 @@ fn render_branches_window(
     .frame(themed_frame(p, Margin::same(16)))
     .show(ui.ctx(), |ui| {
         apply_popup_visuals(ui, p);
-            egui::ScrollArea::vertical().show(ui, |ui| {
-                if branches.is_empty() {
-                    ui.label(
-                        egui::RichText::new("—")
-                            .font(font_mono(12.0))
-                            .color(p.text_muted),
+        egui::ScrollArea::vertical().show(ui, |ui| {
+            if branches.is_empty() {
+                ui.label(
+                    egui::RichText::new("—")
+                        .font(font_mono(12.0))
+                        .color(p.text_muted),
+                );
+                return;
+            }
+            for br in &branches {
+                let (resp, br, del) = ui
+                    .horizontal(|ui| {
+                        if br.current {
+                            draw_icon(
+                                ui.painter(),
+                                Rect::from_center_size(
+                                    pos2(ui.cursor().min.x + 7.0, ui.cursor().center().y),
+                                    vec2(13.0, 13.0),
+                                ),
+                                Icon::Check,
+                                p.accent_text,
+                            );
+                            ui.add_space(20.0);
+                        } else {
+                            ui.add_space(22.0);
+                        }
+                        let resp = ui.selectable_label(br.current, &br.name);
+                        let mut del = None;
+                        if !br.current {
+                            ui.with_layout(Layout::right_to_left(egui::Align::Center), |ui| {
+                                let d = icon_button(ui, p, Icon::Trash, s.git_stash_drop, false);
+                                if d.clicked() && !ctx.busy {
+                                    del = Some(br.name.clone());
+                                }
+                            });
+                        }
+                        (resp, br, del)
+                    })
+                    .inner;
+                if resp.clicked() && !br.current && !ctx.busy {
+                    actions.push(
+                        SyncAction::GitCheckout {
+                            branch: br.name.clone(),
+                        }
+                        .into(),
                     );
-                    return;
                 }
-                for br in &branches {
-                    let (resp, br, del) = ui
-                        .horizontal(|ui| {
-                            if br.current {
-                                draw_icon(
-                                    ui.painter(),
-                                    Rect::from_center_size(
-                                        pos2(ui.cursor().min.x + 7.0, ui.cursor().center().y),
-                                        vec2(13.0, 13.0),
-                                    ),
-                                    Icon::Check,
-                                    p.accent_text,
-                                );
-                                ui.add_space(20.0);
-                            } else {
-                                ui.add_space(22.0);
-                            }
-                            let resp = ui.selectable_label(br.current, &br.name);
-                            let mut del = None;
-                            if !br.current {
-                                ui.with_layout(Layout::right_to_left(egui::Align::Center), |ui| {
-                                    let d = icon_button(ui, p, Icon::Trash, s.git_stash_drop, false);
-                                    if d.clicked() && !ctx.busy {
-                                        del = Some(br.name.clone());
-                                    }
-                                });
-                            }
-                            (resp, br, del)
-                        })
-                        .inner;
-                    if resp.clicked() && !br.current && !ctx.busy {
-                        actions.push(SyncAction::GitCheckout { branch: br.name.clone() }.into());
-                    }
-                    if let Some(name) = del {
-                        actions.push(SyncAction::GitDeleteBranch { branch: name }.into());
-                    }
+                if let Some(name) = del {
+                    actions.push(SyncAction::GitDeleteBranch { branch: name }.into());
                 }
-            });
-            ui.add_space(6.0);
-            ui.separator();
-            ui.add_space(4.0);
-            let _ = styled_text_input(
-                ui,
-                p,
-                &mut ctx.git_ui.new_branch_draft,
-                s.git_new_branch_hint,
-                false,
-                ui.available_width(),
-            );
-            ui.add_space(6.0);
-            let resp = primary_button(
-                ui,
-                p,
-                Some(Icon::Plus),
-                s.git_create_branch,
-                false,
-            );
-            if resp.clicked() && !ctx.git_ui.new_branch_draft.trim().is_empty() && !ctx.busy {
-                actions.push(SyncAction::GitCreateBranch.into());
             }
         });
+        ui.add_space(6.0);
+        ui.separator();
+        ui.add_space(4.0);
+        let _ = styled_text_input(
+            ui,
+            p,
+            &mut ctx.git_ui.new_branch_draft,
+            s.git_new_branch_hint,
+            false,
+            ui.available_width(),
+        );
+        ui.add_space(6.0);
+        let resp = primary_button(ui, p, Some(Icon::Plus), s.git_create_branch, false);
+        if resp.clicked() && !ctx.git_ui.new_branch_draft.trim().is_empty() && !ctx.busy {
+            actions.push(SyncAction::GitCreateBranch.into());
+        }
+    });
     if !open {
         ctx.git_ui.show_branches = false;
     }
@@ -1613,76 +1660,71 @@ fn render_stashes_window(
     .frame(themed_frame(p, Margin::same(16)))
     .show(ui.ctx(), |ui| {
         apply_popup_visuals(ui, p);
-            let _ = styled_text_input(
-                ui,
-                p,
-                &mut ctx.git_ui.stash_msg_draft,
-                s.git_stash_msg_hint,
-                false,
-                ui.available_width(),
-            );
-            ui.add_space(6.0);
-            let resp = secondary_button(ui, p, Some(Icon::Plus), s.git_stash_changes);
-            if resp.clicked() && !ctx.busy {
-                actions.push(SyncAction::GitStash.into());
+        let _ = styled_text_input(
+            ui,
+            p,
+            &mut ctx.git_ui.stash_msg_draft,
+            s.git_stash_msg_hint,
+            false,
+            ui.available_width(),
+        );
+        ui.add_space(6.0);
+        let resp = secondary_button(ui, p, Some(Icon::Plus), s.git_stash_changes);
+        if resp.clicked() && !ctx.busy {
+            actions.push(SyncAction::GitStash.into());
+        }
+        ui.add_space(8.0);
+        ui.separator();
+        ui.add_space(4.0);
+        egui::ScrollArea::vertical().show(ui, |ui| {
+            if text.trim().is_empty() {
+                ui.label(
+                    egui::RichText::new("—")
+                        .font(font_mono(12.0))
+                        .color(p.text_muted),
+                );
+                return;
             }
-            ui.add_space(8.0);
-            ui.separator();
-            ui.add_space(4.0);
-            egui::ScrollArea::vertical().show(ui, |ui| {
-                if text.trim().is_empty() {
+            let mut do_index: Option<(usize, bool)> = None;
+            let mut do_drop: Option<usize> = None;
+            for line in text.lines() {
+                // Lines look like: stash@{0}: On main: message
+                let idx = parse_stash_index(line);
+                let msg = line
+                    .find(':')
+                    .map(|pos| line[pos + 1..].trim().to_string())
+                    .unwrap_or_default();
+                ui.horizontal(|ui| {
+                    ui.add_space(2.0);
                     ui.label(
-                        egui::RichText::new("—")
+                        egui::RichText::new(msg)
                             .font(font_mono(12.0))
-                            .color(p.text_muted),
+                            .color(p.text_secondary),
                     );
-                    return;
-                }
-                let mut do_index: Option<(usize, bool)> = None;
-                let mut do_drop: Option<usize> = None;
-                for line in text.lines() {
-                    // Lines look like: stash@{0}: On main: message
-                    let idx = parse_stash_index(line);
-                    let msg = line
-                        .find(':')
-                        .map(|pos| line[pos + 1..].trim().to_string())
-                        .unwrap_or_default();
-                    ui.horizontal(|ui| {
-                        ui.add_space(2.0);
-                        ui.label(
-                            egui::RichText::new(msg)
-                                .font(font_mono(12.0))
-                                .color(p.text_secondary),
-                        );
-                        ui.with_layout(Layout::right_to_left(egui::Align::Center), |ui| {
-                            let drop = secondary_button(ui, p, Some(Icon::Trash), s.git_stash_drop);
-                            if drop.clicked() && !ctx.busy {
-                                if let Some(i) = idx {
-                                    do_drop = Some(i);
-                                }
+                    ui.with_layout(Layout::right_to_left(egui::Align::Center), |ui| {
+                        let drop = secondary_button(ui, p, Some(Icon::Trash), s.git_stash_drop);
+                        if drop.clicked() && !ctx.busy {
+                            if let Some(i) = idx {
+                                do_drop = Some(i);
                             }
-                            let apply = secondary_button(
-                                ui,
-                                p,
-                                Some(Icon::Check),
-                                s.git_stash_apply,
-                            );
-                            if apply.clicked() && !ctx.busy {
-                                if let Some(i) = idx {
-                                    do_index = Some((i, true));
-                                }
+                        }
+                        let apply = secondary_button(ui, p, Some(Icon::Check), s.git_stash_apply);
+                        if apply.clicked() && !ctx.busy {
+                            if let Some(i) = idx {
+                                do_index = Some((i, true));
                             }
-                        });
+                        }
                     });
-                }
-                if let Some((i, pop)) = do_index {
-                    actions.push(SyncAction::GitStashApply { index: i, pop }.into());
-                }
-                if let Some(i) = do_drop {
-                    actions.push(SyncAction::GitStashDrop { index: i }.into());
-                }
-            });
+                });
+            }
+            if let Some((i, pop)) = do_index {
+                actions.push(SyncAction::GitStashApply { index: i, pop }.into());
+            }
+            if let Some(i) = do_drop {
+                actions.push(SyncAction::GitStashDrop { index: i }.into());
+            }
         });
+    });
     if !open {
         ctx.git_ui.show_stashes = false;
     }
@@ -1734,10 +1776,14 @@ fn render_changes_view(
                 .len()
                 .saturating_add(st.untracked.len())
                 .saturating_sub(
-                    ctx.git_ui.deselected
+                    ctx.git_ui
+                        .deselected
                         .iter()
                         .filter(|d| {
-                            st.changes.iter().chain(st.untracked.iter()).any(|c| &c.path == *d)
+                            st.changes
+                                .iter()
+                                .chain(st.untracked.iter())
+                                .any(|c| &c.path == *d)
                         })
                         .count(),
                 )
@@ -1750,16 +1796,19 @@ fn render_changes_view(
     let mut sorted_status: Option<GitRepoStatus> = None;
     if let (true, Some(st)) = (ctx.git_ui.sort_by_status, ctx.git_ui.status.as_ref()) {
         let mut owned = st.clone();
-        owned
-            .changes
-            .sort_by(|a, b| a.status_letter().cmp(b.status_letter()).then(a.path.cmp(&b.path)));
-        owned
-            .untracked
-            .sort_by(|a, b| a.status_letter().cmp(b.status_letter()).then(a.path.cmp(&b.path)));
+        owned.changes.sort_by(|a, b| {
+            a.status_letter()
+                .cmp(b.status_letter())
+                .then(a.path.cmp(&b.path))
+        });
+        owned.untracked.sort_by(|a, b| {
+            a.status_letter()
+                .cmp(b.status_letter())
+                .then(a.path.cmp(&b.path))
+        });
         sorted_status = Some(owned);
     }
-    let shown_status: Option<GitRepoStatus> =
-        sorted_status.or_else(|| ctx.git_ui.status.clone());
+    let shown_status: Option<GitRepoStatus> = sorted_status.or_else(|| ctx.git_ui.status.clone());
 
     let list_area = |ui: &mut Ui, ctx: &mut GitPanelCtx<'_>, actions: &mut Vec<UiAction>| {
         egui::ScrollArea::vertical()
@@ -1791,7 +1840,7 @@ fn render_changes_view(
                         st,
                         ctx,
                         actions,
-                        &s.git_changes,
+                        s.git_changes,
                         st.changes.len(),
                         true,
                     );
@@ -1804,7 +1853,7 @@ fn render_changes_view(
                         st,
                         ctx,
                         actions,
-                        &s.git_untracked_files,
+                        s.git_untracked_files,
                         st.untracked.len(),
                         false,
                     );
@@ -1834,9 +1883,12 @@ fn render_changes_view(
                             .replace("{n}", &selected_revert_paths.len().to_string()),
                     );
                     if resp.clicked() && !selected_revert_paths.is_empty() && !ctx.revert_busy {
-                        actions.push(SyncAction::GitRevertFiles {
-                            paths: selected_revert_paths,
-                        } .into());
+                        actions.push(
+                            SyncAction::GitRevertFiles {
+                                paths: selected_revert_paths,
+                            }
+                            .into(),
+                        );
                     }
                 });
             });
@@ -1857,10 +1909,7 @@ fn render_changes_view(
     // ── Commit box (winc-style bottom panel) ────────────────────────────
     let mut do_commit = |ctx: &mut GitPanelCtx<'_>, push: bool| {
         if !ctx.busy {
-            actions.push(
-                SyncAction::GitCommit { push }
-                    .into(),
-            );
+            actions.push(SyncAction::GitCommit { push }.into());
         }
     };
 
@@ -1890,13 +1939,7 @@ fn render_changes_view(
             );
             ui.add_space(8.0);
             ui.horizontal(|ui| {
-                let resp = primary_button(
-                    ui,
-                    p,
-                    Some(Icon::Check),
-                    &commit_label,
-                    false,
-                );
+                let resp = primary_button(ui, p, Some(Icon::Check), &commit_label, false);
                 if resp.clicked() {
                     do_commit(ctx, false);
                 }
@@ -2022,6 +2065,7 @@ fn render_output_view(
     let _ = ctx;
 }
 
+#[allow(clippy::too_many_arguments)]
 fn render_group(
     ui: &mut Ui,
     p: &ThemePalette,
@@ -2032,15 +2076,18 @@ fn render_group(
     count: usize,
     with_numstat: bool,
 ) {
-    let items: &Vec<GitChange> = if with_numstat { &st.changes } else { &st.untracked };
-    let all_selected = items.iter().all(|c| !ctx.git_ui.deselected.contains(&c.path));
+    let items: &Vec<GitChange> = if with_numstat {
+        &st.changes
+    } else {
+        &st.untracked
+    };
+    let all_selected = items
+        .iter()
+        .all(|c| !ctx.git_ui.deselected.contains(&c.path));
 
     ui.horizontal(|ui| {
         let mut select_all = all_selected;
-        if ui
-            .add(egui::Checkbox::new(&mut select_all, ""))
-            .changed()
-        {
+        if ui.add(egui::Checkbox::new(&mut select_all, "")).changed() {
             for c in items {
                 if select_all {
                     ctx.git_ui.deselected.remove(&c.path);
@@ -2094,10 +2141,7 @@ fn render_group(
         ui.horizontal(|ui| {
             ui.add_space(14.0);
             let mut selected = !ctx.git_ui.deselected.contains(&ch.path);
-            if ui
-                .add(egui::Checkbox::new(&mut selected, ""))
-                .changed()
-            {
+            if ui.add(egui::Checkbox::new(&mut selected, "")).changed() {
                 if selected {
                     ctx.git_ui.deselected.remove(&ch.path);
                 } else {
@@ -2155,31 +2199,30 @@ fn render_group(
                     row_hovered && !ctx.revert_busy,
                 );
                 if revert_btn.clicked() && !ctx.revert_busy {
-                    actions.push(SyncAction::GitRevertFiles {
-                        paths: vec![repo_path.clone()],
-                    } .into());
+                    actions.push(
+                        SyncAction::GitRevertFiles {
+                            paths: vec![repo_path.clone()],
+                        }
+                        .into(),
+                    );
                 }
             });
         });
 
         // Right-click on the row opens the revert context menu.
         let ctx_open_id = Id::unique("git_row_ctx_open");
-        if row_hovered {
-            if ui.input(|i| i.pointer.secondary_clicked()) {
-                let pos = ui
-                    .input(|i| i.pointer.latest_pos())
-                    .unwrap_or_else(|| row_rect.min);
-                ectx.data_mut(|d| {
-                    d.insert_temp(
-                        ctx_open_id,
-                        GitRowMenuOpen {
-                            repo_path: repo_path.clone(),
-                            path_label: path_label.clone(),
-                            pos,
-                        },
-                    )
-                });
-            }
+        if row_hovered && ui.input(|i| i.pointer.secondary_clicked()) {
+            let pos = ui.input(|i| i.pointer.latest_pos()).unwrap_or(row_rect.min);
+            ectx.data_mut(|d| {
+                d.insert_temp(
+                    ctx_open_id,
+                    GitRowMenuOpen {
+                        repo_path: repo_path.clone(),
+                        path_label: path_label.clone(),
+                        pos,
+                    },
+                )
+            });
         }
 
         let open_menu = ectx.data(|d| d.get_temp::<GitRowMenuOpen>(ctx_open_id));
@@ -2219,22 +2262,21 @@ fn render_group(
                                 .color(p.text_muted),
                         );
                         ui.add_space(2.0);
-                        let revert_one = ui.button(
-                            RichText::new(s.git_revert).font(font_body(12.5)),
-                        );
+                        let revert_one =
+                            ui.button(RichText::new(s.git_revert).font(font_body(12.5)));
                         if revert_one.clicked() && !ctx.revert_busy {
-                            actions.push(SyncAction::GitRevertFiles {
-                                paths: vec![menu.repo_path.clone()],
-                            } .into());
+                            actions.push(
+                                SyncAction::GitRevertFiles {
+                                    paths: vec![menu.repo_path.clone()],
+                                }
+                                .into(),
+                            );
                             ectx.data_mut(|d| d.remove::<GitRowMenuOpen>(ctx_open_id));
                         }
-                        let revert_sel = ui.button(
-                            RichText::new(s.git_revert_selected).font(font_body(12.5)),
-                        );
+                        let revert_sel =
+                            ui.button(RichText::new(s.git_revert_selected).font(font_body(12.5)));
                         if revert_sel.clicked() && !ctx.revert_busy {
-                            let keep = |c: &GitChange| {
-                                !ctx.git_ui.deselected.contains(&c.path)
-                            };
+                            let keep = |c: &GitChange| !ctx.git_ui.deselected.contains(&c.path);
                             let paths: Vec<String> = st
                                 .changes
                                 .iter()

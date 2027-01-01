@@ -344,27 +344,11 @@ pub(super) fn render_markdown_cheatsheet_tab(
                 "# 一级标题\n## 二级标题\n### 三级标题",
                 "heading",
             ),
-            (
-                "行内格式",
-                "**粗体**  *斜体*  ~~删除线~~  `代码`",
-                "inline",
-            ),
-            (
-                "任务清单",
-                "- [ ] 今天要做\n- [x] 已完成",
-                "task",
-            ),
+            ("行内格式", "**粗体**  *斜体*  ~~删除线~~  `代码`", "inline"),
+            ("任务清单", "- [ ] 今天要做\n- [x] 已完成", "task"),
             ("列表", "- 无序列表项\n1. 有序列表项", "list"),
-            (
-                "引用块",
-                "> 重要的想法或提醒",
-                "quote",
-            ),
-            (
-                "代码块",
-                "```rust\nprintln!(\"Krono\");\n```",
-                "codeblock",
-            ),
+            ("引用块", "> 重要的想法或提醒", "quote"),
+            ("代码块", "```rust\nprintln!(\"Krono\");\n```", "codeblock"),
             (
                 "链接与双向链接",
                 "[[Architecture]] 和 [[roadmap|计划]]\n[GitHub](https://github.com)",

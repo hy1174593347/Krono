@@ -13,8 +13,8 @@ use egui::text::LayoutJob;
 use krono_core::daily::SimpleDate;
 use krono_core::note::NoteMeta;
 use layout::{
-    append_inline_markdown, detect_bullet_line, detect_heading, detect_task_line,
-    hidden_text, wys_syntax_only_line,
+    append_inline_markdown, detect_bullet_line, detect_heading, detect_task_line, hidden_text,
+    wys_syntax_only_line,
 };
 use std::collections::HashSet;
 
@@ -35,8 +35,8 @@ pub use doc_selection::{
     set_doc_selection, spans_segments, DocSelection, SegHit,
 };
 pub use render::render_markdown_editor;
-pub use structure::{duplicate_selected_lines, insert_or_update_toc};
 pub use render_chunk::render_markdown_editor_chunk_ex;
+pub use structure::{duplicate_selected_lines, insert_or_update_toc};
 pub use undo::get_global_cursor_char;
 pub use undo::has_doc_undo_history;
 pub use undo::record_doc_typing;
@@ -215,7 +215,11 @@ pub fn wys_toggle_task_at(
     } else {
         return None;
     };
-    let line_start_byte: usize = body.split_inclusive('\n').take(row_idx).map(|l| l.len()).sum();
+    let line_start_byte: usize = body
+        .split_inclusive('\n')
+        .take(row_idx)
+        .map(|l| l.len())
+        .sum();
     let line_end_byte = line_start_byte + line.len();
     let mut out = body.to_string();
     out.replace_range(line_start_byte..line_end_byte, &updated);
@@ -256,10 +260,7 @@ pub fn code_block_char_ranges(body: &str) -> Vec<(String, usize, usize)> {
                 content_start = usize::MAX;
             } else if in_fence.is_none() {
                 in_fence = Some(ch);
-                cur_lang = trimmed
-                    .trim_start_matches(|c: char| c == '`' || c == '~')
-                    .trim()
-                    .to_string();
+                cur_lang = trimmed.trim_start_matches(['`', '~']).trim().to_string();
                 content_start = next_pos;
             }
         }
@@ -280,7 +281,11 @@ pub fn code_block_row_spans(
     galley: &egui::Galley,
     ranges: &[(usize, usize)],
 ) -> Vec<Option<(usize, usize)>> {
-    let total = galley.rows.iter().map(|r| r.char_count_including_newline().0).sum();
+    let total = galley
+        .rows
+        .iter()
+        .map(|r| r.char_count_including_newline().0)
+        .sum();
     let mut spans = Vec::with_capacity(ranges.len());
     for &(a, b) in ranges {
         let a = a.min(total);
@@ -402,7 +407,11 @@ pub fn build_editor_layout_job(
             let fence_visible = active;
             let mut fmt = TextFormat {
                 font_id: font_mono(mono_sz),
-                color: if fence_visible { code_fg } else { p.accent_text },
+                color: if fence_visible {
+                    code_fg
+                } else {
+                    p.accent_text
+                },
                 background: if fence_visible {
                     with_alpha(p.bg_code, 0.55)
                 } else {
@@ -565,7 +574,10 @@ pub fn build_editor_layout_job(
             // the raw "- [ ] " syntax. Padded to the prefix's char count so
             // caret positions are unaffected.
             let (prefix_txt, prefix_color) = if active {
-                (prefix.to_string(), if done { p.success } else { p.accent_text })
+                (
+                    prefix.to_string(),
+                    if done { p.success } else { p.accent_text },
+                )
             } else {
                 // WYSIWYG: hide the raw marker — the renderer paints a
                 // preview-style checkbox square at this character's

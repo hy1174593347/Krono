@@ -28,9 +28,22 @@ pub struct VocabPack {
 
 static PACKS_CACHE: OnceLock<Vec<VocabPack>> = OnceLock::new();
 
+/// One built-in pack source spec: (id, ru title, en title, zh title,
+/// ru description, en description, zh description, embedded JSON).
+type PackSpec = (
+    &'static str,
+    &'static str,
+    &'static str,
+    &'static str,
+    &'static str,
+    &'static str,
+    &'static str,
+    &'static str,
+);
+
 pub fn built_in_packs() -> &'static [VocabPack] {
     PACKS_CACHE.get_or_init(|| {
-        let specs: [(&str, &str, &str, &str, &str, &str, &str, &str); 5] = [
+        let specs: [PackSpec; 5] = [
             (
                 "core_100",
                 "Топ-100 базовых слов",

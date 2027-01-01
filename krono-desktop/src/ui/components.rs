@@ -1513,7 +1513,10 @@ pub fn context_menu_row(
     draw_icon(ui.painter(), icon_r, icon, fg);
 
     ui.painter().galley(
-        pos2(rect.left() + 28.0, rect.center().y - text_galley.size().y * 0.5),
+        pos2(
+            rect.left() + 28.0,
+            rect.center().y - text_galley.size().y * 0.5,
+        ),
         text_galley,
         fg,
     );

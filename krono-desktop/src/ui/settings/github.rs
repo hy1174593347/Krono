@@ -1,11 +1,11 @@
 use super::widgets::{section_intro, setting_row, settings_card};
 use super::SettingsCtx;
 use crate::i18n::strings;
+use crate::sync::git_host::parse_git_host;
 use crate::ui::components::{
     hairline_h, paint_badge_dot, primary_button, secondary_button, segmented_control,
     styled_text_input, toggle_switch,
 };
-use crate::sync::git_host::parse_git_host;
 use crate::ui::icons::{draw_icon, Icon};
 use crate::ui::theme::{font_body, font_medium, font_mono, font_semibold, ThemePalette};
 use eframe::egui::{self, vec2, Align, CornerRadius, Layout, Margin, Sense, Ui};
@@ -101,7 +101,10 @@ pub(super) fn render_github_tab(ui: &mut Ui, p: &ThemePalette, sctx: &mut Settin
                     let (display, truncated) = if target_w <= max_w {
                         (target.clone(), false)
                     } else {
-                        (truncate_text_to_width(ui, &target, target_font.clone(), max_w), true)
+                        (
+                            truncate_text_to_width(ui, &target, target_font.clone(), max_w),
+                            true,
+                        )
                     };
                     let label = ui.label(
                         egui::RichText::new(display)

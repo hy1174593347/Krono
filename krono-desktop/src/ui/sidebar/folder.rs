@@ -15,9 +15,13 @@ use eframe::egui::{pos2, vec2, CornerRadius, CursorIcon, Rect, Sense, Stroke, Ui
 fn ctx_menu_width(ui: &Ui, labels: &[&str], allow_arrow: bool) -> f32 {
     let mut text_w = 0.0_f32;
     for label in labels {
-        let g = ui
-            .ctx()
-            .fonts_mut(|f| f.layout_no_wrap((*label).to_string(), font_medium(12.5), egui::Color32::WHITE));
+        let g = ui.ctx().fonts_mut(|f| {
+            f.layout_no_wrap(
+                (*label).to_string(),
+                font_medium(12.5),
+                egui::Color32::WHITE,
+            )
+        });
         text_w = text_w.max(g.size().x);
     }
     let arrow = if allow_arrow { 18.0 } else { 0.0 };
@@ -180,7 +184,11 @@ pub(super) fn render_flat_folder_row(
         txt_col,
     );
     if is_pinned {
-        let pin_x = if !is_daily_inner { rect.right() - 26.0 } else { rect.right() - 10.0 };
+        let pin_x = if !is_daily_inner {
+            rect.right() - 26.0
+        } else {
+            rect.right() - 10.0
+        };
         draw_icon(
             ui.painter(),
             Rect::from_center_size(pos2(pin_x, rect.center().y), vec2(11.0, 11.0)),
@@ -198,10 +206,8 @@ pub(super) fn render_flat_folder_row(
             .ctx()
             .data(|d| d.get_temp::<bool>(plus_menu_id))
             .unwrap_or(false);
-        let plus_rect = Rect::from_center_size(
-            pos2(rect.right() - 14.0, rect.center().y),
-            vec2(18.0, 18.0),
-        );
+        let plus_rect =
+            Rect::from_center_size(pos2(rect.right() - 14.0, rect.center().y), vec2(18.0, 18.0));
         if plus_menu_open || hov > 0.5 {
             let plus_resp = ui.interact(
                 plus_rect,
@@ -209,11 +215,8 @@ pub(super) fn render_flat_folder_row(
                 Sense::click(),
             );
             if plus_resp.hovered() || plus_menu_open {
-                ui.painter().rect_filled(
-                    plus_rect,
-                    CornerRadius::same(5),
-                    p.surface_hover(glass),
-                );
+                ui.painter()
+                    .rect_filled(plus_rect, CornerRadius::same(5), p.surface_hover(glass));
             }
             draw_icon(
                 ui.painter(),
@@ -221,7 +224,10 @@ pub(super) fn render_flat_folder_row(
                 Icon::Plus,
                 lerp_color(p.text_secondary, p.text_primary, hov),
             );
-            if plus_resp.on_hover_cursor(CursorIcon::PointingHand).clicked() {
+            if plus_resp
+                .on_hover_cursor(CursorIcon::PointingHand)
+                .clicked()
+            {
                 let now_open = !plus_menu_open;
                 let frame_key = ui.input(|i| i.time);
                 ui.ctx().data_mut(|d| {
@@ -247,8 +253,7 @@ pub(super) fn render_flat_folder_row(
                 .unwrap_or(f64::MAX);
             let click_pos = ui.input(|i| i.pointer.interact_pos());
             let menu_rect = ui.ctx().data(|d| d.get_temp::<Rect>(menu_rect_id));
-            let inside_menu =
-                click_pos.is_some_and(|pt| menu_rect.is_some_and(|r| r.contains(pt)));
+            let inside_menu = click_pos.is_some_and(|pt| menu_rect.is_some_and(|r| r.contains(pt)));
             if (current_time - toggle_frame).abs() > 1e-6 && !inside_menu {
                 ui.ctx().data_mut(|d| {
                     d.insert_temp(plus_menu_id, false);
@@ -268,63 +273,54 @@ pub(super) fn render_flat_folder_row(
                 &[s.folder_ctx_new_note, s.folder_ctx_new_subfolder],
                 false,
             );
-            let area_resp = egui::Area::new(ui.make_persistent_id((
-                "fld_plus_menu_area",
-                folder_path,
-            )))
-            .order(egui::Order::Tooltip)
-            .movable(false)
-            .fixed_pos(pos2(
-                (plus_rect.right() - menu_w).max(rect.left()),
-                plus_rect.bottom() + 3.0,
-            ))
-            .show(ui.ctx(), |ui| {
-                    egui::Frame::popup(ui.style()).show(ui, |ui| {
-                        // Cap the available width: without this the Area
-                        // defaults to the full default_area_size width and
-                        // the rows (which fill available_width) paint the
-                        // whole sidebar regardless of set_min_width.
-                        ui.set_max_width(menu_w);
-                        ui.set_min_width(menu_w);
-                        if context_menu_row(
-                            ui,
-                            p,
-                            Icon::Document,
-                            s.folder_ctx_new_note,
-                            false,
-                        )
-                        .clicked()
-                        {
-                            actions.push(
-                                VaultAction::CreateInFolder {
-                                    folder: folder_path.to_string(),
-                                    kind: CreateItemKind::Note,
-                                }
-                                .into(),
-                            );
-                            ui.ctx()
-                                .data_mut(|d| d.insert_temp(plus_menu_id, false));
-                            ui.close();
-                        }
-                        if context_menu_row(
-                            ui,
-                            p,
-                            Icon::Folder,
-                            s.folder_ctx_new_subfolder,
-                            false,
-                        )
-                        .clicked()
-                        {
-                            emit_start_create_subfolder(
-                                actions,
-                                folder_path,
-                                ui.ctx(),
-                                Some(plus_menu_id),
-                            );
-                            ui.close();
-                        }
+            let area_resp =
+                egui::Area::new(ui.make_persistent_id(("fld_plus_menu_area", folder_path)))
+                    .order(egui::Order::Tooltip)
+                    .movable(false)
+                    .fixed_pos(pos2(
+                        (plus_rect.right() - menu_w).max(rect.left()),
+                        plus_rect.bottom() + 3.0,
+                    ))
+                    .show(ui.ctx(), |ui| {
+                        egui::Frame::popup(ui.style()).show(ui, |ui| {
+                            // Cap the available width: without this the Area
+                            // defaults to the full default_area_size width and
+                            // the rows (which fill available_width) paint the
+                            // whole sidebar regardless of set_min_width.
+                            ui.set_max_width(menu_w);
+                            ui.set_min_width(menu_w);
+                            if context_menu_row(ui, p, Icon::Document, s.folder_ctx_new_note, false)
+                                .clicked()
+                            {
+                                actions.push(
+                                    VaultAction::CreateInFolder {
+                                        folder: folder_path.to_string(),
+                                        kind: CreateItemKind::Note,
+                                    }
+                                    .into(),
+                                );
+                                ui.ctx().data_mut(|d| d.insert_temp(plus_menu_id, false));
+                                ui.close();
+                            }
+                            if context_menu_row(
+                                ui,
+                                p,
+                                Icon::Folder,
+                                s.folder_ctx_new_subfolder,
+                                false,
+                            )
+                            .clicked()
+                            {
+                                emit_start_create_subfolder(
+                                    actions,
+                                    folder_path,
+                                    ui.ctx(),
+                                    Some(plus_menu_id),
+                                );
+                                ui.close();
+                            }
+                        });
                     });
-                });
             // Remember where the menu surface is so the close check above
             // can exempt clicks aimed at its rows.
             ui.ctx()
@@ -379,11 +375,8 @@ pub(super) fn render_flat_folder_row(
     let plus_area_clicked = ui.input(|i| {
         i.pointer.any_click()
             && i.pointer.latest_pos().is_some_and(|pos| {
-                Rect::from_center_size(
-                    pos2(rect.right() - 14.0, rect.center().y),
-                    vec2(20.0, 20.0),
-                )
-                .contains(pos)
+                Rect::from_center_size(pos2(rect.right() - 14.0, rect.center().y), vec2(20.0, 20.0))
+                    .contains(pos)
             })
     });
     if resp.clicked() && !plus_area_clicked {
@@ -395,7 +388,11 @@ pub(super) fn render_flat_folder_row(
             let menu_w = ctx_menu_width(
                 ui,
                 &[
-                    if is_pinned { s.folder_ctx_unpin } else { s.folder_ctx_pin },
+                    if is_pinned {
+                        s.folder_ctx_unpin
+                    } else {
+                        s.folder_ctx_pin
+                    },
                     s.folder_ctx_new_note,
                     s.folder_ctx_new_board,
                     s.folder_ctx_new_table,

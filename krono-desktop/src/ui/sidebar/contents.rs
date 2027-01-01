@@ -253,11 +253,16 @@ pub(super) fn render_sidebar_contents(
                 with_alpha(p.surface_hover(glass), hov),
             );
         }
-        let g = ui
-            .painter()
-            .layout_no_wrap(spaces_hdr.to_string(), font_medium(10.0), p.text_secondary);
-        ui.painter()
-            .galley(pos2(r.left() + 2.0, r.center().y - g.size().y * 0.5), g, p.text_secondary);
+        let g = ui.painter().layout_no_wrap(
+            spaces_hdr.to_string(),
+            font_medium(10.0),
+            p.text_secondary,
+        );
+        ui.painter().galley(
+            pos2(r.left() + 2.0, r.center().y - g.size().y * 0.5),
+            g,
+            p.text_secondary,
+        );
         // Chevron icon at the right edge: down = expanded, right = collapsed.
         let chevron_icon = if modules.spaces_collapsed {
             Icon::ChevronRight
@@ -266,29 +271,32 @@ pub(super) fn render_sidebar_contents(
         };
         draw_icon(
             ui.painter(),
-            Rect::from_center_size(
-                pos2(r.right() - 10.0, r.center().y),
-                vec2(12.0, 12.0),
-            ),
+            Rect::from_center_size(pos2(r.right() - 10.0, r.center().y), vec2(12.0, 12.0)),
             chevron_icon,
             lerp_color(p.text_secondary, p.text_primary, hov),
         );
         let tip_text = match lang {
-            Lang::Ru => if modules.spaces_collapsed {
-                "Развернуть раздел"
-            } else {
-                "Свернуть раздел"
-            },
-            Lang::En => if modules.spaces_collapsed {
-                "Expand section"
-            } else {
-                "Collapse section"
-            },
-            Lang::Zh => if modules.spaces_collapsed {
-                "展开此区块"
-            } else {
-                "折叠此区块"
-            },
+            Lang::Ru => {
+                if modules.spaces_collapsed {
+                    "Развернуть раздел"
+                } else {
+                    "Свернуть раздел"
+                }
+            }
+            Lang::En => {
+                if modules.spaces_collapsed {
+                    "Expand section"
+                } else {
+                    "Collapse section"
+                }
+            }
+            Lang::Zh => {
+                if modules.spaces_collapsed {
+                    "展开此区块"
+                } else {
+                    "折叠此区块"
+                }
+            }
         };
         if resp
             .on_hover_cursor(CursorIcon::PointingHand)
@@ -301,24 +309,28 @@ pub(super) fn render_sidebar_contents(
     ui.add_space(3.0);
 
     if !modules.spaces_collapsed {
-    render_diary_calendar(
-        ctx,
-        ui,
-        p,
-        lang,
-        cal.open,
-        cal.year,
-        cal.month,
-        cal.today,
-        selected_path,
-        cal.daily_dates,
-        false,
-        actions,
-    );
-    if modules.show_block {
-        let row_w = ui.available_width().max(80.0);
-        let space_row =
-            |ui: &mut Ui, id_salt: &str, icon: Icon, label: &str, active: bool| -> bool {
+        render_diary_calendar(
+            ctx,
+            ui,
+            p,
+            lang,
+            cal.open,
+            cal.year,
+            cal.month,
+            cal.today,
+            selected_path,
+            cal.daily_dates,
+            false,
+            actions,
+        );
+        if modules.show_block {
+            let row_w = ui.available_width().max(80.0);
+            let space_row = |ui: &mut Ui,
+                             id_salt: &str,
+                             icon: Icon,
+                             label: &str,
+                             active: bool|
+             -> bool {
                 let (r, resp) = ui.allocate_exact_size(vec2(row_w, 28.0), Sense::click());
                 let hov = anim_bool_eased(ctx, resp.id.with(id_salt), resp.hovered(), 0.10);
                 if active {
@@ -363,18 +375,17 @@ pub(super) fn render_sidebar_contents(
                 resp.on_hover_cursor(CursorIcon::PointingHand).clicked()
             };
 
-        if modules.show_media_library
-            && space_row(ui, "mod_media", Icon::Image, s.sb_module_media, false)
-        {
-            actions.push(ShellAction::OpenSidebarModule(SidebarModule::MediaLibrary).into());
-        }
-        if modules.show_english {
-            let lang_label = {
-                let raw = modules.study_language.trim();
-                if raw.is_empty() {
-                    s.sb_module_english.to_string()
-                } else if let Some((_, ru, en, zh)) =
-                    crate::config::STUDY_LANGUAGE_PRESETS
+            if modules.show_media_library
+                && space_row(ui, "mod_media", Icon::Image, s.sb_module_media, false)
+            {
+                actions.push(ShellAction::OpenSidebarModule(SidebarModule::MediaLibrary).into());
+            }
+            if modules.show_english {
+                let lang_label = {
+                    let raw = modules.study_language.trim();
+                    if raw.is_empty() {
+                        s.sb_module_english.to_string()
+                    } else if let Some((_, ru, en, zh)) = crate::config::STUDY_LANGUAGE_PRESETS
                         .iter()
                         .find(|(id, ru, en, zh)| {
                             id.eq_ignore_ascii_case(raw)
@@ -382,51 +393,52 @@ pub(super) fn render_sidebar_contents(
                                 || en.eq_ignore_ascii_case(raw)
                                 || *zh == raw
                         })
-                {
-                    match lang {
-                        Lang::Ru => (*ru).to_string(),
-                        Lang::En => (*en).to_string(),
-                        Lang::Zh => (*zh).to_string(),
+                    {
+                        match lang {
+                            Lang::Ru => (*ru).to_string(),
+                            Lang::En => (*en).to_string(),
+                            Lang::Zh => (*zh).to_string(),
+                        }
+                    } else {
+                        raw.to_string()
                     }
-                } else {
-                    raw.to_string()
+                };
+                if space_row(
+                    ui,
+                    "mod_lang",
+                    Icon::Globe,
+                    &lang_label,
+                    view_mode == ViewMode::English,
+                ) {
+                    actions.push(ShellAction::OpenSidebarModule(SidebarModule::English).into());
                 }
-            };
-            if space_row(
-                ui,
-                "mod_lang",
-                Icon::Globe,
-                &lang_label,
-                view_mode == ViewMode::English,
-            ) {
-                actions.push(ShellAction::OpenSidebarModule(SidebarModule::English).into());
             }
-        }
-        if modules.show_storyboard
-            && space_row(
-                ui,
-                "mod_storyboard",
-                Icon::Clapperboard,
-                s.sb_module_storyboard,
-                view_mode == ViewMode::Storyboard,
-            )
-        {
-            actions.push(ShellAction::OpenSidebarModule(SidebarModule::Storyboard).into());
-        }
-        if modules.git_repo_present && modules.show_git {
-            if space_row(
-                ui,
-                "mod_git",
-                Icon::GitHub,
-                s.sb_module_git,
-                view_mode == ViewMode::Git,
-            ) {
+            if modules.show_storyboard
+                && space_row(
+                    ui,
+                    "mod_storyboard",
+                    Icon::Clapperboard,
+                    s.sb_module_storyboard,
+                    view_mode == ViewMode::Storyboard,
+                )
+            {
+                actions.push(ShellAction::OpenSidebarModule(SidebarModule::Storyboard).into());
+            }
+            if modules.git_repo_present
+                && modules.show_git
+                && space_row(
+                    ui,
+                    "mod_git",
+                    Icon::GitHub,
+                    s.sb_module_git,
+                    view_mode == ViewMode::Git,
+                )
+            {
                 actions.push(ShellAction::OpenSidebarModule(SidebarModule::Git).into());
             }
+            // The Trash module moved to the pinned footer (Explorer-style
+            // icon button in the bottom-left corner) — see section 5 below.
         }
-        // The Trash module moved to the pinned footer (Explorer-style
-        // icon button in the bottom-left corner) — see section 5 below.
-    }
     }
 
     ui.add_space(6.0);

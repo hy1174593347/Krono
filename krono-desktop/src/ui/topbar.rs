@@ -1662,7 +1662,11 @@ fn render_recent_tabs_bar(
                         let tab_menu_w = crate::ui::components::ctx_menu_content_width(
                             ui,
                             &[
-                                if is_pinned { s.tab_ctx_unpin } else { s.tab_ctx_pin },
+                                if is_pinned {
+                                    s.tab_ctx_unpin
+                                } else {
+                                    s.tab_ctx_pin
+                                },
                                 s.tab_ctx_open_right,
                                 s.tab_ctx_close,
                             ],

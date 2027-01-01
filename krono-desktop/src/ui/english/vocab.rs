@@ -106,13 +106,11 @@ pub(super) fn render_vocab(
                         if icon_button(ui, p, Icon::Close, s.cancel_btn, false).clicked() {
                             state.last_deleted_word = None;
                         }
-                        let undo_g = ui
-                            .painter()
-                            .layout_no_wrap(
-                                s.eng_undo_btn.to_string(),
-                                font_medium(11.5),
-                                p.accent_text,
-                            );
+                        let undo_g = ui.painter().layout_no_wrap(
+                            s.eng_undo_btn.to_string(),
+                            font_medium(11.5),
+                            p.accent_text,
+                        );
                         let undo_btn = egui::Button::new(
                             RichText::new(s.eng_undo_btn)
                                 .font(font_medium(11.5))

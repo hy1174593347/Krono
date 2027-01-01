@@ -48,7 +48,8 @@ pub fn duplicate_selected_lines(
         .iter()
         .map(|l| l.chars().count())
         .sum::<usize>()
-        + gap - 1;
+        + gap
+        - 1;
 
     let mut out_lines: Vec<String> = lines.iter().map(|s| s.to_string()).collect();
     let copied: Vec<String> = out_lines[first_line..=last_line].to_vec();
@@ -177,7 +178,6 @@ pub fn insert_or_update_toc(body: &str, cursor: usize) -> Option<(String, usize)
     out.push_str(&block);
     out.push_str(trail);
     out.push_str(&body[sb..]);
-    let caret =
-        body[..sb].chars().count() + lead.chars().count() + block.chars().count();
+    let caret = body[..sb].chars().count() + lead.chars().count() + block.chars().count();
     Some((out, caret))
 }

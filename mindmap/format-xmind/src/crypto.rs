@@ -311,11 +311,11 @@ impl AesKey {
     fn encrypt_block(&self, input: &[u8; 16]) -> [u8; 16] {
         let mut s = *input;
         add_round_key(&mut s, &self.round_keys[0]);
-        for r in 1..self.rounds {
+        for key in &self.round_keys[1..=self.rounds - 1] {
             sub_bytes(&mut s);
             shift_rows(&mut s);
             mix_columns(&mut s);
-            add_round_key(&mut s, &self.round_keys[r]);
+            add_round_key(&mut s, key);
         }
         sub_bytes(&mut s);
         shift_rows(&mut s);

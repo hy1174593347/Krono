@@ -156,7 +156,9 @@ impl KronoApp {
         let vault_dir = self.config.vault_dir.clone();
         self.git_ui.push_after_commit = push_after;
         self.spawn_git_job(ctx, move || {
-            GitJobEvent::Commit(git_local::commit_paths(&vault_dir, &selected, &message, amend))
+            GitJobEvent::Commit(git_local::commit_paths(
+                &vault_dir, &selected, &message, amend,
+            ))
         });
     }
 
@@ -175,9 +177,7 @@ impl KronoApp {
             return;
         }
         let vault_dir = self.config.vault_dir.clone();
-        self.spawn_git_job(ctx, move || {
-            GitJobEvent::Push(git_local::push(&vault_dir))
-        });
+        self.spawn_git_job(ctx, move || GitJobEvent::Push(git_local::push(&vault_dir)));
     }
 
     pub(super) fn git_fetch_now(&mut self, ctx: &egui::Context) {
@@ -385,31 +385,30 @@ impl KronoApp {
         // Split tracked (checkout) from untracked (clean) paths: an
         // untracked path is not in the index, so `git checkout --` on it
         // would fail with a pathspec error.
-        let (tracked, untracked): (Vec<String>, Vec<String>) =
-            match self.git_ui.status.as_ref() {
-                Some(st) => {
-                    // Map both path forms (vault-relative display path and
-                    // repo-root-relative porcelain path) to the canonical
-                    // vault-relative path, which is what `git clean`
-                    // resolves against its cwd (the vault directory).
-                    let find_untracked = |p: &str| -> Option<String> {
-                        st.untracked.iter().find_map(|c| {
-                            (c.path == p || c.repo_path == p)
-                                .then(|| c.path.trim_start_matches('/').to_string())
-                        })
-                    };
-                    let mut tracked: Vec<String> = Vec::new();
-                    let mut untracked: Vec<String> = Vec::new();
-                    for p in &paths {
-                        match find_untracked(p) {
-                            Some(clean_path) => untracked.push(clean_path),
-                            None => tracked.push(p.clone()),
-                        }
+        let (tracked, untracked): (Vec<String>, Vec<String>) = match self.git_ui.status.as_ref() {
+            Some(st) => {
+                // Map both path forms (vault-relative display path and
+                // repo-root-relative porcelain path) to the canonical
+                // vault-relative path, which is what `git clean`
+                // resolves against its cwd (the vault directory).
+                let find_untracked = |p: &str| -> Option<String> {
+                    st.untracked.iter().find_map(|c| {
+                        (c.path == p || c.repo_path == p)
+                            .then(|| c.path.trim_start_matches('/').to_string())
+                    })
+                };
+                let mut tracked: Vec<String> = Vec::new();
+                let mut untracked: Vec<String> = Vec::new();
+                for p in &paths {
+                    match find_untracked(p) {
+                        Some(clean_path) => untracked.push(clean_path),
+                        None => tracked.push(p.clone()),
                     }
-                    (tracked, untracked)
                 }
-                None => (paths.clone(), Vec::new()),
-            };
+                (tracked, untracked)
+            }
+            None => (paths.clone(), Vec::new()),
+        };
         let vault_dir = self.config.vault_dir.clone();
         self.git_ui.busy = true;
         self.spawn_git_job(ctx, move || {
@@ -436,29 +435,28 @@ impl KronoApp {
             return;
         }
         let vault_dir = self.config.vault_dir.clone();
-        let (paths, untracked): (Vec<String>, Vec<String>) =
-            match self.git_ui.status.as_ref() {
-                Some(st) => {
-                    let keep = |p: &String| !self.git_ui.deselected.contains(p);
-                    let paths: Vec<String> = if all {
-                        Vec::new()
-                    } else {
-                        st.changes
-                            .iter()
-                            .filter(|c| keep(&c.path))
-                            .map(|c| c.repo_path.clone())
-                            .collect()
-                    };
-                    let untracked: Vec<String> = st
-                        .untracked
+        let (paths, untracked): (Vec<String>, Vec<String>) = match self.git_ui.status.as_ref() {
+            Some(st) => {
+                let keep = |p: &String| !self.git_ui.deselected.contains(p);
+                let paths: Vec<String> = if all {
+                    Vec::new()
+                } else {
+                    st.changes
                         .iter()
-                        .map(|c| c.path.clone())
-                        .filter(|p| all || keep(p))
-                        .collect();
-                    (paths, untracked)
-                }
-                None => (Vec::new(), Vec::new()),
-            };
+                        .filter(|c| keep(&c.path))
+                        .map(|c| c.repo_path.clone())
+                        .collect()
+                };
+                let untracked: Vec<String> = st
+                    .untracked
+                    .iter()
+                    .map(|c| c.path.clone())
+                    .filter(|p| all || keep(p))
+                    .collect();
+                (paths, untracked)
+            }
+            None => (Vec::new(), Vec::new()),
+        };
         self.spawn_git_job(ctx, move || {
             let res = git_local::discard(&vault_dir, &paths, all);
             // Remove untracked files too (git clean per-path).
@@ -490,7 +488,7 @@ impl KronoApp {
         if self
             .git_ui
             .repo_checked_at
-            .map_or(true, |at| now.duration_since(at) >= REPO_CHECK_PERIOD)
+            .is_none_or(|at| now.duration_since(at) >= REPO_CHECK_PERIOD)
         {
             self.git_ui.repo_checked_at = Some(now);
             let present = git_local::has_local_git_repo(&self.config.vault_dir);
@@ -526,7 +524,7 @@ impl KronoApp {
             if self
                 .git_ui
                 .status_checked_at
-                .map_or(true, |at| now.duration_since(at) >= STATUS_REFRESH_PERIOD)
+                .is_none_or(|at| now.duration_since(at) >= STATUS_REFRESH_PERIOD)
             {
                 self.git_refresh_status(ctx);
                 return;
@@ -588,9 +586,7 @@ impl KronoApp {
                 }
                 if push_after && git_local::has_remote(&self.config.vault_dir) {
                     let vault_dir = self.config.vault_dir.clone();
-                    self.spawn_git_job(ctx, move || {
-                        GitJobEvent::Push(git_local::push(&vault_dir))
-                    });
+                    self.spawn_git_job(ctx, move || GitJobEvent::Push(git_local::push(&vault_dir)));
                 } else {
                     self.refresh_git_status_after_mutation(ctx);
                 }

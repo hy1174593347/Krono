@@ -211,21 +211,26 @@ pub(super) fn render_segmented<T: Copy + PartialEq>(
                 ui.spacing_mut().button_padding = vec2(10.0, 4.0);
                 for &(val, lbl) in items {
                     let active = *current == val;
-                    let fg = if active { p.accent_text } else { p.text_secondary };
+                    let fg = if active {
+                        p.accent_text
+                    } else {
+                        p.text_secondary
+                    };
                     // Pre-measure the label so the button keeps a stable width
                     // when egui swaps to the `hovered` visuals on hover.
-                    let galley = ui
-                        .painter()
-                        .layout_no_wrap(lbl.to_string(), font_medium(12.0), fg);
-                    let btn = egui::Button::new(RichText::new(lbl).font(font_medium(12.0)).color(fg))
-                        .fill(if active {
-                            p.accent_soft
-                        } else {
-                            Color32::TRANSPARENT
-                        })
-                        .stroke(Stroke::NONE)
-                        .corner_radius(CornerRadius::same(6))
-                        .min_size(vec2(galley.size().x + 20.0 + 1.0, 26.0));
+                    let galley =
+                        ui.painter()
+                            .layout_no_wrap(lbl.to_string(), font_medium(12.0), fg);
+                    let btn =
+                        egui::Button::new(RichText::new(lbl).font(font_medium(12.0)).color(fg))
+                            .fill(if active {
+                                p.accent_soft
+                            } else {
+                                Color32::TRANSPARENT
+                            })
+                            .stroke(Stroke::NONE)
+                            .corner_radius(CornerRadius::same(6))
+                            .min_size(vec2(galley.size().x + 20.0 + 1.0, 26.0));
                     if ui
                         .add(btn)
                         .on_hover_cursor(CursorIcon::PointingHand)
@@ -368,18 +373,22 @@ pub(super) fn render_all_done(
                             } else {
                                 p.text_primary
                             };
-                            let galley = ui
-                                .painter()
-                                .layout_no_wrap(label.to_string(), font_medium(12.5), fg);
-                            let btn = egui::Button::new(RichText::new(label).font(font_medium(12.5)).color(fg))
-                                .fill(if primary { p.accent } else { p.bg_canvas })
-                                .stroke(if primary {
-                                    Stroke::NONE
-                                } else {
-                                    Stroke::new(1.0, p.border_subtle)
-                                })
-                                .corner_radius(CornerRadius::same(8))
-                                .min_size(vec2(galley.size().x + 24.0, 32.0));
+                            let galley = ui.painter().layout_no_wrap(
+                                label.to_string(),
+                                font_medium(12.5),
+                                fg,
+                            );
+                            let btn = egui::Button::new(
+                                RichText::new(label).font(font_medium(12.5)).color(fg),
+                            )
+                            .fill(if primary { p.accent } else { p.bg_canvas })
+                            .stroke(if primary {
+                                Stroke::NONE
+                            } else {
+                                Stroke::new(1.0, p.border_subtle)
+                            })
+                            .corner_radius(CornerRadius::same(8))
+                            .min_size(vec2(galley.size().x + 24.0, 32.0));
                             ui.add(btn)
                                 .on_hover_cursor(CursorIcon::PointingHand)
                                 .clicked()

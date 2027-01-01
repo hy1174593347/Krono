@@ -1,7 +1,5 @@
 use crate::i18n::Lang;
-use crate::sync::github::{
-    sync_with_github, test_connection, ConflictSide, RepoInfo, SyncSummary,
-};
+use crate::sync::github::{sync_with_github, test_connection, ConflictSide, RepoInfo, SyncSummary};
 use eframe::egui;
 use std::{
     collections::HashMap,

@@ -405,7 +405,11 @@ fn render_library_card(
                         ui.painter(),
                         icon_rect,
                         icon,
-                        if hov { p.text_primary } else { p.text_secondary },
+                        if hov {
+                            p.text_primary
+                        } else {
+                            p.text_secondary
+                        },
                     );
                 }
             }

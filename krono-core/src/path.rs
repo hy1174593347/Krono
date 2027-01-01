@@ -180,9 +180,7 @@ pub fn validate_vault_path(raw: &str) -> Result<(String, VaultFileKind), String>
         if seg.is_empty()
             || seg == "."
             || seg == ".."
-            || (seg.starts_with('.')
-                && seg != ".gitignore"
-                && !seg.starts_with(".gitignore."))
+            || (seg.starts_with('.') && seg != ".gitignore" && !seg.starts_with(".gitignore."))
         {
             return Err(format!("disallowed path segment '{seg}' in '{raw}'"));
         }
@@ -556,7 +554,6 @@ mod tests {
         );
         // A different dotfile whose name merely starts with `.gitignore`.
         assert!(!is_indexable(".gitignoredb.md"));
-
 
         assert!(is_mcp_accessible("folder/note.md"));
         assert!(!is_mcp_accessible("notes/secret.md.enc"));

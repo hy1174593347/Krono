@@ -80,7 +80,10 @@ fn titles(app: &App) -> Vec<String> {
 
 fn fresh() -> (egui::Context, App) {
     let ctx = egui::Context::default();
-    let mut app = App::new(Session::blank_seeded(7), Box::new(mm_desktop::SystemDialogs));
+    let mut app = App::new(
+        Session::blank_seeded(7),
+        Box::new(mm_desktop::SystemDialogs),
+    );
     for _ in 0..3 {
         frame(&ctx, &mut app, vec![]);
     }
@@ -151,7 +154,10 @@ fn arrow_keys_navigate_tree() {
 #[test]
 fn tab_works_with_external_focusable_widget() {
     let ctx = egui::Context::default();
-    let mut app = App::new(Session::blank_seeded(7), Box::new(mm_desktop::SystemDialogs));
+    let mut app = App::new(
+        Session::blank_seeded(7),
+        Box::new(mm_desktop::SystemDialogs),
+    );
     let mut slider = 0.0f32;
     fn run(ctx: &egui::Context, app: &mut App, slider: &mut f32, events: Vec<egui::Event>) {
         let mut out = ctx.run_ui(

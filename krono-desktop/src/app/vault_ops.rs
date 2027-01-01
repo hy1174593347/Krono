@@ -1750,17 +1750,17 @@ impl KronoApp {
             }
         }
         let mut trashed: Vec<String> = Vec::new();
-        if month_hub_exists && !other_month {
-            if delete_note(&self.config.vault_dir, &month_hub).is_ok() {
-                let _ = self.index.remove_note(&month_hub);
-                trashed.push(month_hub);
-            }
+        if month_hub_exists
+            && !other_month
+            && delete_note(&self.config.vault_dir, &month_hub).is_ok()
+        {
+            let _ = self.index.remove_note(&month_hub);
+            trashed.push(month_hub);
         }
-        if year_hub_exists && !other_year {
-            if delete_note(&self.config.vault_dir, &year_hub).is_ok() {
-                let _ = self.index.remove_note(&year_hub);
-                trashed.push(year_hub);
-            }
+        if year_hub_exists && !other_year && delete_note(&self.config.vault_dir, &year_hub).is_ok()
+        {
+            let _ = self.index.remove_note(&year_hub);
+            trashed.push(year_hub);
         }
         if trashed.is_empty() {
             return;
@@ -1795,10 +1795,10 @@ impl KronoApp {
             }
         }
         // Prune now-empty parent folders: daily/YYYY/MM then daily/YYYY.
-        let month_dir =
-            self.config
-                .vault_dir
-                .join(format!("daily/{:04}/{:02}", date.year, date.month));
+        let month_dir = self
+            .config
+            .vault_dir
+            .join(format!("daily/{:04}/{:02}", date.year, date.month));
         if month_dir.is_dir()
             && std::fs::read_dir(&month_dir)
                 .map(|mut r| r.next().is_none())
@@ -1806,7 +1806,10 @@ impl KronoApp {
         {
             let _ = std::fs::remove_dir(&month_dir);
         }
-        let year_dir = self.config.vault_dir.join(format!("daily/{:04}", date.year));
+        let year_dir = self
+            .config
+            .vault_dir
+            .join(format!("daily/{:04}", date.year));
         if year_dir.is_dir()
             && std::fs::read_dir(&year_dir)
                 .map(|mut r| r.next().is_none())
@@ -1847,11 +1850,7 @@ impl KronoApp {
     /// while the destination already exists.
     fn trash_dest_for(&self, rel: &str) -> std::path::PathBuf {
         let vault = self.config.vault_dir.clone();
-        let file_name = rel
-            .rsplit(['/', '\\'])
-            .next()
-            .unwrap_or(rel)
-            .to_string();
+        let file_name = rel.rsplit(['/', '\\']).next().unwrap_or(rel).to_string();
         let clean = Self::trash_strip_timestamp(&file_name);
         // Flattened folder names encode '/' as '__': restore the hierarchy.
         let rel_dest = clean.replace("__", "/");
@@ -1938,7 +1937,8 @@ impl KronoApp {
         if failures.is_empty() {
             if restored > 0 {
                 self.push_toast(
-                    s.toast_trash_restored_count.replace("{n}", &restored.to_string()),
+                    s.toast_trash_restored_count
+                        .replace("{n}", &restored.to_string()),
                     ToastKind::Success,
                 );
             }

@@ -959,57 +959,57 @@ impl App {
         response.context_menu(|ui| {
             // 菜单比窗口高时滚动显示，不让后面的项被截掉。
             crate::scroll_menu(ui, |ui| {
-            let mut chosen = None;
-            let has = self.selected.is_some();
-            self.highlight_controls(ui);
-            let menus = self.menus();
-            let items = self.context_items(&menus);
-            if !has && editable && ui.button(tr("插入自由主题")).clicked() {
-                insert_at = egui::Popup::position_of_id(
-                    ui.ctx(),
-                    egui::Popup::context_menu(&response).get_id(),
-                );
-                ui.close();
-            }
-            if editable
-                && self
-                    .selected_topic()
-                    .and_then(mm_session::commands::attachment_entry)
-                    .is_some()
-            {
-                for (label, action) in [
-                    (tr("另存附件…"), Action::SaveAttachment),
-                    (tr("移除附件"), Action::RemoveAttachment),
-                ] {
-                    if ui.button(label).clicked() {
-                        chosen = Some(action);
-                        ui.close();
+                let mut chosen = None;
+                let has = self.selected.is_some();
+                self.highlight_controls(ui);
+                let menus = self.menus();
+                let items = self.context_items(&menus);
+                if !has && editable && ui.button(tr("插入自由主题")).clicked() {
+                    insert_at = egui::Popup::position_of_id(
+                        ui.ctx(),
+                        egui::Popup::context_menu(&response).get_id(),
+                    );
+                    ui.close();
+                }
+                if editable
+                    && self
+                        .selected_topic()
+                        .and_then(mm_session::commands::attachment_entry)
+                        .is_some()
+                {
+                    for (label, action) in [
+                        (tr("另存附件…"), Action::SaveAttachment),
+                        (tr("移除附件"), Action::RemoveAttachment),
+                    ] {
+                        if ui.button(label).clicked() {
+                            chosen = Some(action);
+                            ui.close();
+                        }
                     }
                 }
-            }
-            if self
-                .selected_topic()
-                .and_then(mm_session::commands::topic_image_entry)
-                .is_some()
-                && ui.button(tr("预览图片")).clicked()
-            {
-                chosen = Some(Action::PreviewImage);
-                ui.close();
-            }
-            if editable
-                && self
+                if self
                     .selected_topic()
                     .and_then(mm_session::commands::topic_image_entry)
                     .is_some()
-                && ui.button(tr("另存主题图片…")).clicked()
-            {
-                chosen = Some(Action::SaveTopicImage);
-                ui.close();
-            }
-            crate::menu_items(ui, &items, &mut chosen);
-            if let Some(action) = chosen {
-                self.perform(action);
-            }
+                    && ui.button(tr("预览图片")).clicked()
+                {
+                    chosen = Some(Action::PreviewImage);
+                    ui.close();
+                }
+                if editable
+                    && self
+                        .selected_topic()
+                        .and_then(mm_session::commands::topic_image_entry)
+                        .is_some()
+                    && ui.button(tr("另存主题图片…")).clicked()
+                {
+                    chosen = Some(Action::SaveTopicImage);
+                    ui.close();
+                }
+                crate::menu_items(ui, &items, &mut chosen);
+                if let Some(action) = chosen {
+                    self.perform(action);
+                }
             });
         });
 

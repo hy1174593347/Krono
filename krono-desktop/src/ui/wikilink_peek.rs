@@ -585,12 +585,7 @@ pub fn render_wikilink_peek_popover(
             "Encrypted note — content hidden",
             "Note is empty",
         ),
-        Lang::Zh => (
-            "打开",
-            "分屏打开",
-            "加密笔记 — 内容已隐藏",
-            "笔记为空",
-        ),
+        Lang::Zh => ("打开", "分屏打开", "加密笔记 — 内容已隐藏", "笔记为空"),
     };
 
     let mut close_after = false;

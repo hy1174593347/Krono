@@ -1,5 +1,4 @@
 use crate::i18n::{strings, Lang};
-use std::collections::HashMap;
 use crate::storage::vault::CustomTemplateInfo;
 use crate::ui::components::{
     focus_on_modal_open, hairline_h, icon_button, primary_button, reset_focus_gate,
@@ -12,6 +11,7 @@ use crate::ui::{CreateItemKind, ShellAction, UiAction};
 use eframe::egui::{
     self, pos2, vec2, Align2, Color32, CornerRadius, CursorIcon, Margin, Rect, Sense, Stroke,
 };
+use std::collections::HashMap;
 
 #[derive(Clone, Debug)]
 pub struct CreateModalState {
@@ -1044,17 +1044,26 @@ pub fn render_sync_conflict_dialog(
                                     ] {
                                         let selected = current == side;
                                         let btn = egui::Button::new(
-                                            egui::RichText::new(label).font(font_medium(12.0))
+                                            egui::RichText::new(label)
+                                                .font(font_medium(12.0))
                                                 .color(if selected {
                                                     p.accent
                                                 } else {
                                                     p.text_secondary
                                                 }),
                                         )
-                                        .fill(if selected { p.bg_selected } else { p.bg_elevated })
+                                        .fill(if selected {
+                                            p.bg_selected
+                                        } else {
+                                            p.bg_elevated
+                                        })
                                         .stroke(Stroke::new(
                                             1.0_f32,
-                                            if selected { p.accent } else { p.border_hairline },
+                                            if selected {
+                                                p.accent
+                                            } else {
+                                                p.border_hairline
+                                            },
                                         ))
                                         .corner_radius(CornerRadius::same(6));
                                         if ui.add(btn).clicked() {

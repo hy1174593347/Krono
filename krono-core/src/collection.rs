@@ -2890,7 +2890,11 @@ mod tests {
         assert_eq!(movie_opt.label, "电影");
         let status_col = doc.columns.iter().find(|c| c.id == "status").unwrap();
         assert_eq!(status_col.name, "状态");
-        let watched_opt = status_col.options.iter().find(|o| o.id == "watched").unwrap();
+        let watched_opt = status_col
+            .options
+            .iter()
+            .find(|o| o.id == "watched")
+            .unwrap();
         assert_eq!(watched_opt.label, "看过");
     }
 

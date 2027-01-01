@@ -90,10 +90,14 @@ impl GitHost {
                     token,
                 )
             }
-            GitHostKind::Gitee | GitHostKind::GitCode => {
-                self.with_token(&format!("{}/branches/{encoded_branch}", self.api_base), token)
-            }
-            _ => self.with_token(&format!("{}/branches/{encoded_branch}", self.api_base), token),
+            GitHostKind::Gitee | GitHostKind::GitCode => self.with_token(
+                &format!("{}/branches/{encoded_branch}", self.api_base),
+                token,
+            ),
+            _ => self.with_token(
+                &format!("{}/branches/{encoded_branch}", self.api_base),
+                token,
+            ),
         }
     }
 
@@ -116,7 +120,10 @@ impl GitHost {
                 )
             }
             _ => self.with_token(
-                &format!("{}/contents/{encoded_path}?ref={encoded_ref}", self.api_base),
+                &format!(
+                    "{}/contents/{encoded_path}?ref={encoded_ref}",
+                    self.api_base
+                ),
                 token,
             ),
         }
@@ -131,14 +138,15 @@ impl GitHost {
                     .as_deref()
                     .unwrap_or(self.api_base.as_str());
                 self.with_token(
-                    &format!(
-                        "{root}/repository/commits?path={encoded_path}&per_page={per_page}"
-                    ),
+                    &format!("{root}/repository/commits?path={encoded_path}&per_page={per_page}"),
                     token,
                 )
             }
             _ => self.with_token(
-                &format!("{}/commits?path={encoded_path}&per_page={per_page}", self.api_base),
+                &format!(
+                    "{}/commits?path={encoded_path}&per_page={per_page}",
+                    self.api_base
+                ),
                 token,
             ),
         }
@@ -291,7 +299,10 @@ mod tests {
     fn bare_owner_repo_defaults_to_github() {
         let host = parse_git_host("alice/krono-vault").unwrap();
         assert_eq!(host.kind, GitHostKind::GitHub);
-        assert_eq!(host.api_base, "https://api.github.com/repos/alice/krono-vault");
+        assert_eq!(
+            host.api_base,
+            "https://api.github.com/repos/alice/krono-vault"
+        );
     }
 
     #[test]
@@ -347,7 +358,10 @@ mod tests {
     fn custom_domains_fall_back_to_gitea_style_api() {
         let host = parse_git_host("https://git.example.com/team/vault").unwrap();
         assert_eq!(host.kind, GitHostKind::Gitea);
-        assert_eq!(host.api_base, "https://git.example.com/api/v1/repos/team/vault");
+        assert_eq!(
+            host.api_base,
+            "https://git.example.com/api/v1/repos/team/vault"
+        );
         let gitlab = parse_git_host("https://gitlab.example.com/team/vault").unwrap();
         assert_eq!(gitlab.kind, GitHostKind::GitLab);
         let gitea = parse_git_host("https://gitea.example.com/team/vault").unwrap();
@@ -373,6 +387,9 @@ mod tests {
             "https://x/y?access_token=tok%20en"
         );
         let github = parse_git_host("a/b").unwrap();
-        assert_eq!(github.with_token("https://x/y?z=1", "tok"), "https://x/y?z=1");
+        assert_eq!(
+            github.with_token("https://x/y?z=1", "tok"),
+            "https://x/y?z=1"
+        );
     }
 }

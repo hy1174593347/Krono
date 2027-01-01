@@ -771,7 +771,12 @@ pub fn render_live_table(
         let toggle_tip = if state.raw_mode {
             t3(lang, "Показать таблицу", "Show table", "显示表格")
         } else {
-            t3(lang, "Редактировать Markdown", "Edit Markdown", "编辑 Markdown")
+            t3(
+                lang,
+                "Редактировать Markdown",
+                "Edit Markdown",
+                "编辑 Markdown",
+            )
         };
         let btn = ui.add(
             egui::Button::new(
@@ -1252,53 +1257,53 @@ pub fn render_live_table(
             .max_rect(actions_rect),
         |ui| {
             ui.horizontal(|ui| {
-        ui.spacing_mut().item_spacing.x = 6.0;
-        let add_row_lbl = t3(lang, "+ Строка", "+ Row", "+ 行");
-        let add_col_lbl = t3(lang, "+ Столбец", "+ Column", "+ 列");
-        if ui
-            .add(
-                egui::Button::new(
-                    egui::RichText::new(add_row_lbl)
-                        .font(font_medium(11.0))
-                        .color(p.text_secondary),
-                )
-                .fill(p.bg_input)
-                .stroke(Stroke::new(1.0_f32, p.border_hairline))
-                .corner_radius(CornerRadius::same(5)),
-            )
-            .on_hover_cursor(CursorIcon::PointingHand)
-            .clicked()
-        {
-            let t = mutated_table.get_or_insert_with(|| table.clone());
-            let new_r = t.total_rows();
-            t.insert_row(t.rows.len());
-            state.editing_cell = Some((new_r, 0));
-            state.edit_buf.clear();
-            state.focus_requested = true;
-            pending_mutation = true;
-        }
-        if ui
-            .add(
-                egui::Button::new(
-                    egui::RichText::new(add_col_lbl)
-                        .font(font_medium(11.0))
-                        .color(p.text_secondary),
-                )
-                .fill(p.bg_input)
-                .stroke(Stroke::new(1.0_f32, p.border_hairline))
-                .corner_radius(CornerRadius::same(5)),
-            )
-            .on_hover_cursor(CursorIcon::PointingHand)
-            .clicked()
-        {
-            let t = mutated_table.get_or_insert_with(|| table.clone());
-            let new_c = t.col_count();
-            t.insert_col(new_c);
-            state.editing_cell = Some((0, new_c));
-                state.edit_buf = cell_to_edit_text(t.get_cell(0, new_c));
-                state.focus_requested = true;
-                pending_mutation = true;
-            }
+                ui.spacing_mut().item_spacing.x = 6.0;
+                let add_row_lbl = t3(lang, "+ Строка", "+ Row", "+ 行");
+                let add_col_lbl = t3(lang, "+ Столбец", "+ Column", "+ 列");
+                if ui
+                    .add(
+                        egui::Button::new(
+                            egui::RichText::new(add_row_lbl)
+                                .font(font_medium(11.0))
+                                .color(p.text_secondary),
+                        )
+                        .fill(p.bg_input)
+                        .stroke(Stroke::new(1.0_f32, p.border_hairline))
+                        .corner_radius(CornerRadius::same(5)),
+                    )
+                    .on_hover_cursor(CursorIcon::PointingHand)
+                    .clicked()
+                {
+                    let t = mutated_table.get_or_insert_with(|| table.clone());
+                    let new_r = t.total_rows();
+                    t.insert_row(t.rows.len());
+                    state.editing_cell = Some((new_r, 0));
+                    state.edit_buf.clear();
+                    state.focus_requested = true;
+                    pending_mutation = true;
+                }
+                if ui
+                    .add(
+                        egui::Button::new(
+                            egui::RichText::new(add_col_lbl)
+                                .font(font_medium(11.0))
+                                .color(p.text_secondary),
+                        )
+                        .fill(p.bg_input)
+                        .stroke(Stroke::new(1.0_f32, p.border_hairline))
+                        .corner_radius(CornerRadius::same(5)),
+                    )
+                    .on_hover_cursor(CursorIcon::PointingHand)
+                    .clicked()
+                {
+                    let t = mutated_table.get_or_insert_with(|| table.clone());
+                    let new_c = t.col_count();
+                    t.insert_col(new_c);
+                    state.editing_cell = Some((0, new_c));
+                    state.edit_buf = cell_to_edit_text(t.get_cell(0, new_c));
+                    state.focus_requested = true;
+                    pending_mutation = true;
+                }
             });
         },
     );
@@ -1435,7 +1440,12 @@ pub fn render_live_image(
         let toggle_tip = if state.raw_mode {
             t3(lang, "Показать изображение", "Show image", "显示图片")
         } else {
-            t3(lang, "Редактировать Markdown", "Edit Markdown", "编辑 Markdown")
+            t3(
+                lang,
+                "Редактировать Markdown",
+                "Edit Markdown",
+                "编辑 Markdown",
+            )
         };
         let btn = ui.add(
             egui::Button::new(
@@ -1561,14 +1571,24 @@ pub fn render_live_image(
                 ui.close();
             }
             if ui
-                .button(t3(lang, "Скопировать изображение", "Copy image", "复制图片"))
+                .button(t3(
+                    lang,
+                    "Скопировать изображение",
+                    "Copy image",
+                    "复制图片",
+                ))
                 .clicked()
             {
                 let _ = crate::ui::image_cache::copy_image_to_clipboard(vault_dir, path);
                 ui.close();
             }
             if ui
-                .button(t3(lang, "Редактировать Markdown", "Edit Markdown", "编辑 Markdown"))
+                .button(t3(
+                    lang,
+                    "Редактировать Markdown",
+                    "Edit Markdown",
+                    "编辑 Markdown",
+                ))
                 .clicked()
             {
                 state.raw_mode = true;
@@ -1599,7 +1619,12 @@ pub fn render_live_image(
         let msg = if image_cache.is_loading(path) {
             format!(
                 "{} ({path})",
-                t3(lang, "Загрузка изображения…", "Loading image…", "图片加载中…")
+                t3(
+                    lang,
+                    "Загрузка изображения…",
+                    "Loading image…",
+                    "图片加载中…"
+                )
             )
         } else {
             format!("{}: {path}", s.image_not_found)

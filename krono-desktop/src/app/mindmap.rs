@@ -9,7 +9,7 @@ use crate::ui::components::ToastKind;
 use crate::ui::{NavTarget, ViewMode};
 use krono_core::path::unique_vault_path;
 use mm_session::Session;
-use serde_json::{Map, Value, json};
+use serde_json::{json, Map, Value};
 use std::collections::HashSet;
 use std::time::Instant;
 
@@ -50,8 +50,7 @@ impl KronoApp {
 
     /// 打开仓库里的 `.xmind` 文件并切换到思维导图视图。
     pub(super) fn open_mindmap(&mut self, rel_path: &str) {
-        if self.active_mindmap.path.as_deref() != Some(rel_path)
-            && !self.ensure_flushed_or_toast()
+        if self.active_mindmap.path.as_deref() != Some(rel_path) && !self.ensure_flushed_or_toast()
         {
             return;
         }
@@ -61,10 +60,8 @@ impl KronoApp {
         let full = self.config.vault_dir.join(rel_path);
         match Session::open(&full) {
             Ok(session) => {
-                self.active_mindmap = crate::ui::mindmap::MindmapState::opened(
-                    session,
-                    rel_path.to_string(),
-                );
+                self.active_mindmap =
+                    crate::ui::mindmap::MindmapState::opened(session, rel_path.to_string());
                 self.expand_parents(rel_path);
                 if self.view_mode != ViewMode::Mindmap {
                     self.input.view_anim_at = Some(Instant::now());
@@ -112,10 +109,7 @@ impl KronoApp {
                 if let Some(created) = run_cmd(
                     &mut session,
                     "topic.addChild",
-                    Map::from_iter([(
-                        "parent".to_string(),
-                        json!(root_id),
-                    )]),
+                    Map::from_iter([("parent".to_string(), json!(root_id))]),
                 ) {
                     if let Some(id) = created.get("id").and_then(Value::as_str) {
                         run_cmd(

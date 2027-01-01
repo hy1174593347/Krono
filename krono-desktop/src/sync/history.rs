@@ -54,6 +54,7 @@ struct GhContentsResp {
     encoding: Option<String>,
 }
 
+#[allow(clippy::result_large_err)]
 fn authed_get(
     host: &crate::sync::git_host::GitHost,
     agent: &ureq::Agent,
@@ -88,8 +89,7 @@ pub fn fetch_file_commits(
     let url = build_commits_url(&host, rel_path, limit, token);
 
     let agent = build_agent();
-    let resp = authed_get(&host, &agent, &url, token)
-        .map_err(|e| format_ureq_err(e, lang))?;
+    let resp = authed_get(&host, &agent, &url, token).map_err(|e| format_ureq_err(e, lang))?;
 
     if host.commits_are_flat() {
         let items: Vec<GitLabCommitListItem> = resp.into_json().map_err(|e| match lang {
@@ -108,7 +108,12 @@ pub fn fetch_file_commits(
     }
 }
 
-fn build_commits_url(host: &crate::sync::git_host::GitHost, rel_path: &str, limit: usize, token: &str) -> String {
+fn build_commits_url(
+    host: &crate::sync::git_host::GitHost,
+    rel_path: &str,
+    limit: usize,
+    token: &str,
+) -> String {
     let encoded_path = super::percent_encode_query_component(rel_path);
     let per_page = limit.clamp(1, 50);
     host.commits_url(&encoded_path, per_page, token)
@@ -158,10 +163,7 @@ fn parse_gitlab_commits(items: Vec<GitLabCommitListItem>) -> Vec<FileCommit> {
                 .short_id
                 .clone()
                 .unwrap_or_else(|| item.id.chars().take(7).collect());
-            let message = item
-                .message
-                .or(item.title)
-                .unwrap_or_default();
+            let message = item.message.or(item.title).unwrap_or_default();
             let first_line = message.lines().next().unwrap_or("").trim().to_string();
             FileCommit {
                 sha: item.id,
@@ -193,8 +195,7 @@ pub fn fetch_file_at_ref(
     let url = build_contents_url(&host, rel_path, commit_sha, token);
 
     let agent = build_agent();
-    let resp = authed_get(&host, &agent, &url, token)
-        .map_err(|e| format_ureq_err(e, lang))?;
+    let resp = authed_get(&host, &agent, &url, token).map_err(|e| format_ureq_err(e, lang))?;
 
     let body: GhContentsResp = resp.into_json().map_err(|e| match lang {
         Lang::Ru => format!("Ошибка разбора содержимого файла: {e}"),
@@ -205,7 +206,12 @@ pub fn fetch_file_at_ref(
     decode_gh_contents_response(body, lang)
 }
 
-fn build_contents_url(host: &crate::sync::git_host::GitHost, rel_path: &str, commit_sha: &str, token: &str) -> String {
+fn build_contents_url(
+    host: &crate::sync::git_host::GitHost,
+    rel_path: &str,
+    commit_sha: &str,
+    token: &str,
+) -> String {
     let encoded_path = encode_url_path(rel_path);
     let encoded_ref = super::percent_encode_query_component(commit_sha);
     host.contents_at_ref_url(&encoded_path, &encoded_ref, token)
@@ -340,7 +346,9 @@ mod tests {
 
         let gitlab = parse_git_host("https://gitlab.com/group/vault").unwrap();
         let c_url = build_contents_url(&gitlab, "dir/a.md", "abc", "tok");
-        assert!(c_url.starts_with("https://gitlab.com/api/v4/projects/group%2Fvault/repository/files/"));
+        assert!(
+            c_url.starts_with("https://gitlab.com/api/v4/projects/group%2Fvault/repository/files/")
+        );
         assert!(c_url.contains("?ref=abc"));
         assert!(gitlab.commits_are_flat());
     }

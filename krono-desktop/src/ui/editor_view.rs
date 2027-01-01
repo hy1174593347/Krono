@@ -991,8 +991,7 @@ fn render_in_note_find_bar(
                             // Regex-mode chip (".*"), Ferrite/Skrivr parity.
                             let (chip_rect, chip_resp) =
                                 ui.allocate_exact_size(vec2(26.0, 20.0), Sense::click());
-                            let glass =
-                                crate::ui::empty_state::get_frame_bg_art(ui.ctx()).glass_ui;
+                            let glass = crate::ui::empty_state::get_frame_bg_art(ui.ctx()).glass_ui;
                             let chip_bg = if st.regex_mode {
                                 crate::ui::motion::with_alpha(p.accent, 0.28)
                             } else {
@@ -1072,8 +1071,8 @@ fn render_in_note_find_bar(
                                 find_id.with("replace_focus_gate"),
                                 r_resp.id,
                             );
-                            let enter_replace = r_resp.has_focus()
-                                && ui.input(|i| i.key_pressed(egui::Key::Enter));
+                            let enter_replace =
+                                r_resp.has_focus() && ui.input(|i| i.key_pressed(egui::Key::Enter));
                             let replace_btn = icon_button(
                                 ui,
                                 p,
@@ -1096,16 +1095,11 @@ fn render_in_note_find_bar(
                                 },
                                 false,
                             );
-                            let do_replace = replace_btn.clicked()
-                                || (enter_replace && has_q2);
+                            let do_replace = replace_btn.clicked() || (enter_replace && has_q2);
                             let do_all = replace_all_btn.clicked();
                             if do_replace || do_all {
-                                let ms = find_note_matches_ex(
-                                    body,
-                                    &st.query,
-                                    st.regex_mode,
-                                )
-                                .unwrap_or_default();
+                                let ms = find_note_matches_ex(body, &st.query, st.regex_mode)
+                                    .unwrap_or_default();
                                 if !ms.is_empty() {
                                     let idx = if do_replace {
                                         Some(st.match_idx.min(ms.len() - 1))
@@ -1122,8 +1116,7 @@ fn render_in_note_find_bar(
                                     if n > 0 {
                                         st.cached_key = Default::default();
                                         st.cached_matches = Default::default();
-                                        st.match_idx = st.match_idx
-                                            .min(ms.len().saturating_sub(1));
+                                        st.match_idx = st.match_idx.min(ms.len().saturating_sub(1));
                                         st.scroll_pending = true;
                                         st.navigated = true;
                                         ui.ctx().request_repaint();
@@ -3313,15 +3306,27 @@ mod tests {
     #[test]
     fn replace_note_matches_plain_and_regex() {
         let mut body = String::from("foo foo FOO");
-        assert_eq!(replace_note_matches(&mut body, "foo", "bar", false, Some(0)), 1);
+        assert_eq!(
+            replace_note_matches(&mut body, "foo", "bar", false, Some(0)),
+            1
+        );
         assert_eq!(body, "bar foo FOO");
         // Plain mode is case-insensitive, so "FOO" matches too.
-        assert_eq!(replace_note_matches(&mut body, "foo", "baz", false, None), 2);
+        assert_eq!(
+            replace_note_matches(&mut body, "foo", "baz", false, None),
+            2
+        );
         assert_eq!(body, "bar baz baz");
 
         let mut body = String::from("2024-01-02 and 2024-03-04");
         assert_eq!(
-            replace_note_matches(&mut body, r"(\d{4})-(\d{2})-(\d{2})", "$3/$2/$1", true, None),
+            replace_note_matches(
+                &mut body,
+                r"(\d{4})-(\d{2})-(\d{2})",
+                "$3/$2/$1",
+                true,
+                None
+            ),
             2
         );
         assert_eq!(body, "02/01/2024 and 04/03/2024");

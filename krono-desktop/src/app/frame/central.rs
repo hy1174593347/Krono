@@ -45,7 +45,9 @@ impl KronoApp {
                     Margin::symmetric(12, 10)
                 }
                 ViewMode::Editor => Margin::symmetric(14, 8),
-                ViewMode::Graph | ViewMode::Canvas | ViewMode::Mindmap | ViewMode::Overview => Margin::same(0),
+                ViewMode::Graph | ViewMode::Canvas | ViewMode::Mindmap | ViewMode::Overview => {
+                    Margin::same(0)
+                }
                 ViewMode::Board | ViewMode::Collection => Margin {
                     left: 12,
                     right: 12,
@@ -53,12 +55,16 @@ impl KronoApp {
                     bottom: 4,
                 },
                 ViewMode::Table | ViewMode::Tasks => Margin::symmetric(12, 10),
-                ViewMode::Storyboard | ViewMode::English | ViewMode::Git | ViewMode::Trash => Margin::symmetric(12, 10),
+                ViewMode::Storyboard | ViewMode::English | ViewMode::Git | ViewMode::Trash => {
+                    Margin::symmetric(12, 10)
+                }
                 ViewMode::Settings => Margin::symmetric(10, 10),
             },
             LayoutClass::Compact => match self.view_mode {
                 ViewMode::Editor => Margin::symmetric(16, 12),
-                ViewMode::Graph | ViewMode::Canvas | ViewMode::Mindmap | ViewMode::Overview => Margin::same(0),
+                ViewMode::Graph | ViewMode::Canvas | ViewMode::Mindmap | ViewMode::Overview => {
+                    Margin::same(0)
+                }
                 ViewMode::Board | ViewMode::Collection => Margin {
                     left: 16,
                     right: 16,
@@ -66,12 +72,16 @@ impl KronoApp {
                     bottom: 6,
                 },
                 ViewMode::Table | ViewMode::Tasks => Margin::same(16),
-                ViewMode::Storyboard | ViewMode::English | ViewMode::Git | ViewMode::Trash => Margin::symmetric(16, 12),
+                ViewMode::Storyboard | ViewMode::English | ViewMode::Git | ViewMode::Trash => {
+                    Margin::symmetric(16, 12)
+                }
                 ViewMode::Settings => Margin::symmetric(16, 14),
             },
             LayoutClass::Desktop => match self.view_mode {
                 ViewMode::Editor => Margin::symmetric(20, 14),
-                ViewMode::Graph | ViewMode::Canvas | ViewMode::Mindmap | ViewMode::Overview => Margin::same(0),
+                ViewMode::Graph | ViewMode::Canvas | ViewMode::Mindmap | ViewMode::Overview => {
+                    Margin::same(0)
+                }
                 ViewMode::Board | ViewMode::Collection => Margin {
                     left: 22,
                     right: 22,
@@ -79,7 +89,9 @@ impl KronoApp {
                     bottom: 6,
                 },
                 ViewMode::Table | ViewMode::Tasks => Margin::same(22),
-                ViewMode::Storyboard | ViewMode::English | ViewMode::Git | ViewMode::Trash => Margin::symmetric(20, 14),
+                ViewMode::Storyboard | ViewMode::English | ViewMode::Git | ViewMode::Trash => {
+                    Margin::symmetric(20, 14)
+                }
                 ViewMode::Settings => Margin::symmetric(24, 20),
             },
         }
@@ -415,7 +427,9 @@ impl KronoApp {
                     git_ui: &mut self.git_ui,
                 };
                 actions.extend(crate::ui::git_panel::render_git_panel(
-                    ui, &self.palette, &mut gctx,
+                    ui,
+                    &self.palette,
+                    &mut gctx,
                 ));
             }
         }

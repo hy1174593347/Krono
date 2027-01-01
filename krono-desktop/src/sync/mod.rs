@@ -1,6 +1,6 @@
-pub mod github;
 pub mod git_host;
 pub mod git_local;
+pub mod github;
 pub mod history;
 pub mod secrets;
 pub mod tmdb;

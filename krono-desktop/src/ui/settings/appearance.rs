@@ -740,10 +740,7 @@ pub(super) fn render_appearance_tab(
                 "FPS Overlay",
                 "Show compact FPS and frame CPU time in the corner",
             ),
-            Lang::Zh => (
-                "FPS 悬浮层",
-                "在窗口角落显示紧凑的 FPS 和每帧 CPU 时间",
-            ),
+            Lang::Zh => ("FPS 悬浮层", "在窗口角落显示紧凑的 FPS 和每帧 CPU 时间"),
         };
         setting_row(ui, p, ov_title, ov_desc, 56.0, |ui| {
             if toggle_switch(ui, p, "sw_show_fps_overlay", &mut cfg.show_fps_overlay) {

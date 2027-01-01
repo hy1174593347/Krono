@@ -78,8 +78,8 @@ fn main() -> eframe::Result<()> {
     // Restore the window geometry saved on the previous run, clamped to
     // sane values so a stale off-screen position cannot hide the window.
     if let (Some(w), Some(h)) = (initial_cfg.window_width, initial_cfg.window_height) {
-        let w = w.max(360.0).min(7680.0);
-        let h = h.max(560.0).min(4320.0);
+        let w = w.clamp(360.0, 7680.0);
+        let h = h.clamp(560.0, 4320.0);
         viewport = viewport.with_inner_size([w, h]);
         if let (Some(x), Some(y)) = (initial_cfg.window_x, initial_cfg.window_y) {
             let x = x.clamp(-100_000.0, 100_000.0);
