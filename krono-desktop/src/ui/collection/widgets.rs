@@ -27,13 +27,8 @@ pub(crate) fn render_select_pill_picker(
     let (pill_bg, dot_col, text_col) =
         opt.map(|o| p.token_colors(o.color))
             .unwrap_or((p.bg_input, p.text_muted, p.text_muted));
-    let label = opt
-        .map(|o| o.label.as_str())
-        .unwrap_or(if lang == Lang::Ru {
-            "Выбрать…"
-        } else {
-            "Select…"
-        });
+    let select_hint = strings(lang).col_select_value;
+    let label = opt.map(|o| o.label.as_str()).unwrap_or(&select_hint);
 
     let g = ui
         .painter()

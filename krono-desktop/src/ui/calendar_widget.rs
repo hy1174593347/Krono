@@ -264,11 +264,10 @@ fn render_calendar_frame(
             ui.add_space(4.0);
 
             let cell_w = inner_w / 7.0;
-            let week_starts_monday = lang == Lang::Ru;
-            let weekdays: [&str; 7] = if week_starts_monday {
-                ["Пн", "Вт", "Ср", "Чт", "Пт", "Сб", "Вс"]
-            } else {
-                ["Su", "Mo", "Tu", "We", "Th", "Fr", "Sa"]
+            let (week_starts_monday, weekdays): (bool, [&str; 7]) = match lang {
+                Lang::Ru => (true, ["Пн", "Вт", "Ср", "Чт", "Пт", "Сб", "Вс"]),
+                Lang::Zh => (false, ["日", "一", "二", "三", "四", "五", "六"]),
+                Lang::En => (false, ["Su", "Mo", "Tu", "We", "Th", "Fr", "Sa"]),
             };
 
             ui.horizontal(|ui| {

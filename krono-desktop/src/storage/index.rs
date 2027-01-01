@@ -2436,7 +2436,7 @@ mod tests {
         let note = NoteDocument::parse("Linked scene overview.", "Scene One");
         fs::write(dir.join("scene-one.md"), note.serialize()).unwrap();
 
-        let mut canvas = CanvasDoc::new_storyboard("Видео #1", true);
+        let mut canvas = CanvasDoc::new_storyboard("Видео #1", true, false);
         canvas.pinned = true;
         canvas.add_file_node(320.0, 20.0, "scene-one.md", Some("2"));
         canvas.add_text_node(320.0, 180.0, "Смотри [[Scene One]]", None);

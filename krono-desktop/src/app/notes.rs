@@ -675,6 +675,7 @@ impl KronoApp {
             return;
         }
         let is_ru = self.config.language == Lang::Ru;
+        let is_zh = self.config.language == Lang::Zh;
         let study_dir = self
             .config
             .localized_study_language()
@@ -808,6 +809,7 @@ impl KronoApp {
                     &raw_path,
                     preset_id,
                     is_ru,
+                    is_zh,
                     &existing,
                 ) {
                     Ok((rel_path, doc, modified, size)) => {

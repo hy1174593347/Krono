@@ -21,7 +21,7 @@ Your vault lives in plain files on your own disk.
 </p>
 
 <p>
-  <a href="README.md">中文</a> &nbsp;·&nbsp; <strong>English</strong> &nbsp;·&nbsp; <a href="README.ru.md">Русский</a> &nbsp;·&nbsp; <a href="docs/mcp.md">Local AI MCP</a> &nbsp;·&nbsp; <a href="ARCHITECTURE.md">Architecture</a> &nbsp;·&nbsp; <a href="CHANGELOG.md">Changelog</a>
+  <a href="README.md">中文</a> &nbsp;·&nbsp; <strong>English</strong> &nbsp;·&nbsp; <a href="README.ru.md">Русский</a> &nbsp;·&nbsp; <a href="docs/mcp.en.md">Local AI MCP</a> &nbsp;·&nbsp; <a href="ARCHITECTURE.md">Architecture</a> &nbsp;·&nbsp; <a href="CHANGELOG.md">Changelog</a>
 </p>
 
 <br />
@@ -104,7 +104,7 @@ Alongside them you get **8 accent presets**, a **WebP background artwork gallery
 | **Graph & Vault Overview** | Force-directed global & local **Knowledge Graph**, plus a spatial **Vault Overview** grouping folders and cross-folder links into draggable clusters. |
 | **Diary & Tasks** | Automatic `daily/YYYY/MM/` diary hierarchy, monthly calendar widget, writing streak counter, unified Tasks hub, and desktop reminders. |
 | **Privacy, Sync & Export** | Optional per-note encryption (**Argon2id + ChaCha20-Poly1305**, `.md.enc`), OS keychain token storage, direct GitHub Git Data API 3-way merge with LF normalization & conflict protection, **PDF** and **Markdown** export from the sidebar right-click menu (run off the UI thread), and an **Attachments Archive** (`assets/`) auditor. |
-| **Local AI MCP Server** | Built-in `krono-mcp` stdio server for connecting local AI assistants (Claude Desktop, Cursor, etc.) safely to your vault with zero open network ports — see [docs/mcp.md](docs/mcp.md). |
+| **Local AI MCP Server** | Built-in `krono-mcp` stdio server for connecting local AI assistants (Claude Desktop, Cursor, etc.) safely to your vault with zero open network ports — see [docs/mcp.en.md](docs/mcp.en.md). |
 | **Navigation & Localization** | Browser-style `Back` / `Forward` (`Alt+←` / `Alt+→`), pinned & recent tabs bar with an MRU `Ctrl+Tab` switcher, **Floating Note** window, quick floating Scratchpad, safe folder hierarchy with Diary protection (sibling-only reordering and a right-click **Move to…** submenu), system tray & global hotkey, and full **EN / RU** localization. |
 
 ---

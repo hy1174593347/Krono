@@ -232,13 +232,7 @@ pub(super) fn render_collection_header(
             {
                 let sort_pop = ui.make_persistent_id("collection_sort_picker");
                 let sort_lbl = match &state.sort {
-                    None => {
-                        if lang == Lang::Ru {
-                            "Сортировка".to_string()
-                        } else {
-                            "Sort".to_string()
-                        }
-                    }
+                    None => s.col_sort_label.to_string(),
                     Some(sr) => {
                         let col_name = if sr.column_key == "__title" {
                             s.table_col_name
@@ -290,11 +284,7 @@ pub(super) fn render_collection_header(
                     .close_behavior(PopupCloseBehavior::CloseOnClickOutside)
                     .show(|ui| {
                         ui.set_min_width(170.0);
-                        let manual_lbl = if lang == Lang::Ru {
-                            "Ручной порядок"
-                        } else {
-                            "Manual order"
-                        };
+                        let manual_lbl = s.col_manual_order;
                         if crate::ui::components::context_menu_row(
                             ui,
                             p,

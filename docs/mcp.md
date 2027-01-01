@@ -1,88 +1,61 @@
-# Krono Local MCP Server (`krono-mcp` v0.5.1)
+# Krono 本地 MCP 服务器（`krono-mcp` v0.5.1）
 
-Локальный `stdio` MCP-сервер (JSON-RPC 2.0, protocol `2024-11-05`) поверх `krono-core` без сетевых портов и без доступа к зашифрованным заметкам.
+基于 `krono-core` 构建的本地 `stdio` MCP 服务器（JSON-RPC 2.0，协议 `2024-11-05`），不开网络端口，也无法访问加密笔记。
 
-Local `stdio` MCP server (JSON-RPC 2.0, protocol `2024-11-05`) built on `krono-core` with no open network ports and no access to encrypted notes.
-
-## Сборка / Build
+## 构建
 
 ```bash
 cargo build --release --locked -p krono-mcp
 ```
 
-Бинарник / Binary:
-- Windows: `target/release/krono-mcp.exe`
-- macOS / Linux: `target/release/krono-mcp`
+二进制文件：
+- Windows：`target/release/krono-mcp.exe`
+- macOS / Linux：`target/release/krono-mcp`
 
-## Запуск / CLI
+## 运行 / 命令行
 
 ```text
 krono-mcp [mcp] --vault <path> [--allow-dir <rel_dir>]... [--allow-all] [--allow-write] [-h|--help]
 ```
 
-- Позиционный аргумент `mcp` опционален (режим запуска по умолчанию — MCP поверх `stdio`).
-- `--vault <path>` — обязательный корень хранилища.
-- `--allow-dir <rel_dir>` — разрешает одну подпапку хранилища, флаг можно повторять.
-- `--allow-all` распространяет доступ на все допустимые `.md` в хранилище.
-- `--allow-write` включает `append` в разрешённых папках.
-- `-h` / `--help` выводит справку.
+- 位置参数 `mcp` 可选（默认运行模式即 MCP over `stdio`）。
+- `--vault <path>` —— 必填，知识库根目录。
+- `--allow-dir <rel_dir>` —— 授权知识库中的一个子文件夹，可重复使用。
+- `--allow-all` —— 授权访问知识库中所有符合条件的 `.md` 文件。
+- `--allow-write` —— 在已授权的文件夹中启用 `append`。
+- `-h` / `--help` —— 显示帮助。
 
-- The optional positional `mcp` selects the run mode (default: MCP over `stdio`).
-- `--vault <path>` is the required vault root.
-- `--allow-dir <rel_dir>` grants one sub-folder of the vault and is repeatable.
-- `--allow-all` grants access to all eligible `.md` files in the vault.
-- `--allow-write` enables `append` within the permitted folders.
-- `-h` / `--help` shows usage.
+## 协议
 
-## Протокол / Protocol
+- `stdio` JSON-RPC 2.0，`protocolVersion: "2024-11-05"`。
+- 方法：`initialize`、`ping`、`tools/list`、`tools/call`。
+- 通知（无 `id` 的消息）不返回响应。
+- 输入行上限 `4 MiB`（`MAX_STDIN_LINE_BYTES`），超出时服务器返回协议错误。
+- `stdout` 仅承载 JSON-RPC 2.0 消息，所有诊断信息写入 `stderr`。
 
-- `stdio` JSON-RPC 2.0, `protocolVersion: "2024-11-05"`.
-- Методы / Methods: `initialize`, `ping`, `tools/list`, `tools/call`.
-- Уведомления (сообщения без `id`) не получают ответа.
-- Входящая строка ограничена `4 MiB` (`MAX_STDIN_LINE_BYTES`); при превышении сервер возвращает ошибку протокола.
-- `stdout` используется строго для JSON-RPC 2.0 сообщений, вся диагностика пишется в `stderr`.
+## 安全模型
 
-- Notifications (messages without `id`) receive no reply.
-- Inbound lines are capped at `4 MiB` (`MAX_STDIN_LINE_BYTES`).
-- `stdout` carries JSON-RPC 2.0 only; all diagnostics go to `stderr`.
+- **默认拒绝访问：** 未指定 `--allow-dir <rel_dir>`（或 `--allow-all`）时，文件访问全部关闭。
+- **默认只读：** 未传 `--allow-write` 时，`append` 工具从 `tools/list` 中隐藏且调用被拒绝。MCP schema 中 `append` 标记为 `readOnlyHint: false`。
+- **仅限普通 `.md`：** `is_mcp_accessible` 会隐藏 `.md.enc`、`.krono/`、`.git/`、`.trash/`、隐藏路径段、所有非 Markdown 文件（`.board.json`、`.table.json`、`.canvas`、`.storyboard.json`、`.english.json`、附件）以及指向授权目录之外的符号链接。
+- **目录隔离：** `DirScope` 按路径段边界匹配，授权 `notes` 不会泄漏 `notes-secret`。
+- **只读索引：** SQLite 以 `SQLITE_OPEN_READ_ONLY` 打开，忙等待超时 `5s`，并以 `encrypted = 0` 限定未加密记录。
+- **有界 I/O：** stdin 单行 ≤ `4 MiB`，可读 `.md` 文件上限 `2 MiB`（`MAX_READ_FILE_BYTES`）；`read` 默认 400 行 / 最多 2000 行 / 输出 `64 KiB`（`MAX_READ_RETURN_BYTES`）。
 
-## Безопасность / Security Model
+## 工具
 
-- **Fail-closed по умолчанию:** без `--allow-dir <rel_dir>` (или явного `--allow-all`) доступ к файлам закрыт.
-- **Read-Only по умолчанию:** инструмент `append` отключён и скрыт из `tools/list`, пока не передан `--allow-write`. В MCP-схеме `append` помечен `readOnlyHint: false`.
-- **Только обычные `.md`:** проверка `is_mcp_accessible` скрывает `.md.enc`, `.krono/`, `.git/`, `.trash/`, скрытые сегменты пути, любые не-Markdown файлы (`.board.json`, `.table.json`, `.canvas`, `.storyboard.json`, `.english.json`, вложения) и симлинки за пределы разрешённых директорий.
-- **Изоляция областей:** `DirScope` учитывает границы сегментов пути, поэтому разрешение `notes` никогда не открывает `notes-secret`.
-- **Read-only индекс:** SQLite открывается с `SQLITE_OPEN_READ_ONLY` и таймаутом занятости `5s`, условие `encrypted = 0` ограничивает поиск незашифрованными записями.
-- **Ограниченный I/O:** строка `stdin` ≤ `4 MiB`, читаемый `.md` ≤ `2 MiB` (`MAX_READ_FILE_BYTES`), `read` — 400 строк по умолчанию / 2000 строк максимум / `64 KiB` вывода (`MAX_READ_RETURN_BYTES`).
-
-- **Access is denied by default.** Specify `--allow-dir` or `--allow-all` to grant file access.
-- **Read-only by default.** Without `--allow-write`, the server omits `append` from `tools/list` and rejects calls to it. Its schema declares `readOnlyHint: false`.
-- **Plain `.md` notes only:** `is_mcp_accessible` hides `.md.enc`, `.krono/`, `.git/`, `.trash/`, hidden path segments, every non-Markdown file (`.board.json`, `.table.json`, `.canvas`, `.storyboard.json`, `.english.json`, assets) and symlink escapes.
-- **Scope isolation:** `DirScope` respects path segment boundaries, so allowing `notes` never leaks `notes-secret`.
-- **Read-only SQLite:** the index is opened with `SQLITE_OPEN_READ_ONLY`, a `5s` busy timeout, and an `encrypted = 0` boundary.
-- **Bounded I/O:** `4 MiB` stdin line cap, `2 MiB` max readable `.md` file (`MAX_READ_FILE_BYTES`), `read` capped at `400`/`2000` lines and `64 KiB` of output (`MAX_READ_RETURN_BYTES`).
-
-## Инструменты / Tools
-
-| Tool | Args | Mode | Description |
+| 工具 | 参数 | 模式 | 说明 |
 | :--- | :--- | :--- | :--- |
-| `list_files` | `folder?` | Read-Only | Компактный список `.md`-файлов внутри разрешённых папок. |
-| `search` | `query`, `limit?` (15 / max 50), `folder?` | Read-Only | Поиск (`tag:`, `status:`, `path:`, текст) через read-only `.krono/index.db` (FTS5) с учётом `DirScope` и fallback-обходом диска (`5s` TTL), чтобы находить только что изменённые заметки. |
-| `read` | `path`, `max_lines?` (400 / max 2000) | Read-Only | Ограниченное чтение `.md`-файла: лимит файла `2 MiB`, лимит ответа `64 KiB`. |
-| `append` | `path`, `content`, `heading?` | `--allow-write` | Атомарная дозапись в конец файла или под заголовок `## ...` (на Windows — 12 повторов `MoveFileExW`). |
+| `list_files` | `folder?` | 只读 | 列出授权文件夹内的 `.md` 文件（紧凑格式）。 |
+| `search` | `query`、`limit?`（15 / 最大 50）、`folder?` | 只读 | 通过只读 `.krono/index.db`（FTS5）检索（支持 `tag:`、`status:`、`path:` 与全文），结合 `DirScope` 与磁盘扫描兜底（`5s` 缓存），确保能找到刚修改的笔记。 |
+| `read` | `path`、`max_lines?`（400 / 最大 2000） | 只读 | 读取 `.md` 文件（限内容 `2 MiB`、返回 `64 KiB`）。 |
+| `append` | `path`、`content`、`heading?` | 需 `--allow-write` | 原子化追加到文件末尾或 `## ...` 标题下（Windows 上 `MoveFileExW` 重试 12 次）。 |
 
-- `list_files` lists eligible Markdown files within the permitted folders.
-- `search` supports `tag:`, `status:`, `path:` and full text. It supplements the read-only FTS5 index with a disk scan (5-second cache TTL) to include recent changes.
-- `read` accepts files up to `2 MiB` and returns up to `64 KiB` (400 lines by default, 2000 maximum).
-- `append` atomically adds text at the end of a file or under a `##` heading. On Windows, it retries `MoveFileExW` up to 12 times.
+## 客户端配置
 
-## Конфигурация клиентов / Client Configs
+以下示例均将访问限制在 `notes` 文件夹。Claude Desktop 与 Antigravity 为只读访问；Cursor 示例启用了 `append`。删除 `"args"` 中的 `"--allow-write"` 即可恢复只读。
 
-Все примеры ограничивают доступ папкой `notes`. Claude Desktop и Antigravity получают доступ только для чтения. В примере Cursor включён `append`. Удалите `"--allow-write"` из `"args"`, чтобы оставить только чтение.
-
-All examples restrict access to `notes`. Claude Desktop and Antigravity have read-only access. The Cursor example enables `append`. Remove `"--allow-write"` from `"args"` for read-only access.
-
-### Claude Desktop (`claude_desktop_config.json`)
+### Claude Desktop（`claude_desktop_config.json`）
 
 ```json
 {
@@ -100,7 +73,7 @@ All examples restrict access to `notes`. Claude Desktop and Antigravity have rea
 }
 ```
 
-### Cursor (`.cursor/mcp.json`)
+### Cursor（`.cursor/mcp.json`）
 
 ```json
 {
@@ -119,7 +92,7 @@ All examples restrict access to `notes`. Claude Desktop and Antigravity have rea
 }
 ```
 
-### Antigravity (`mcp_config.json`)
+### Antigravity（`mcp_config.json`）
 
 ```json
 {

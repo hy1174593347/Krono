@@ -1228,6 +1228,7 @@ pub fn create_canvas_preset(
     raw_title_or_path: &str,
     preset_id: &str,
     is_ru: bool,
+    is_zh: bool,
     existing_paths: &HashSet<String>,
 ) -> Result<(String, CanvasDoc, i64, u64), String> {
     let (folder, title) = split_folder_and_title(raw_title_or_path);
@@ -1237,7 +1238,7 @@ pub fn create_canvas_preset(
         VaultFileKind::Canvas.extension(),
         existing_paths,
     );
-    let doc = CanvasDoc::new_preset(&title, preset_id, is_ru);
+    let doc = CanvasDoc::new_preset(&title, preset_id, is_ru, is_zh);
     let (modified, size) = save_canvas(vault_dir, &rel_path, &doc)?;
     Ok((rel_path, doc, modified, size))
 }
@@ -2022,6 +2023,7 @@ mod tests {
             "youtube/Сценарий ролика",
             "storyboard",
             true,
+            false,
             &existing,
         )
         .unwrap();

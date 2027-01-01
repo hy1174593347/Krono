@@ -2224,6 +2224,85 @@ impl CollectionDoc {
         }
         changed
     }
+
+    /// Localizes the default column names and select-option labels of a
+    /// board/table-preset doc (Stage / Priority / Due Date / Note / Status /
+    /// Details / Score / Done / Date and their options) in-place. Only values still matching a known default in any
+    /// language are replaced, so user-customized names survive.
+    pub fn localize_board_defaults_in_place(&mut self, is_ru: bool, is_zh: bool) -> bool {
+        let is_board = self.columns.iter().any(|c| c.id == "stage");
+        let is_table = self.columns.iter().any(|c| c.id == "status");
+        if !is_board && !is_table {
+            return false;
+        }
+        // (known defaults in any language) -> localized target
+        let target_for = |is_ru: bool, is_zh: bool, known: &[&str]| -> Option<String> {
+            let target = if is_ru {
+                known[1]
+            } else if is_zh {
+                known[2]
+            } else {
+                known[0]
+            };
+            Some(target.to_string())
+        };
+        let mut changed = false;
+        for col in &mut self.columns {
+            // Column names: (en, ru, zh)
+            let known: &[&str] = match col.id.as_str() {
+                "stage" => &["Stage", "Этап", "阶段"],
+                "priority" => &["Priority", "Приоритет", "优先级"],
+                "due" => &["Due Date", "Срок", "截止日期"],
+                "note_link" => &["Note", "Заметка", "笔记"],
+                // Table preset defaults.
+                "status" => &["Status", "Статус", "状态"],
+                "details" => &["Details", "Детали", "详情"],
+                "amount" => &["Score", "Оценка", "评分"],
+                "done" => &["Done", "Готово", "完成"],
+                "date" => &["Date", "Дата", "日期"],
+                "note" => &["Note", "Заметка", "笔记"],
+                _ => &[],
+            };
+            if !known.is_empty() && known.contains(&col.name.as_str()) {
+                if let Some(name) = target_for(is_ru, is_zh, known) {
+                    if col.name != name {
+                        col.name = name;
+                        changed = true;
+                    }
+                }
+            }
+            // Select-option labels: (en, ru, zh)
+            for opt in &mut col.options {
+                let known: &[&str] = match (col.id.as_str(), opt.id.as_str()) {
+                    ("stage", "opt_idea") => &["Idea", "Идея", "创意"],
+                    ("stage", "opt_work") => &["In Progress", "В работе", "进行中"],
+                    ("stage", "opt_review") => &["Review", "Проверка", "审核"],
+                    ("stage", "opt_done") => &["Done", "Готово", "完成"],
+                    ("stage", "opt_script") => &["Script", "Сценарий", "剧本"],
+                    ("stage", "opt_shoot") => &["Filming", "Съёмка", "拍摄"],
+                    ("stage", "opt_edit") => &["Editing", "Монтаж", "剪辑"],
+                    ("stage", "opt_pub") => &["Published", "Вышло", "已发布"],
+                    ("priority", "prio_high") => &["High", "Высокий", "高"],
+                    ("priority", "prio_med") => &["Medium", "Средний", "中"],
+                    ("priority", "prio_low") => &["Low", "Низкий", "低"],
+                    // Table preset status options.
+                    ("status", "st_plan") => &["Planned", "К выполнению", "计划"],
+                    ("status", "st_active") => &["Active", "Активно", "进行中"],
+                    ("status", "st_done") => &["Done", "Готово", "完成"],
+                    _ => &[],
+                };
+                if !known.is_empty() && known.contains(&opt.label.as_str()) {
+                    if let Some(lbl) = target_for(is_ru, is_zh, known) {
+                        if opt.label != lbl {
+                            opt.label = lbl;
+                            changed = true;
+                        }
+                    }
+                }
+            }
+        }
+        changed
+    }
 }
 
 /// Checks an optional numeric lower-bound filter (`col_id >= min_val`), used by Saved Views such as "Favorites (8+)".

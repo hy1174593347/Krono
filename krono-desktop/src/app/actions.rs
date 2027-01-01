@@ -278,16 +278,20 @@ impl KronoApp {
             ShellAction::ToggleLang => {
                 self.config.language = self.config.language.toggle();
                 let _ = self.config.save();
-                if self.active_collection.path.is_some()
-                    && self
-                        .active_collection
-                        .doc
+                if self.active_collection.path.is_some() {
+                    let mut localized = self.active_collection.doc
                         .localize_media_library_in_place(
                             self.config.language == Lang::Ru,
                             self.config.language == Lang::Zh,
-                        )
-                {
-                    self.save_current_collection();
+                        );
+                    localized |= self.active_collection.doc
+                        .localize_board_defaults_in_place(
+                            self.config.language == Lang::Ru,
+                            self.config.language == Lang::Zh,
+                        );
+                    if localized {
+                        self.save_current_collection();
+                    }
                 }
             }
             ShellAction::OpenPalette => {
@@ -414,16 +418,20 @@ impl KronoApp {
                 }
                 self.set_target_palette(ctx, false);
                 let _ = self.config.save();
-                if self.active_collection.path.is_some()
-                    && self
-                        .active_collection
-                        .doc
+                if self.active_collection.path.is_some() {
+                    let mut localized = self.active_collection.doc
                         .localize_media_library_in_place(
                             self.config.language == Lang::Ru,
                             self.config.language == Lang::Zh,
-                        )
-                {
-                    self.save_current_collection();
+                        );
+                    localized |= self.active_collection.doc
+                        .localize_board_defaults_in_place(
+                            self.config.language == Lang::Ru,
+                            self.config.language == Lang::Zh,
+                        );
+                    if localized {
+                        self.save_current_collection();
+                    }
                 }
                 if !self.config.show_module_storyboard && self.view_mode == ViewMode::Storyboard {
                     let _ = self.flush_unsaved_documents();

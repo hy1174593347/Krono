@@ -193,7 +193,7 @@ pub struct CanvasDoc {
 }
 
 impl CanvasDoc {
-    pub fn new_storyboard(title: &str, is_ru: bool) -> Self {
+    pub fn new_storyboard(title: &str, is_ru: bool, is_zh: bool) -> Self {
         let mut doc = Self {
             title: title.trim().to_string(),
             pinned: false,
@@ -202,11 +202,15 @@ impl CanvasDoc {
         };
         let grp_label = if is_ru {
             "01. Начало"
+        } else if is_zh {
+            "01. 开场"
         } else {
             "01. Start"
         };
         let card_text = if is_ru {
             "### Главная идея\nОпишите ключевой тезис и протяните стрелку к следующей карточке."
+        } else if is_zh {
+            "### 核心想法\n写下开场钩子，并从侧边把手拖出箭头连接卡片。"
         } else {
             "### Core Idea\nWrite the opening hook and drag from a side handle to connect cards."
         };
@@ -216,7 +220,7 @@ impl CanvasDoc {
     }
 
     /// Creates a canvas from a curated preset (`"storyboard"`, `"mindmap"`, `"architecture"`, `"blank"`).
-    pub fn new_preset(title: &str, preset_id: &str, is_ru: bool) -> Self {
+    pub fn new_preset(title: &str, preset_id: &str, is_ru: bool, is_zh: bool) -> Self {
         match preset_id {
             "blank" => Self {
                 title: title.trim().to_string(),
@@ -236,6 +240,8 @@ impl CanvasDoc {
                     0.0,
                     if is_ru {
                         "### Центральная тема\nГлавная цель или проблема"
+                    } else if is_zh {
+                        "### 中心主题\n核心目标或问题"
                     } else {
                         "### Central Topic\nCore objective or question"
                     },
@@ -246,6 +252,8 @@ impl CanvasDoc {
                     -100.0,
                     if is_ru {
                         "### Контекст\n- Факты\n- Ограничения"
+                    } else if is_zh {
+                        "### 背景\n- 事实\n- 约束"
                     } else {
                         "### Context\n- Facts\n- Constraints"
                     },
@@ -256,6 +264,8 @@ impl CanvasDoc {
                     -200.0,
                     if is_ru {
                         "### Гипотезы\n- Вариант А\n- Вариант Б"
+                    } else if is_zh {
+                        "### 想法\n- 方案 A\n- 方案 B"
                     } else {
                         "### Ideas\n- Option A\n- Option B"
                     },
@@ -266,6 +276,8 @@ impl CanvasDoc {
                     -100.0,
                     if is_ru {
                         "### Действия\n- [ ] Первый шаг\n- [ ] Проверить"
+                    } else if is_zh {
+                        "### 下一步\n- [ ] 第一步\n- [ ] 验证"
                     } else {
                         "### Next Steps\n- [ ] First step\n- [ ] Validate"
                     },
@@ -276,6 +288,8 @@ impl CanvasDoc {
                     200.0,
                     if is_ru {
                         "### Риски\nЧто может помешать?"
+                    } else if is_zh {
+                        "### 风险\n可能出什么问题？"
                     } else {
                         "### Risks\nWhat could go wrong?"
                     },
@@ -323,7 +337,13 @@ impl CanvasDoc {
                     -60.0,
                     290.0,
                     220.0,
-                    if is_ru { "Клиент" } else { "Client" },
+                    if is_ru {
+                        "Клиент"
+                    } else if is_zh {
+                        "客户端"
+                    } else {
+                        "Client"
+                    },
                     Some("5"),
                 );
                 doc.add_group_node(
@@ -331,7 +351,13 @@ impl CanvasDoc {
                     -60.0,
                     290.0,
                     220.0,
-                    if is_ru { "Логика" } else { "Core Logic" },
+                    if is_ru {
+                        "Логика"
+                    } else if is_zh {
+                        "核心逻辑"
+                    } else {
+                        "Core Logic"
+                    },
                     Some("6"),
                 );
                 doc.add_group_node(
@@ -339,7 +365,13 @@ impl CanvasDoc {
                     -60.0,
                     290.0,
                     220.0,
-                    if is_ru { "Данные" } else { "Storage" },
+                    if is_ru {
+                        "Данные"
+                    } else if is_zh {
+                        "存储"
+                    } else {
+                        "Storage"
+                    },
                     Some("4"),
                 );
                 let n1 = doc.add_text_node(
@@ -347,6 +379,8 @@ impl CanvasDoc {
                     0.0,
                     if is_ru {
                         "### UI / Ввод\nСобытия пользователя"
+                    } else if is_zh {
+                        "### UI / 输入\n用户交互"
                     } else {
                         "### UI Layer\nUser interactions"
                     },
@@ -357,6 +391,8 @@ impl CanvasDoc {
                     0.0,
                     if is_ru {
                         "### Сервис\nОбработка и правила"
+                    } else if is_zh {
+                        "### 服务\n业务规则"
                     } else {
                         "### Service\nBusiness rules"
                     },
@@ -367,6 +403,8 @@ impl CanvasDoc {
                     0.0,
                     if is_ru {
                         "### База / API\nХранение и синк"
+                    } else if is_zh {
+                        "### 存储 / API\n持久化与同步"
                     } else {
                         "### Store / API\nPersistence & sync"
                     },
@@ -377,7 +415,13 @@ impl CanvasDoc {
                     Some(CanvasSide::Right),
                     &n2,
                     Some(CanvasSide::Left),
-                    Some(if is_ru { "запрос" } else { "request" }),
+                    Some(if is_ru {
+                        "запрос"
+                    } else if is_zh {
+                        "请求"
+                    } else {
+                        "request"
+                    }),
                 );
                 doc.add_edge(
                     &n2,
@@ -386,6 +430,8 @@ impl CanvasDoc {
                     Some(CanvasSide::Left),
                     Some(if is_ru {
                         "чтение/запись"
+                    } else if is_zh {
+                        "读/写"
                     } else {
                         "r/w"
                     }),
@@ -407,6 +453,8 @@ impl CanvasDoc {
                     220.0,
                     if is_ru {
                         "01. Вступление"
+                    } else if is_zh {
+                        "01. 开场"
                     } else {
                         "01. Hook"
                     },
@@ -419,6 +467,8 @@ impl CanvasDoc {
                     220.0,
                     if is_ru {
                         "02. Основная часть"
+                    } else if is_zh {
+                        "02. 主体"
                     } else {
                         "02. Body"
                     },
@@ -429,7 +479,13 @@ impl CanvasDoc {
                     -40.0,
                     280.0,
                     220.0,
-                    if is_ru { "03. Финал" } else { "03. Outro" },
+                    if is_ru {
+                        "03. Финал"
+                    } else if is_zh {
+                        "03. 收尾"
+                    } else {
+                        "03. Outro"
+                    },
                     Some("4"),
                 );
                 let c1 = doc.add_text_node(
@@ -437,6 +493,8 @@ impl CanvasDoc {
                     15.0,
                     if is_ru {
                         "### Хук (0:00–0:20)\nЗацепите внимание зрителя."
+                    } else if is_zh {
+                        "### 开场钩子\n15 秒内抓住观众的注意力。"
                     } else {
                         "### Opening Hook\nGrab attention in 15s."
                     },
@@ -447,6 +505,8 @@ impl CanvasDoc {
                     15.0,
                     if is_ru {
                         "### Ключевые тезисы\n1. Проблема\n2. Демонстрация"
+                    } else if is_zh {
+                        "### 要点\n1. 问题\n2. 演示"
                     } else {
                         "### Main Points\n1. Problem\n2. Walkthrough"
                     },
@@ -457,6 +517,8 @@ impl CanvasDoc {
                     15.0,
                     if is_ru {
                         "### Итог и CTA\nГлавный вывод ролика."
+                    } else if is_zh {
+                        "### 总结与行动号召\n清晰地收尾。"
                     } else {
                         "### Takeaways & CTA\nWrap up clearly."
                     },
@@ -1079,7 +1141,7 @@ mod tests {
 
     #[test]
     fn extracts_and_rewrites_file_and_wikilinks() {
-        let mut doc = CanvasDoc::new_storyboard("Demo", false);
+        let mut doc = CanvasDoc::new_storyboard("Demo", false, false);
         let n_file = doc.add_file_node(100.0, 200.0, "old-arch.md", Some("2"));
         let n_txt = doc.add_text_node(
             400.0,
@@ -1154,18 +1216,18 @@ mod tests {
 
     #[test]
     fn builds_curated_canvas_presets() {
-        let blank = CanvasDoc::new_preset("Blank", "blank", false);
+        let blank = CanvasDoc::new_preset("Blank", "blank", false, false);
         assert!(blank.nodes.is_empty());
 
-        let mind = CanvasDoc::new_preset("Brainstorm", "mindmap", true);
+        let mind = CanvasDoc::new_preset("Brainstorm", "mindmap", true, false);
         assert_eq!(mind.nodes.len(), 5);
         assert_eq!(mind.edges.len(), 4);
 
-        let arch = CanvasDoc::new_preset("System", "architecture", false);
+        let arch = CanvasDoc::new_preset("System", "architecture", false, false);
         assert_eq!(arch.nodes.len(), 6);
         assert_eq!(arch.edges.len(), 2);
 
-        let story = CanvasDoc::new_preset("Video", "storyboard", true);
+        let story = CanvasDoc::new_preset("Video", "storyboard", true, false);
         assert_eq!(story.nodes.len(), 6);
         assert_eq!(story.edges.len(), 2);
     }
@@ -1183,7 +1245,7 @@ mod tests {
         );
         assert_eq!(suggest_note_title_from_card("   \n", "Card"), "Card");
 
-        let mut doc = CanvasDoc::new_preset("Test", "blank", false);
+        let mut doc = CanvasDoc::new_preset("Test", "blank", false, false);
         let tid = doc.add_text_node(40.0, 60.0, "# Заголовок\nТело", None);
         let fid = doc.add_file_node(100.0, 100.0, "other.md", None);
         assert!(convert_text_node_to_file(

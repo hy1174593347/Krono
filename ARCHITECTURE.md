@@ -37,7 +37,7 @@ krono-mcp       локальный сервер stdio JSON-RPC 2.0 → krono-cor
 
 - `main.rs` — `deny` для `clippy::unwrap_used` и `clippy::expect_used`, CLI `krono-mcp [mcp] --vault <path> [--allow-dir <dir>]... [--allow-all] [--allow-write] [-h|--help]`. Лимит `stdin` — `4 MiB` на строку.
 - `protocol.rs` — `initialize` (`protocolVersion: "2024-11-05"`), `ping`, `tools/list`, `tools/call`. Ответы идут в `stdout`, диагностика в `stderr`.
-- `tools.rs` — `VaultSandbox` допускает только обычные `.md` в разрешённых папках. Четыре инструмента описаны в [руководстве MCP](docs/mcp.md).
+- `tools.rs` — `VaultSandbox` допускает только обычные `.md` в разрешённых папках. Четыре инструмента описаны в [руководстве MCP](docs/mcp.ru.md).
   - `list_files` перечисляет файлы. `search` читает SQLite FTS5 в режиме read-only и дополняет результаты обходом диска (TTL `5s`).
   - `read` — файл до `2 MiB`, по умолчанию `400` строк, максимум `2000`, возврат до `64 KiB`.
   - `append` доступен только с `--allow-write`. Атомарная замена на Windows через `MoveFileExW` с 12 повторами.
