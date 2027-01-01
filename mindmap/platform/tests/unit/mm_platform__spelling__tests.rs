@@ -1,8 +1,12 @@
 // Auto-moved from mindmap/platform/src/spelling.rs (mod tests)
 // Tests live under tests/ now; this crate denies unwrap/expect in production
 // code, but a panicking test is exactly what we want here.
-#![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
-
+        // This crate denies unwrap/expect/panic in production code (see
+        // Cargo.toml [lints.clippy]); a panicking test is exactly what we
+        // want, so allow it per-item. NOTE: outer attribute because this
+        // file is compiled via `mod tests { include!(...) }`, where inner
+        // attributes at file top are not the module root.
+        #[allow(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
         #[test]
         fn ispell_answers_line_up_with_the_words() {
             let text = "@(#) International Ispell Version 3.2.06\n*\n\n\
