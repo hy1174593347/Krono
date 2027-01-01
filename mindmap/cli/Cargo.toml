@@ -1,0 +1,24 @@
+[package]
+name = "mm-cli"
+description = "无界面入口：查看、检查往返、执行命令（移植自 Ramo）"
+version = "0.1.0"
+edition = "2024"
+publish = false
+
+[lib]
+name = "mm_cli"
+path = "src/lib.rs"
+
+[[bin]]
+name = "mm"
+path = "src/main.rs"
+
+[dependencies]
+serde_json = { version = "1", features = ["preserve_order", "arbitrary_precision", "unbounded_depth"] }
+mm-format-xmind = { path = "../format-xmind" }
+mm-session = { path = "../session" }
+mm-agent = { path = "../agent" }
+
+[[test]]
+name = "it"
+path = "tests/it/main.rs"

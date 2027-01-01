@@ -17,12 +17,17 @@ mm-format-xmind = { path = "../format-xmind" }
 mm-layout = { path = "../layout" }
 mm-session = { path = "../session" }
 mm-agent = { path = "../agent" }
+mm-cli = { path = "../cli" }
 mm-platform = { path = "../platform" }
 serde_json = { version = "1", features = ["preserve_order", "arbitrary_precision", "unbounded_depth"] }
 eframe = { version = "0.37", default-features = false, features = ["glow", "system_fonts", "accesskit", "clipboard", "default_fonts", "links"] }
 sys-locale = "0.3.2"
 egui_system_font_provider = "0.37"
-fontique = "0.13"
+# fontconfig-dlopen：egui_system_font_provider 给 fontique 0.11 开了
+# fontconfig-dlopen，feature 统一后 yeslogic-fontconfig-sys 只剩 dlopen 形态
+# （没有根级自由函数）。fontique 0.13 也必须开同一个 feature，
+# 否则 Linux 上编译报 E0432（FcCharSetAddChar 等不在根上）。
+fontique = { version = "0.13", features = ["fontconfig-dlopen"] }
 arboard = { version = "3", default-features = false, features = ["image-data"] }
 rfd = "0.15"
 image = { version = "0.25", default-features = false, features = ["png", "jpeg", "gif", "webp"] }

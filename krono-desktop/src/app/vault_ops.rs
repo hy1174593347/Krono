@@ -1842,14 +1842,11 @@ impl KronoApp {
         name.to_string()
     }
 
-    pub(super) fn trash_restore(&mut self, rel: &str) {
+    /// Target path for a `.trash` entry once restored: strip the deletion
+    /// timestamp, expand flattened `__` folder separators, and suffix `_N`
+    /// while the destination already exists.
+    fn trash_dest_for(&self, rel: &str) -> std::path::PathBuf {
         let vault = self.config.vault_dir.clone();
-        let src = vault.join(".trash").join(rel);
-        if !src.exists() {
-            let s = strings(self.config.language);
-            self.push_toast(s.trash_empty, ToastKind::Error);
-            return;
-        }
         let file_name = rel
             .rsplit(['/', '\\'])
             .next()
@@ -1875,6 +1872,18 @@ impl KronoApp {
             dest = next;
             seq += 1;
         }
+        dest
+    }
+
+    pub(super) fn trash_restore(&mut self, rel: &str) {
+        let vault = self.config.vault_dir.clone();
+        let src = vault.join(".trash").join(rel);
+        if !src.exists() {
+            let s = strings(self.config.language);
+            self.push_toast(s.trash_empty, ToastKind::Error);
+            return;
+        }
+        let dest = self.trash_dest_for(rel);
         let _write_guard = self.watcher.scoped_write();
         if let Some(parent) = dest.parent() {
             if !parent.exists() {
@@ -1888,6 +1897,56 @@ impl KronoApp {
                 self.push_toast(s.toast_trash_restored, ToastKind::Success);
             }
             Err(e) => self.push_toast(format!("trash restore: {e}"), ToastKind::Error),
+        }
+    }
+
+    /// Restore every top-level `.trash` entry back into the vault.
+    pub(super) fn trash_restore_all(&mut self) {
+        let trash = self.config.vault_dir.join(".trash");
+        let rd = match std::fs::read_dir(&trash) {
+            Ok(rd) => rd,
+            Err(_) => return,
+        };
+        let mut entries: Vec<std::path::PathBuf> =
+            rd.filter_map(|e| e.ok()).map(|e| e.path()).collect();
+        entries.sort();
+        if entries.is_empty() {
+            return;
+        }
+        let _write_guard = self.watcher.scoped_write();
+        let mut restored = 0usize;
+        let mut failures: Vec<String> = Vec::new();
+        for src in &entries {
+            let Some(name) = src.file_name().map(|s| s.to_string_lossy().to_string()) else {
+                continue;
+            };
+            let dest = self.trash_dest_for(&name);
+            if let Some(parent) = dest.parent() {
+                if !parent.exists() {
+                    let _ = std::fs::create_dir_all(parent);
+                }
+            }
+            match std::fs::rename(src, &dest) {
+                Ok(()) => restored += 1,
+                Err(e) => failures.push(format!("{name}: {e}")),
+            }
+        }
+        if restored > 0 {
+            self.on_local_commit(LocalCommit::caches(DirtyCaches::ALL));
+        }
+        let s = strings(self.config.language);
+        if failures.is_empty() {
+            if restored > 0 {
+                self.push_toast(
+                    s.toast_trash_restored_count.replace("{n}", &restored.to_string()),
+                    ToastKind::Success,
+                );
+            }
+        } else {
+            self.push_toast(
+                format!("trash restore all: {}", failures.join("; ")),
+                ToastKind::Error,
+            );
         }
     }
 
@@ -2344,6 +2403,7 @@ impl KronoApp {
             VaultAction::DuplicateNote(path) => self.perform_duplicate(&path),
             VaultAction::RequestDelete(path) => self.modals.delete_target = Some(path),
             VaultAction::TrashRestore(rel) => self.trash_restore(&rel),
+            VaultAction::TrashRestoreAll => self.trash_restore_all(),
             VaultAction::TrashPurge(rel) => self.trash_purge(&rel),
             VaultAction::TrashEmptyAll => self.trash_empty_all(),
             VaultAction::ToggleFolder(folder) => {

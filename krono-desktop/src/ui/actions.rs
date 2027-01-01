@@ -177,6 +177,8 @@ pub enum VaultAction {
     RequestDelete(String),
     /// Restore a `.trash` entry back into the vault.
     TrashRestore(String),
+    /// Restore every top-level `.trash` entry back into the vault.
+    TrashRestoreAll,
     /// Permanently delete a `.trash` entry.
     TrashPurge(String),
     /// Empty the whole `.trash` directory.

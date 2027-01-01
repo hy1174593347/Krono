@@ -99,7 +99,7 @@ pub fn render_trash_view(
         }
         ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
             if total > 0 {
-                let btn = egui::Button::new(
+                let empty_btn = egui::Button::new(
                     RichText::new(s.trash_empty_all)
                         .font(font_medium(12.0))
                         .color(p.danger),
@@ -107,8 +107,20 @@ pub fn render_trash_view(
                 .fill(egui::Color32::TRANSPARENT)
                 .stroke(egui::Stroke::new(1.0, p.border_subtle))
                 .corner_radius(CornerRadius::same(6));
-                if ui.add_sized(vec2(110.0, 26.0), btn).clicked() {
+                if ui.add_sized(vec2(110.0, 26.0), empty_btn).clicked() {
                     actions.push(VaultAction::TrashEmptyAll.into());
+                }
+                // 全部还原放在“清空回收站”左边（right_to_left 布局，后加的在左）。
+                let restore_btn = egui::Button::new(
+                    RichText::new(s.trash_restore_all)
+                        .font(font_medium(12.0))
+                        .color(p.accent_text),
+                )
+                .fill(egui::Color32::TRANSPARENT)
+                .stroke(egui::Stroke::new(1.0, p.border_subtle))
+                .corner_radius(CornerRadius::same(6));
+                if ui.add_sized(vec2(96.0, 26.0), restore_btn).clicked() {
+                    actions.push(VaultAction::TrashRestoreAll.into());
                 }
             }
         });
@@ -148,20 +160,72 @@ fn render_trash_nodes(
     let glass = crate::ui::empty_state::get_frame_bg_art(ctx).glass_ui;
     for node in nodes {
         if node.is_dir {
-            let header = egui::CollapsingHeader::new(
-                RichText::new(format!("\u{1f4c1} {}", node.name))
-                    .font(font_medium(12.5))
-                    .color(p.text_primary),
-            )
-            .id_salt(("trash_dir", &node.rel))
-            .default_open(false);
-            let resp = header.show(ui, |ui| {
+            // 自定义目录行：折叠箭头 + 悬停“还原”按钮。
+            // 展开状态存在 temp data 里，跨帧保持。
+            let open_id = egui::Id::unique(("trash_dir_open", &node.rel));
+            let open = ctx.data(|d| d.get_temp::<bool>(open_id)).unwrap_or(false);
+            let row_w = ui.available_width().max(80.0);
+            let (rect, resp) = ui.allocate_exact_size(vec2(row_w, 26.0), Sense::click());
+            let hovered = resp.hovered();
+            if hovered {
+                ui.painter()
+                    .rect_filled(rect, CornerRadius::same(5), p.surface_hover(glass));
+            }
+            let chev_rect = egui::Rect::from_center_size(
+                pos2(rect.left() + 10.0, rect.center().y),
+                vec2(12.0, 12.0),
+            );
+            draw_icon(
+                ui.painter(),
+                chev_rect,
+                if open {
+                    Icon::ChevronDown
+                } else {
+                    Icon::ChevronRight
+                },
+                p.text_muted,
+            );
+            let icon_rect = egui::Rect::from_center_size(
+                pos2(rect.left() + 26.0, rect.center().y),
+                vec2(14.0, 14.0),
+            );
+            draw_icon(
+                ui.painter(),
+                icon_rect,
+                if open {
+                    Icon::FolderOpen
+                } else {
+                    Icon::Folder
+                },
+                if hovered {
+                    p.text_primary
+                } else {
+                    p.text_secondary
+                },
+            );
+            let g = ui
+                .painter()
+                .layout_no_wrap(node.name.clone(), font_medium(12.5), p.text_primary);
+            ui.painter().galley(
+                pos2(rect.left() + 40.0, rect.center().y - g.size().y * 0.5),
+                g,
+                p.text_primary,
+            );
+            let on_btn = hover_restore_button(ui, &rect, hovered, p, glass);
+            if resp.clicked() {
+                if on_btn {
+                    actions.push(VaultAction::TrashRestore(node.rel.clone()).into());
+                } else {
+                    ctx.data_mut(|d| d.insert_temp(open_id, !open));
+                }
+            }
+            if resp.secondary_clicked() {
+                open_trash_menu(ctx, &node.rel);
+            }
+            if open {
                 ui.indent(("trash_indent", &node.rel), |ui| {
                     render_trash_nodes(ui, ctx, p, lang, &node.children, actions);
                 });
-            });
-            if resp.header_response.secondary_clicked() {
-                open_trash_menu(ctx, &node.rel);
             }
         } else {
             let row_w = ui.available_width().max(80.0);
@@ -192,11 +256,46 @@ fn render_trash_nodes(
                 g,
                 p.text_primary,
             );
+            let on_btn = hover_restore_button(ui, &rect, resp.hovered(), p, glass);
+            if resp.clicked() && on_btn {
+                actions.push(VaultAction::TrashRestore(node.rel.clone()).into());
+            }
             if resp.secondary_clicked() {
                 open_trash_menu(ctx, &node.rel);
             }
         }
     }
+}
+
+/// 行尾的“还原”小按钮：行悬停时显示。返回指针是否落在按钮区域内，
+/// 由调用方结合行的 clicked 事件决定动作（还原 / 展开折叠）。
+fn hover_restore_button(
+    ui: &mut Ui,
+    row_rect: &egui::Rect,
+    row_hovered: bool,
+    p: &ThemePalette,
+    glass: bool,
+) -> bool {
+    if !row_hovered {
+        return false;
+    }
+    let btn_r = egui::Rect::from_center_size(
+        pos2(row_rect.right() - 16.0, row_rect.center().y),
+        vec2(22.0, 22.0),
+    );
+    let ptr = ui.ctx().pointer_hover_pos();
+    let hov = ptr.is_some_and(|mp| btn_r.contains(mp));
+    if hov {
+        ui.painter()
+            .rect_filled(btn_r, CornerRadius::same(5), p.surface_hover(glass));
+    }
+    draw_icon(
+        ui.painter(),
+        btn_r,
+        Icon::RotateCcw,
+        if hov { p.accent_text } else { p.text_muted },
+    );
+    hov
 }
 
 #[derive(Clone)]
