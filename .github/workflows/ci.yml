@@ -6,9 +6,11 @@ on:
   pull_request:
   workflow_dispatch:
 
+# 每次 run 独立分组：新推送既不排队也不取消旧 run；
+# 矩阵里的 4 个 job（fail-fast: false）并行执行、互不影响。
 concurrency:
-  group: ci-${{ github.ref }}
-  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
+  group: ci-${{ github.repository }}-${{ github.run_id }}
+  cancel-in-progress: false
 
 env:
   CARGO_TERM_COLOR: always
@@ -24,8 +26,10 @@ jobs:
     name: ${{ matrix.name }}
     runs-on: ${{ matrix.os }}
     strategy:
+      # 任一平台失败不取消其他平台的 job，四个矩阵 job 始终并行跑完。
       fail-fast: false
       matrix:
+        max-parallel: 4
         include:
           - name: Windows (x86_64)
             os: windows-latest

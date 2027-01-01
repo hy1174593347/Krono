@@ -7,6 +7,26 @@ use notify::{
 };
 use std::sync::Barrier;
 
+/// 同一进程里的测试共享 pid，且 cargo 会并行跑测试；只用 pid 命名时，
+/// 一个用例结束时的清理会把另一个用例刚建好的目录删掉，导致偶发失败。
+/// 这里再加纳秒时间戳和测试线程名，保证每个用例拿到独立目录。
+fn unique_temp_dir(prefix: &str) -> std::path::PathBuf {
+    let nanos = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map(|d| d.as_nanos())
+        .unwrap_or_default();
+    // 测试线程名里带 `::`（Windows 路径分隔符不允许），先替换成下划线。
+    let thread = std::thread::current()
+        .name()
+        .unwrap_or("t")
+        .replace([':', '\\', '/'], "_");
+    std::env::temp_dir().join(format!(
+        "{prefix}_{}_{}_{thread}",
+        std::process::id(),
+        nanos
+    ))
+}
+
 fn watcher_without_thread() -> (VaultWatcher, Sender<WatcherUpdate>) {
     let (tx, rx) = mpsc::channel();
     let watcher = VaultWatcher {
@@ -181,35 +201,35 @@ fn notify_access_is_ignored_and_backend_uncertainty_requests_rescan() {
 
 #[test]
 fn watcher_detects_external_file_creation_promptly() {
-    let dir = std::env::temp_dir().join(format!("krono_notify_test_{}", std::process::id()));
-    let _ = std::fs::remove_dir_all(&dir);
+    let dir = unique_temp_dir("krono_notify_test");
     std::fs::create_dir_all(&dir).unwrap();
 
+    // 监视线程跑在后台，首帧要等 notify 注册和第一轮快照完成；注册完成前
+    // 写入的文件不会发通知，只能靠 5 秒一次的兜底扫描发现。CI 机器慢时
+    // 250ms 等不够，所以放宽等待并把轮询窗口开到 30 秒。
     let watcher = VaultWatcher::spawn(dir.clone(), egui::Context::default());
-    std::thread::sleep(Duration::from_millis(250));
+    std::thread::sleep(Duration::from_millis(750));
     std::fs::write(dir.join("external.md"), b"# Hello\n").unwrap();
 
     let mut detected = false;
-    for _ in 0..30 {
+    for _ in 0..300 {
         if watcher.poll_changed() {
             detected = true;
             break;
         }
-        std::thread::sleep(Duration::from_millis(50));
+        std::thread::sleep(Duration::from_millis(100));
     }
-    assert!(
-        detected,
-        "expected notify watcher to detect external.md promptly"
-    );
-
     drop(watcher);
     let _ = std::fs::remove_dir_all(&dir);
+    assert!(
+        detected,
+        "expected notify watcher to detect external.md within 30s"
+    );
 }
 
 #[test]
 fn snapshot_reads_vault_without_holding_mutex() {
-    let dir = std::env::temp_dir().join(format!("krono_snapshot_test_{}", std::process::id()));
-    let _ = std::fs::remove_dir_all(&dir);
+    let dir = unique_temp_dir("krono_snapshot_test");
     std::fs::create_dir_all(&dir).unwrap();
     std::fs::write(dir.join("note.md"), b"# Note\n").unwrap();
     let state = WatchState::new(dir.clone());

@@ -25,8 +25,10 @@ jobs:
     name: Build ${{ matrix.name }}
     runs-on: ${{ matrix.os }}
     strategy:
+      # 任一平台失败不取消其他平台的 job，四个矩阵 job 始终并行跑完。
       fail-fast: false
       matrix:
+        max-parallel: 4
         include:
           - name: Windows (x86_64)
             os: windows-latest
