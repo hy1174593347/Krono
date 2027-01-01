@@ -615,6 +615,11 @@ pub fn render_custom_board(
                                     let mut link_hit = None;
                                     let mut reorder_hit = None;
                                     let mut convert_hit = false;
+                                    let mut btn_rects: Option<(
+                                        Option<Rect>,
+                                        Option<Rect>,
+                                        Option<Rect>,
+                                    )> = None;
                                     let inner_resp = paint_custom_card(
                                         ui,
                                         p,
@@ -626,10 +631,10 @@ pub fn render_custom_board(
                                         hov_t,
                                         false,
                                         reorder_caps,
-                                        s.tasks_convert_to_note,
                                         &mut link_hit,
                                         &mut reorder_hit,
                                         &mut convert_hit,
+                                        &mut btn_rects,
                                     );
                                     dnd.card_heights
                                         .insert(rec.id.clone(), inner_resp.rect.height());
@@ -660,8 +665,25 @@ pub fn render_custom_board(
                                             drag_id,
                                             Sense::click_and_drag(),
                                         );
+                                        let over_quick_btn = btn_rects.is_some_and(
+                                            |(c, u, d)| {
+                                                ui.rect_contains_pointer(c.unwrap_or(Rect::ZERO))
+                                                    || u.is_some_and(|r| {
+                                                        ui.rect_contains_pointer(r)
+                                                    })
+                                                    || d.is_some_and(|r| {
+                                                        ui.rect_contains_pointer(r)
+                                                    })
+                                            },
+                                        );
                                         if card_resp.hovered() {
-                                            card_resp.clone().on_hover_cursor(CursorIcon::Grab);
+                                            card_resp.clone().on_hover_cursor(
+                                                if over_quick_btn {
+                                                    CursorIcon::PointingHand
+                                                } else {
+                                                    CursorIcon::Grab
+                                                },
+                                            );
                                         }
                                         if card_resp.is_pointer_button_down_on()
                                             && ui.input(|i| i.pointer.primary_pressed())
@@ -677,8 +699,39 @@ pub fn render_custom_board(
                                             }
                                         }
                                         if card_resp.clicked() {
-                                            state.modal_new_tag.clear();
-                                            state.editing_record_id = Some(rec.id.clone());
+                                            // Dispatch by click position: the
+                                            // quick buttons are pure painter,
+                                            // so their clicks arrive here.
+                                            let pt = card_resp.interact_pointer_pos();
+                                            let mut handled = false;
+                                            if let Some(pt) = pt {
+                                                if let Some((c_rect, u_rect, d_rect)) = btn_rects {
+                                                    if c_rect
+                                                        .is_some_and(|r| r.contains(pt))
+                                                    {
+                                                        convert_record_id =
+                                                            Some(rec.id.clone());
+                                                        handled = true;
+                                                    } else if u_rect.is_some_and(|r| {
+                                                        r.contains(pt)
+                                                    }) {
+                                                        pending_reorder =
+                                                            Some((rec.id.clone(), -1));
+                                                        handled = true;
+                                                    } else if d_rect.is_some_and(|r| {
+                                                        r.contains(pt)
+                                                    }) {
+                                                        pending_reorder =
+                                                            Some((rec.id.clone(), 1));
+                                                        handled = true;
+                                                    }
+                                                }
+                                            }
+                                            if !handled {
+                                                state.modal_new_tag.clear();
+                                                state.editing_record_id =
+                                                    Some(rec.id.clone());
+                                            }
                                         }
                                         card_resp.context_menu(|ui| {
                                             if crate::ui::components::context_menu_row(
@@ -805,6 +858,7 @@ pub fn render_custom_board(
                 .fixed_pos(ghost_min)
                 .show(ui.ctx(), |ui| {
                     ui.set_width(ghost_size.x);
+                    let mut dummy_btns = None;
                     paint_custom_card(
                         ui,
                         p,
@@ -816,10 +870,10 @@ pub fn render_custom_board(
                         1.0,
                         true,
                         None,
-                        s.tasks_convert_to_note,
                         &mut dummy_link,
                         &mut dummy_reord,
                         &mut dummy_conv,
+                        &mut dummy_btns,
                     );
                 });
         }
@@ -998,6 +1052,7 @@ fn render_mobile_custom_board(
                 } else {
                     None
                 };
+                let mut mob_btns = None;
                 let resp = paint_custom_card(
                     ui,
                     p,
@@ -1009,10 +1064,10 @@ fn render_mobile_custom_board(
                     0.0,
                     false,
                     rcaps,
-                    strings(lang).tasks_convert_to_note,
                     &mut dummy_link,
                     &mut reord_hit,
                     &mut conv_hit,
+                    &mut mob_btns,
                 );
                 if conv_hit {
                     actions.push(
@@ -1069,10 +1124,15 @@ fn paint_custom_card(
     hover_t: f32,
     floating: bool,
     reorder_caps: Option<(bool, bool, f32)>,
-    convert_label: &str,
     clicked_link_out: &mut Option<String>,
     reorder_out: &mut Option<isize>,
     convert_out: &mut bool,
+    // btn_rects_out: screen rects of the hover quick buttons (convert, up,
+    // down), handed back so the caller can dispatch clicks by position: the
+    // whole-card click area is created after this card on the same egui layer
+    // and takes interaction priority, so the buttons' own clicked() never
+    // fires (the same overlap bug the storyboard script cards had).
+    btn_rects_out: &mut Option<(Option<Rect>, Option<Rect>, Option<Rect>)>,
 ) -> egui::Response {
     let bg = if floating {
         p.bg_elevated
@@ -1258,15 +1318,15 @@ fn paint_custom_card(
                 egui::StrokeKind::Inside,
             );
 
-            // Convert to note quick button
+            // Convert-to-note quick button. Pure painter (no widget
+            // interaction): hover is detected by pointer position, clicks are
+            // dispatched by the caller from the card's response.
+            let mut up_rect = None;
+            let mut down_rect = None;
             rx -= btn_w;
             let cr = Rect::from_min_size(pos2(rx, pill_y), vec2(btn_w, 18.0));
-            let cresp = cui.interact(
-                cr,
-                cui.make_persistent_id(("c_conv", &rec.id)),
-                Sense::click(),
-            );
-            if cresp.hovered() {
+            let c_hov = cui.rect_contains_pointer(cr);
+            if c_hov {
                 cui.painter()
                     .rect_filled(cr, CornerRadius::same(4), p.accent_soft);
             }
@@ -1274,37 +1334,29 @@ fn paint_custom_card(
                 cui.painter(),
                 Rect::from_center_size(cr.center(), vec2(11.0, 11.0)),
                 Icon::FilePlus,
-                if cresp.hovered() {
+                if c_hov {
                     p.accent_text
                 } else {
                     with_alpha(p.text_secondary, hover_t)
                 },
             );
-            if cresp
-                .on_hover_cursor(CursorIcon::PointingHand)
-                .on_hover_text(convert_label)
-                .clicked()
-            {
-                *convert_out = true;
-            }
             rx -= 2.0;
 
-            for &(enabled, delta, lbl) in &[(has_down, 1isize, "↓"), (has_up, -1isize, "↑")] {
+            for &(enabled, lbl, is_down) in &[
+                (has_down, "↓", true),
+                (has_up, "↑", false),
+            ] {
                 if !enabled {
                     continue;
                 }
                 rx -= btn_w;
                 let br = Rect::from_min_size(pos2(rx, pill_y), vec2(btn_w, 18.0));
-                let bresp = cui.interact(
-                    br,
-                    cui.make_persistent_id(("c_reord", &rec.id, delta)),
-                    Sense::click(),
-                );
-                if bresp.hovered() {
+                let b_hov = cui.rect_contains_pointer(br);
+                if b_hov {
                     cui.painter()
                         .rect_filled(br, CornerRadius::same(4), p.accent_soft);
                 }
-                let fg = if bresp.hovered() {
+                let fg = if b_hov {
                     p.accent_text
                 } else {
                     with_alpha(p.text_secondary, hover_t)
@@ -1320,11 +1372,15 @@ fn paint_custom_card(
                     g,
                     fg,
                 );
-                if bresp.on_hover_cursor(CursorIcon::PointingHand).clicked() {
-                    *reorder_out = Some(delta);
+                if is_down {
+                    down_rect = Some(br);
+                } else {
+                    up_rect = Some(br);
                 }
                 rx -= 2.0;
             }
+            let _ = (&mut *convert_out, &mut *reorder_out);
+            *btn_rects_out = Some((Some(cr), up_rect, down_rect));
         }
     }
 
