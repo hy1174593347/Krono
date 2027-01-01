@@ -151,12 +151,80 @@ pub struct ChecklistItem {
     pub done: bool,
 }
 
-#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[derive(Clone, Debug, PartialEq, Serialize)]
 #[serde(untagged)]
 pub enum FieldValue {
     Bool(bool),
     Number(f64),
     Text(String),
+}
+
+// 手写的 Deserialize：不用 `#[serde(untagged)]`。
+//
+// 原因：serde_json 的 `arbitrary_precision` feature 一旦在依赖树里被统一开启
+// （例如 mindmap/* 系列 crate 开启了它），浮点数在 `deserialize_any` 上下文里
+// 不再以 `visit_f64` 形式送达，而是被包装成单条目 map
+// （键为 "$serde_json::private::Number"，值为原始数字文本）。
+// untagged 枚举对这种形态一个变体都匹配不上，导致
+// "data did not match any variant of untagged enum FieldValue"。
+// 这里改用 `deserialize_any` + 自定义 Visitor，两种形态都能正确处理。
+impl<'de> Deserialize<'de> for FieldValue {
+    fn deserialize<D>(deserializer: D) -> Result<Self, D::Error>
+    where
+        D: serde::Deserializer<'de>,
+    {
+        deserializer.deserialize_any(FieldValueVisitor)
+    }
+}
+
+struct FieldValueVisitor;
+
+impl<'de> serde::de::Visitor<'de> for FieldValueVisitor {
+    type Value = FieldValue;
+
+    fn expecting(&self, formatter: &mut std::fmt::Formatter) -> std::fmt::Result {
+        formatter.write_str("a boolean, number, or string")
+    }
+
+    fn visit_bool<E>(self, v: bool) -> Result<Self::Value, E> {
+        Ok(FieldValue::Bool(v))
+    }
+
+    fn visit_i64<E>(self, v: i64) -> Result<Self::Value, E> {
+        Ok(FieldValue::Number(v as f64))
+    }
+
+    fn visit_u64<E>(self, v: u64) -> Result<Self::Value, E> {
+        Ok(FieldValue::Number(v as f64))
+    }
+
+    fn visit_f64<E>(self, v: f64) -> Result<Self::Value, E> {
+        Ok(FieldValue::Number(v))
+    }
+
+    fn visit_str<E>(self, v: &str) -> Result<Self::Value, E> {
+        Ok(FieldValue::Text(v.to_owned()))
+    }
+
+    fn visit_string<E>(self, v: String) -> Result<Self::Value, E> {
+        Ok(FieldValue::Text(v))
+    }
+
+    // `arbitrary_precision` 下浮点数的送达形态：单条目 map，值为原始数字文本。
+    fn visit_map<A>(self, mut map: A) -> Result<Self::Value, A::Error>
+    where
+        A: serde::de::MapAccess<'de>,
+    {
+        let _key = map
+            .next_key::<serde::de::IgnoredAny>()?
+            .ok_or_else(|| serde::de::Error::invalid_length(0, &"a single number entry"))?;
+        // 值以原始数字文本（字符串）形式送达，这里手动解析回 f64。
+        let raw = map.next_value::<String>()?;
+        raw.trim()
+            .parse::<f64>()
+            .map(FieldValue::Number)
+            .map_err(|e| serde::de::Error::custom(format!("invalid number '{raw}': {e}")))
+    }
 }
 
 impl FieldValue {

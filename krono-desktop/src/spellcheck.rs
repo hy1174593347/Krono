@@ -28,8 +28,14 @@ enum WordScript {
 
 pub struct SpellChecker {
     en_dict: Option<Dictionary>,
+    /// 俄语词典按需用：第一个西里尔字母单词出现时才在后台构建，
+    /// 不写俄语时 ru_RU.dic 解析后的 trie 完全不占内存。
     ru_dict: Option<Dictionary>,
-    load_rx: Option<mpsc::Receiver<(Option<Dictionary>, Option<Dictionary>)>>,
+    load_rx: Option<mpsc::Receiver<Option<Dictionary>>>,
+    /// 俄语词典后台构建的接收端；由 poll_ready 非阻塞收回。
+    ru_load_rx: Option<mpsc::Receiver<Option<Dictionary>>>,
+    /// 俄语词典构建已启动或已完成（含失败），防重复启动。
+    ru_started: bool,
     ready: bool,
     loading_started: bool,
     check_cache: HashMap<String, bool>,
@@ -44,6 +50,8 @@ impl SpellChecker {
             en_dict: None,
             ru_dict: None,
             load_rx: None,
+            ru_load_rx: None,
+            ru_started: false,
             ready: false,
             loading_started: false,
             check_cache: HashMap::new(),
@@ -60,8 +68,7 @@ impl SpellChecker {
         let (tx, rx) = mpsc::channel();
         std::thread::spawn(move || {
             let en = Dictionary::new(EN_AFF, EN_DIC).ok();
-            let ru = Dictionary::new(RU_AFF, RU_DIC).ok();
-            let _ = tx.send((en, ru));
+            let _ = tx.send(en);
         });
         self.load_rx = Some(rx);
     }
@@ -74,16 +81,41 @@ impl SpellChecker {
         let Some(rx) = self.load_rx.as_ref() else {
             return false;
         };
-        if let Ok((en, ru)) = rx.try_recv() {
+        if let Ok(en) = rx.try_recv() {
             self.en_dict = en;
-            self.ru_dict = ru;
             self.load_rx = None;
             self.ready = true;
             self.check_cache.clear();
             self.revision = self.revision.wrapping_add(1);
-            return true;
+        } else {
+            return false;
         }
-        false
+        // 顺便看看俄语词典是否也建好了
+        if let Some(rx) = self.ru_load_rx.as_ref() {
+            if let Ok(ru) = rx.try_recv() {
+                self.ru_dict = ru;
+                self.ru_load_rx = None;
+                self.check_cache.clear();
+                self.revision = self.revision.wrapping_add(1);
+            }
+        }
+        true
+    }
+
+    /// 第一次遇到西里尔单词时才在后台构建俄语词典。
+    /// 启动后立即返回（不阻塞 UI），构建完成后由 poll_ready 收回结果；
+    /// 失败记住结果不再重试。
+    fn start_ru_dict_load(&mut self) {
+        if self.ru_started {
+            return;
+        }
+        self.ru_started = true;
+        let (tx, rx) = mpsc::channel();
+        std::thread::spawn(move || {
+            let ru = Dictionary::new(RU_AFF, RU_DIC).ok();
+            let _ = tx.send(ru);
+        });
+        self.ru_load_rx = Some(rx);
     }
 
     pub fn is_ready(&self) -> bool {
@@ -124,11 +156,14 @@ impl SpellChecker {
 
         let ok = match classify_script(word) {
             WordScript::Latin => self.en_dict.as_ref().is_none_or(|d| d.check(word)),
-            WordScript::Cyrillic => self.ru_dict.as_ref().is_none_or(|d| {
-                d.check(word)
-                    || (word.contains('ё') && d.check(&word.replace('ё', "е")))
-                    || (word.contains('Ё') && d.check(&word.replace('Ё', "Е")))
-            }),
+            WordScript::Cyrillic => {
+                self.start_ru_dict_load();
+                self.ru_dict.as_ref().is_none_or(|d| {
+                    d.check(word)
+                        || (word.contains('ё') && d.check(&word.replace('ё', "е")))
+                        || (word.contains('Ё') && d.check(&word.replace('Ё', "Е")))
+                })
+            }
             WordScript::MixedOrOther => true,
         };
 
@@ -139,7 +174,7 @@ impl SpellChecker {
         ok
     }
 
-    pub fn suggest(&self, word: &str, max_results: usize) -> Vec<String> {
+    pub fn suggest(&mut self, word: &str, max_results: usize) -> Vec<String> {
         if !self.ready || max_results == 0 {
             return Vec::new();
         }
@@ -151,6 +186,7 @@ impl SpellChecker {
                 }
             }
             WordScript::Cyrillic => {
+                self.start_ru_dict_load();
                 if let Some(d) = &self.ru_dict {
                     d.suggest(word, &mut raw);
                 }
@@ -485,6 +521,8 @@ mod tests {
             en_dict: Some(en),
             ru_dict: Some(ru),
             load_rx: None,
+            ru_load_rx: None,
+            ru_started: true,
             ready: true,
             loading_started: true,
             check_cache: HashMap::new(),

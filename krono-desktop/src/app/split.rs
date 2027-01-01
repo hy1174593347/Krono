@@ -102,6 +102,7 @@ impl KronoApp {
             ViewMode::Editor => self.note.selected_path.as_deref(),
             ViewMode::Collection => self.active_collection.path.as_deref(),
             ViewMode::Canvas => self.active_canvas.path.as_deref(),
+            ViewMode::Mindmap => self.active_mindmap.path.as_deref(),
             _ => self.note.selected_path.as_deref(),
         }
     }

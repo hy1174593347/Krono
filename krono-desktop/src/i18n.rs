@@ -16,14 +16,6 @@ impl Lang {
             Lang::Zh => Lang::Ru,
         }
     }
-
-    pub fn code(self) -> &'static str {
-        match self {
-            Lang::Ru => "RU",
-            Lang::En => "EN",
-            Lang::Zh => "中文",
-        }
-    }
 }
 
 #[cfg_attr(test, derive(Serialize))]

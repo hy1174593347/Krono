@@ -1226,6 +1226,10 @@ pub const FONT_PLEX_SANS_REGULAR: &[u8] =
     include_bytes!("../../assets/fonts/IBMPlexSans-Regular.ttf");
 pub const FONT_PLEX_SANS_BOLD: &[u8] = include_bytes!("../../assets/fonts/IBMPlexSans-Bold.ttf");
 
+/// 从 msyh.ttc 子集化出来的微软雅黑 Regular（GB2312 全部 6763 汉字 + 常用标点 + ASCII）。
+/// 静态内联，零拷贝；子集之外的字由 SystemFontProvider 按缺字回退到系统字体。
+pub const FONT_CJK_SUBSET: &[u8] = include_bytes!("../../assets/fonts/cjk_subset.ttf");
+
 pub fn setup_fonts(ctx: &egui::Context) {
     let mut fonts = FontDefinitions::default();
 
@@ -1342,65 +1346,31 @@ pub fn setup_fonts(ctx: &egui::Context) {
         }
     }
 
-    // CJK fallback: IBM Plex has no Chinese glyphs, so append a system CJK font
-    // to every text family as a last-resort fallback (egui falls back per glyph).
-    if let Some(cjk_bytes) = load_system_cjk_fallback_font() {
-        fonts.font_data.insert(
-            "system_cjk_fallback".to_owned(),
-            std::sync::Arc::new(FontData::from_owned(cjk_bytes)),
-        );
-        for family in [
-            FontFamily::Proportional,
-            FontFamily::Monospace,
-            FontFamily::Name("medium".into()),
-            FontFamily::Name("semibold".into()),
-            FontFamily::Name("bold".into()),
-            FontFamily::Name("serif_semibold".into()),
-            FontFamily::Name("serif_bold".into()),
-        ] {
-            fonts
-                .families
-                .entry(family)
-                .or_default()
-                .push("system_cjk_fallback".to_owned());
-        }
+    // CJK fallback: IBM Plex has no Chinese glyphs, so append the embedded
+    // CJK subset (GB2312) to every text family as a last-resort fallback
+    // (egui falls back per glyph). Rare characters outside the subset fall
+    // back to system fonts via eframe's SystemFontProvider.
+    fonts.font_data.insert(
+        "cjk_subset".to_owned(),
+        std::sync::Arc::new(FontData::from_static(FONT_CJK_SUBSET)),
+    );
+    for family in [
+        FontFamily::Proportional,
+        FontFamily::Monospace,
+        FontFamily::Name("medium".into()),
+        FontFamily::Name("semibold".into()),
+        FontFamily::Name("bold".into()),
+        FontFamily::Name("serif_semibold".into()),
+        FontFamily::Name("serif_bold".into()),
+    ] {
+        fonts
+            .families
+            .entry(family)
+            .or_default()
+            .push("cjk_subset".to_owned());
     }
 
     ctx.set_fonts(fonts);
-}
-
-fn load_system_cjk_fallback_font() -> Option<Vec<u8>> {
-    #[cfg(target_os = "windows")]
-    let candidates: &[&str] = &[
-        // Microsoft YaHei (regular).
-        r"C:\Windows\Fonts\msyh.ttc",
-        // SimSun as a fallback.
-        r"C:\Windows\Fonts\simsun.ttc",
-    ];
-    #[cfg(target_os = "macos")]
-    let candidates: &[&str] = &[
-        "/System/Library/Fonts/PingFang.ttc",
-        "/System/Library/Fonts/Supplemental/Songti.ttc",
-        "/Library/Fonts/Arial Unicode.ttf",
-    ];
-    #[cfg(all(unix, not(target_os = "macos")))]
-    let candidates: &[&str] = &[
-        "/usr/share/fonts/opentype/noto/NotoSansCJK-Regular.ttc",
-        "/usr/share/fonts/noto-cjk/NotoSansCJK-Regular.ttc",
-        "/usr/share/fonts/truetype/noto/NotoSansCJK-Regular.ttc",
-        "/usr/share/fonts/google-noto-cjk/NotoSansCJK-Regular.ttc",
-    ];
-    #[cfg(not(any(target_os = "windows", unix)))]
-    let candidates: &[&str] = &[];
-
-    for path in candidates {
-        if let Ok(bytes) = std::fs::read(path) {
-            if !bytes.is_empty() {
-                return Some(bytes);
-            }
-        }
-    }
-    None
 }
 
 fn load_system_ipa_fallback_font() -> Option<Vec<u8>> {

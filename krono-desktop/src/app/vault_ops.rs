@@ -428,7 +428,9 @@ impl KronoApp {
         self.config.last_active_tab_key =
             self.primary_active_file_path()
                 .and_then(|p| match VaultFileKind::from_path(p) {
-                    Some(VaultFileKind::Canvas) => Some(format!("canvas:{p}")),
+                    Some(VaultFileKind::Canvas) | Some(VaultFileKind::Mindmap) => {
+                        Some(format!("canvas:{p}"))
+                    }
                     Some(VaultFileKind::Storyboard) => Some(format!("storyboard:{p}")),
                     Some(VaultFileKind::Board | VaultFileKind::Table) => Some(format!("col:{p}")),
                     Some(VaultFileKind::Markdown | VaultFileKind::EncryptedMarkdown) => {
@@ -489,8 +491,13 @@ impl KronoApp {
                     && self.active_collection.path.as_deref() == Some(p.as_str())
             }
             NavTarget::Canvas(p) => {
-                self.view_mode == ViewMode::Canvas
-                    && self.active_canvas.path.as_deref() == Some(p.as_str())
+                // 思维导图打开时也记在 NavTarget::Canvas 上（见 open_mindmap），
+                // 但视图模式是 Mindmap，这里必须一并认出来，
+                // 否则点标签上的 X 只移除了标签，视图仍停在思维导图。
+                (self.view_mode == ViewMode::Canvas
+                    && self.active_canvas.path.as_deref() == Some(p.as_str()))
+                    || (self.view_mode == ViewMode::Mindmap
+                        && self.active_mindmap.path.as_deref() == Some(p.as_str()))
             }
             NavTarget::Storyboard(p) => {
                 self.view_mode == ViewMode::Storyboard
@@ -498,6 +505,9 @@ impl KronoApp {
             }
             NavTarget::View(_) => false,
         };
+        let closing_active_mindmap = is_active
+            && matches!(target, NavTarget::Canvas(_))
+            && self.view_mode == ViewMode::Mindmap;
         let would_be_empty = self.nav.recent_tabs.iter().all(|t| t == target);
         if (is_active || would_be_empty) && !self.ensure_flushed_or_toast() {
             return;
@@ -505,6 +515,12 @@ impl KronoApp {
 
         self.nav.recent_tabs.retain(|t| t != target);
         self.nav.tab_mru.retain(|t| t != target);
+
+        if closing_active_mindmap {
+            // 未落盘的修改已在 ensure_flushed_or_toast 里写回；
+            // 这里释放内嵌编辑器，否则界面会停留在思维导图视图。
+            self.active_mindmap = Default::default();
+        }
 
         if self.nav.recent_tabs.is_empty() {
             self.enter_empty_state();
@@ -591,8 +607,10 @@ impl KronoApp {
                     && self.active_collection.path.as_deref() == Some(p.as_str())
             }
             NavTarget::Canvas(p) => {
-                self.view_mode == ViewMode::Canvas
-                    && self.active_canvas.path.as_deref() == Some(p.as_str())
+                (self.view_mode == ViewMode::Canvas
+                    && self.active_canvas.path.as_deref() == Some(p.as_str()))
+                    || (self.view_mode == ViewMode::Mindmap
+                        && self.active_mindmap.path.as_deref() == Some(p.as_str()))
             }
             NavTarget::Storyboard(p) => {
                 self.view_mode == ViewMode::Storyboard
@@ -628,6 +646,8 @@ impl KronoApp {
                 .clone()
                 .map(NavTarget::Collection),
             ViewMode::Canvas => self.active_canvas.path.clone().map(NavTarget::Canvas),
+            // 思维导图标签记录的是 NavTarget::Canvas，但视图模式是 Mindmap。
+            ViewMode::Mindmap => self.active_mindmap.path.clone().map(NavTarget::Canvas),
             ViewMode::Storyboard => self
                 .active_storyboard
                 .path

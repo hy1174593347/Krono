@@ -689,10 +689,9 @@ pub(super) fn render_sidebar_contents(
         );
     }
 
-    // 5. Pinned Footer (Sync + Language + Theme + Settings)
+    // 5. Pinned Footer (Sync + Theme + Settings)
     let compact_footer = ui.available_width() < 185.0;
-    let right_controls_w = if compact_footer { 94.0 } else { 104.0 };
-    let lang_btn_w = if compact_footer { 22.0 } else { 28.0 };
+    let right_controls_w = if compact_footer { 72.0 } else { 76.0 };
     ui.with_layout(egui::Layout::bottom_up(egui::Align::LEFT), |ui| {
         ui.add_space(2.0);
         ui.horizontal(|ui| {
@@ -834,31 +833,6 @@ pub(super) fn render_sidebar_contents(
                 let theme_icon = if p.is_dark { Icon::Sun } else { Icon::Moon };
                 if icon_button(ui, p, theme_icon, s.tooltip_theme, false).clicked() {
                     actions.push(ShellAction::ToggleTheme.into());
-                }
-                // Quiet RU/EN switcher
-                let (lrect, lresp) = ui.allocate_exact_size(vec2(lang_btn_w, 28.0), Sense::click());
-                let lhov = anim_bool_eased(ctx, lresp.id.with("hov"), lresp.hovered(), 0.10);
-                if lhov > 0.01 {
-                    ui.painter().rect_filled(
-                        lrect,
-                        CornerRadius::same(6),
-                        with_alpha(p.surface_hover(glass), lhov),
-                    );
-                }
-                let lcol = lerp_color(p.text_secondary, p.text_primary, lhov);
-                let g = ui
-                    .painter()
-                    .layout_no_wrap(lang.code().to_string(), font_mono(11.0), lcol);
-                ui.painter().galley(
-                    pos2(
-                        lrect.center().x - g.size().x * 0.5,
-                        lrect.center().y - g.size().y * 0.5,
-                    ),
-                    g,
-                    lcol,
-                );
-                if lresp.on_hover_cursor(CursorIcon::PointingHand).clicked() {
-                    actions.push(ShellAction::ToggleLang.into());
                 }
             });
         });
