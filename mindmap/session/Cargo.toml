@@ -16,3 +16,8 @@ mm-style = { path = "../style" }
 mm-layout = { path = "../layout" }
 mm-export = { path = "../export" }
 mm-import = { path = "../import" }
+
+# 保存时把原文件的扩展属性（访达标签等）带到新文件。store.rs 的
+# #[cfg(unix)] 代码用到它，Windows 上不编译所以本地不会报错。
+[target.'cfg(unix)'.dependencies]
+xattr = { version = "1.7", default-features = false }
