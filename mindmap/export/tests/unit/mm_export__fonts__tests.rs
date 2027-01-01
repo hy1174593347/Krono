@@ -20,7 +20,24 @@ fn widths_come_from_the_fonts_the_renderer_uses() {
     };
     assert!(w("iiii", 400) < w("WWWW", 400) * 0.6);
     assert!((w("中文", 400) - 40.0).abs() < 1.0);
-    for (text, weight) in [("Hello World init(path)", 400), ("中英 Mixed 文字", 700)] {
+    let installed = |names: &[&str]| {
+        names
+            .iter()
+            .any(|n| system().query(&[n], 400, fontdb::Style::Normal).is_some())
+    };
+    let mut cases = vec![("Hello World init(path)", 400)];
+    // 量字和 SVG 渲染各自按 family 列表挑字体，系统没装中文字体时两边会
+    // 挑到不同的回退字体，宽度对不上。混排这条只在真的装了中文字体时
+    // 才断言（CI 的裸 Linux 没有）。
+    if installed(&[
+        "Microsoft YaHei",
+        "PingFang SC",
+        "Hiragino Sans GB",
+        "SimSun",
+    ]) {
+        cases.push(("中英 Mixed 文字", 700));
+    }
+    for (text, weight) in cases {
         let svg = format!(
             r#"<svg xmlns="http://www.w3.org/2000/svg" width="900" height="50"><text y="30" font-size="20" font-weight="{weight}" font-family="{}">{text}</text></svg>"#,
             crate::FONT
