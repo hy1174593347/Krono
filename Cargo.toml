@@ -8,6 +8,11 @@ edition = "2021"
 license = "MIT"
 authors = ["Krono Contributors"]
 
+[profile.dev]
+# 降低 dev 调试信息等级：debug = 1 只保留行号表（断点/panic 行号正常，
+# 调试器里看不了局部变量），显著减小 target\debug 下 deps/pdb 的体积。
+debug = 1
+
 [profile.release]
 opt-level = 3
 lto = "thin"
