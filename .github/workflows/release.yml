@@ -11,6 +11,12 @@ on:
         required: true
         default: "v0.3.1"
 
+# tag 触发：通常不重叠，但 workflow_dispatch 可能被频繁手动触发；
+# 这里用 tag/ref 分组而非 run_id，避免 dispatch 之间排队。
+concurrency:
+  group: release-${{ github.repository }}-${{ github.ref }}
+  cancel-in-progress: false
+
 permissions:
   contents: write
   id-token: write
@@ -24,8 +30,8 @@ jobs:
   build:
     name: Build ${{ matrix.name }}
     runs-on: ${{ matrix.os }}
+    timeout-minutes: 60
     strategy:
-      # 任一平台失败不取消其他平台的 job，四个矩阵 job 始终并行跑完。
       fail-fast: false
       max-parallel: 4
       matrix:
@@ -54,6 +60,9 @@ jobs:
     steps:
       - name: Checkout repository
         uses: actions/checkout@v5
+        with:
+          fetch-depth: 1
+          persist-credentials: false
 
       - name: Resolve release tag
         id: meta
@@ -74,18 +83,9 @@ jobs:
         run: |
           sudo apt-get update
           sudo apt-get install -y --no-install-recommends \
-            pkg-config \
-            libxkbcommon-dev \
-            libwayland-dev \
-            libx11-dev \
-            libxi-dev \
-            libxcursor-dev \
-            libxrandr-dev \
-            libxinerama-dev \
-            libgl1-mesa-dev \
-            libegl1-mesa-dev \
-            libdbus-1-dev \
-            lld
+            pkg-config libxkbcommon-dev libwayland-dev libx11-dev \
+            libxi-dev libxcursor-dev libxrandr-dev libxinerama-dev \
+            libgl1-mesa-dev libegl1-mesa-dev libdbus-1-dev lld
           echo "RUSTFLAGS=-C link-arg=-fuse-ld=lld" >> "$GITHUB_ENV"
 
       - name: Install Rust toolchain
@@ -98,6 +98,7 @@ jobs:
         with:
           key: release-${{ matrix.target }}
           cache-on-failure: true
+          workspaces: "."
 
       - name: Configure macOS deployment target
         if: matrix.platform == 'macos'
@@ -106,9 +107,6 @@ jobs:
       - name: Run workspace tests (reads tests/ directories)
         shell: bash
         run: |
-          # Integration tests live under each crate's tests/ directory (tests/unit/*
-          # are pulled in via #[path] hooks from src); `cargo test --workspace`
-          # compiles and runs everything under tests/ plus unit-test targets.
           if [[ "${{ matrix.target }}" == "x86_64-apple-darwin" && "$(uname -m)" == "arm64" ]]; then
             if arch -x86_64 /usr/bin/true >/dev/null 2>&1; then
               cargo test --workspace --locked --target "${{ matrix.target }}"
@@ -136,9 +134,7 @@ jobs:
           $outDir = (Resolve-Path "dist").Path
 
           & .\packaging\windows\package.ps1 `
-            -BinaryPath $bin `
-            -Version $tag `
-            -OutDir $outDir
+            -BinaryPath $bin -Version $tag -OutDir $outDir
 
           $iscc = Get-Command iscc -ErrorAction SilentlyContinue | Select-Object -ExpandProperty Source
           if (-not $iscc) {
@@ -205,18 +201,21 @@ jobs:
             dist/*.tar.gz
             dist/*.dmg
           if-no-files-found: error
+          retention-days: 14                  # ✅ 避免 90 天默认占用配额
 
   release:
     name: Publish GitHub Release
     needs: build
     if: startsWith(github.ref, 'refs/tags/v')
     runs-on: ubuntu-latest
+    timeout-minutes: 15
 
     steps:
       - name: Download all platform artifacts
         uses: actions/download-artifact@v4
         with:
           path: release-assets
+          pattern: dist-*                     # ✅ 显式声明，只下载 build 产物
           merge-multiple: true
 
       - name: Detect prerelease tag
@@ -236,14 +235,16 @@ jobs:
         run: |
           shopt -s nullglob
           files=(*.exe *.zip *.AppImage *.tar.gz *.dmg)
-          if [ ${#files[@]} -gt 0 ]; then
-            sha256sum "${files[@]}" > SHA256SUMS
+          if [ ${#files[@]} -eq 0 ]; then
+            echo "::error::No release assets found! Refusing to continue." >&2
+            exit 1
           fi
+          sha256sum "${files[@]}" > SHA256SUMS
 
       - name: Sign SHA256SUMS (Ed25519)
-        if: ${{ env.HAS_SIGNING_KEY == 'true' }}
+        # ✅ 修复：if 在步骤 env 生效前求值，原来写法永远为 false
+        if: ${{ secrets.KRONO_RELEASE_SIGNING_KEY != '' }}
         env:
-          HAS_SIGNING_KEY: ${{ secrets.KRONO_RELEASE_SIGNING_KEY != '' }}
           SIGNING_KEY_PEM: ${{ secrets.KRONO_RELEASE_SIGNING_KEY }}
         shell: bash
         run: |
@@ -251,7 +252,9 @@ jobs:
           trap 'rm -f "$KEY_FILE"' EXIT
           printf '%s\n' "$SIGNING_KEY_PEM" > "$KEY_FILE"
           chmod 600 "$KEY_FILE"
-          openssl pkeyutl -sign -inkey "$KEY_FILE" -rawin -in release-assets/SHA256SUMS -out release-assets/SHA256SUMS.sig
+          openssl pkeyutl -sign -inkey "$KEY_FILE" -rawin \
+            -in release-assets/SHA256SUMS \
+            -out release-assets/SHA256SUMS.sig
 
       - name: Attest build provenance
         uses: actions/attest-build-provenance@v2

@@ -6,16 +6,16 @@ on:
   pull_request:
   workflow_dispatch:
 
-# 每次 run 独立分组：新推送既不排队也不取消旧 run；
-# 矩阵里的 4 个 job（fail-fast: false）并行执行、互不影响。
+# 保留"每次 run 都跑完"的意图，但用 ref 分组而非 run_id：
+# - 同一分支连续推送：排队（不会互相取消，也不会丢 run）
+# - 不同分支/PR：并发（不互相阻塞）
+# 如果你确实想"完全无并发控制"，删掉本段即可，但要注意免费账户 20 并发槽上限。
 concurrency:
-  group: ci-${{ github.repository }}-${{ github.run_id }}
+  group: ci-${{ github.repository }}-${{ github.ref }}
   cancel-in-progress: false
 
 env:
   CARGO_TERM_COLOR: always
-  # Incremental state is uploaded and restored with the cache but barely used across jobs, where
-  # it only makes the cache larger and slower to move.
   CARGO_INCREMENTAL: 0
 
 permissions:
@@ -25,49 +25,49 @@ jobs:
   build-and-test:
     name: ${{ matrix.name }}
     runs-on: ${{ matrix.os }}
+    timeout-minutes: 45                       # ✅ 防止卡死耗尽 6h 上限
     strategy:
-      # 任一平台失败不取消其他平台的 job，四个矩阵 job 始终并行跑完。
       fail-fast: false
+      # 默认就是 max-parallel = 矩阵大小；显式写 4 是文档化。
+      # 保留无害，但要知道这不是"新增能力"，只是声明。
       max-parallel: 4
       matrix:
         include:
           - name: Windows (x86_64)
             os: windows-latest
             target: x86_64-pc-windows-msvc
+            platform: windows
           - name: Linux (x86_64)
             os: ubuntu-latest
             target: x86_64-unknown-linux-gnu
+            platform: linux
           - name: macOS (Apple Silicon)
             os: macos-15
             target: aarch64-apple-darwin
+            platform: macos
             macos_target: "11.0"
           - name: macOS (Intel)
             os: macos-15
             target: x86_64-apple-darwin
+            platform: macos
             macos_target: "10.13"
             cross_macos: true
 
     steps:
       - name: Checkout repository
         uses: actions/checkout@v5
+        with:
+          fetch-depth: 1
+          persist-credentials: false          # ✅ 安全：fork PR 不携带 token
 
       - name: Install Linux graphics & windowing dev libraries
-        if: runner.os == 'Linux'
+        if: matrix.platform == 'linux'
         run: |
           sudo apt-get update
           sudo apt-get install -y --no-install-recommends \
-            pkg-config \
-            libxkbcommon-dev \
-            libwayland-dev \
-            libx11-dev \
-            libxi-dev \
-            libxcursor-dev \
-            libxrandr-dev \
-            libxinerama-dev \
-            libgl1-mesa-dev \
-            libegl1-mesa-dev \
-            libdbus-1-dev \
-            lld
+            pkg-config libxkbcommon-dev libwayland-dev libx11-dev \
+            libxi-dev libxcursor-dev libxrandr-dev libxinerama-dev \
+            libgl1-mesa-dev libegl1-mesa-dev libdbus-1-dev lld
           echo "RUSTFLAGS=-C link-arg=-fuse-ld=lld" >> "$GITHUB_ENV"
 
       - name: Install Rust toolchain
@@ -81,13 +81,14 @@ jobs:
         with:
           key: ${{ matrix.target }}
           cache-on-failure: true
+          workspaces: "."
 
       - name: Configure macOS deployment target
-        if: runner.os == 'macOS'
+        if: matrix.platform == 'macos'
         run: echo "MACOSX_DEPLOYMENT_TARGET=${{ matrix.macos_target }}" >> "$GITHUB_ENV"
 
       - name: Run Clippy
-        if: runner.os == 'Linux'
+        if: matrix.platform == 'linux'
         run: cargo clippy --workspace --all-targets --locked --target "${{ matrix.target }}" -- -D warnings
 
       - name: Run workspace tests
@@ -106,9 +107,13 @@ jobs:
   lint-and-audit:
     name: Format, Deny & Unused Deps
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     steps:
       - name: Checkout repository
         uses: actions/checkout@v5
+        with:
+          fetch-depth: 1
+          persist-credentials: false
 
       - name: Install Rust toolchain
         uses: dtolnay/rust-toolchain@stable
