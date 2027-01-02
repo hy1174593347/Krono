@@ -17,7 +17,6 @@ mm-format-xmind = { path = "../format-xmind" }
 mm-layout = { path = "../layout" }
 mm-session = { path = "../session" }
 mm-agent = { path = "../agent" }
-mm-cli = { path = "../cli" }
 mm-platform = { path = "../platform" }
 serde_json = { version = "1", features = ["preserve_order", "arbitrary_precision", "unbounded_depth"] }
 eframe = { version = "0.37", default-features = false, features = ["glow", "system_fonts", "accesskit", "clipboard", "default_fonts", "links"] }
@@ -31,6 +30,11 @@ fontique = { version = "0.13", features = ["fontconfig-dlopen"] }
 arboard = { version = "3", default-features = false, features = ["image-data"] }
 rfd = "0.15"
 image = { version = "0.25", default-features = false, features = ["png", "jpeg", "gif", "webp"] }
+
+# mm-cli 只在非 Windows 上被 main.rs 引用（`#[cfg(not(windows))]` 的 `mm` 入口），
+# Windows 上按 target 排除，消除 unused-dependency 警告。
+[target.'cfg(not(windows))'.dependencies]
+mm-cli = { path = "../cli" }
 
 [target.'cfg(target_os = "macos")'.dependencies]
 muda = { version = "0.22", default-features = false }
