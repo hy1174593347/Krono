@@ -395,6 +395,8 @@ pub struct KronoApp {
 
     // In-app GitHub Releases auto-updater
     update_worker: UpdateWorker,
+    /// 启动后延迟触发自动更新检查的时间戳（None = 不检查或已触发）。
+    pub(crate) startup_update_check_at: Option<Instant>,
     pub(crate) available_update: Option<AvailableUpdate>,
     pub(crate) update_status_msg: Option<String>,
 
@@ -547,7 +549,7 @@ impl KronoApp {
         let watcher = VaultWatcher::spawn(config.vault_dir.clone(), cc.egui_ctx.clone());
         let index_refresh_worker = index_refresh::IndexRefreshWorker::new(cc.egui_ctx.clone());
         let mut sync_worker = SyncWorker::new();
-        let mut update_worker = UpdateWorker::new();
+        let update_worker = UpdateWorker::new();
         let tray = SystemTrayHandle::start(cc.egui_ctx.clone(), config.language);
 
         if config.auto_sync_on_start && github_configured && !pending_local_sync_reconcile {
@@ -591,14 +593,13 @@ impl KronoApp {
             .1
             .or_else(|| index.get_meta("last_sync_commit").ok().flatten());
 
-        if !is_shot_mode && config.auto_check_updates {
-            update_worker.start_check(
-                config.include_prerelease_updates,
-                true,
-                config.language,
-                cc.egui_ctx.clone(),
-            );
-        }
+        // 自动更新检查不再占用启动首秒：记录一个 10 秒后的启动时间戳，
+        // 由 ui() 帧循环到点后触发，避开启动期的磁盘/网络竞争。
+        let startup_update_check_at = if !is_shot_mode && config.auto_check_updates {
+            Some(Instant::now() + Duration::from_secs(10))
+        } else {
+            None
+        };
 
         let vault_draft = config.vault_dir.to_string_lossy().to_string();
         let cover_cache = CoverCache::new(config.vault_dir.clone());
@@ -709,6 +710,7 @@ impl KronoApp {
             asset_audit: Vec::new(),
             asset_audit_only_unused: false,
             update_worker,
+            startup_update_check_at,
             available_update: None,
             update_status_msg: None,
             scratchpad: ScratchpadState::default(),
@@ -1519,6 +1521,24 @@ impl eframe::App for KronoApp {
             self.schedule_auto_sync(ctx);
         }
 
+        // 启动 10 秒后再做自动更新检查：让首屏渲染与索引/词典加载先完成，
+        // 避免 GitHub 请求的线程与启动期磁盘 I/O 竞争（体感启动更快）。
+        if !running_shots {
+            if let Some(at) = self.startup_update_check_at {
+                if Instant::now() >= at {
+                    self.startup_update_check_at = None;
+                    self.update_worker.start_check(
+                        self.config.include_prerelease_updates,
+                        true,
+                        self.config.language,
+                        ctx.clone(),
+                    );
+                } else {
+                    ctx.request_repaint_after(at.saturating_duration_since(Instant::now()));
+                }
+            }
+        }
+
         if let Some(at) = self.note.copied_code_at {
             let elapsed = at.elapsed();
             if elapsed >= Duration::from_secs(2) {
@@ -1540,6 +1560,21 @@ impl eframe::App for KronoApp {
         } else {
             self.sync_ui.sync_angle = 0.0;
         }
+
+        // 图片纹理缓存上限按窗口分辨率折算：全高分辨率纹理数量与
+        // 视口面积正相关，1080p 以下窗口收紧到 64MB，避免低端机
+        // 固定 192MB 上限偏高。窗口尺寸变化时自动跟随调整。
+        let vp_rect = ctx.viewport_rect();
+        let vp_pixels = (vp_rect.width() * vp_rect.height()) as usize;
+        let base_budget = crate::ui::image_cache::MAX_IMAGE_VRAM_BYTES;
+        let min_budget = base_budget / 3;
+        let scale = (vp_pixels as f32 / (1920.0 * 1080.0))
+            .sqrt()
+            .clamp(0.334, 1.5);
+        let vram_budget = (base_budget as f32 * scale)
+            .round()
+            .clamp(min_budget as f32, base_budget as f32) as usize;
+        self.image_cache.set_vram_budget(vram_budget);
 
         self.render_workspace_frame(ui);
 

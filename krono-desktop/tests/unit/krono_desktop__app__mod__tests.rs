@@ -267,6 +267,7 @@ impl super::KronoApp {
             asset_audit: Vec::new(),
             asset_audit_only_unused: false,
             update_worker: UpdateWorker::new(),
+            startup_update_check_at: None,
             available_update: None,
             update_status_msg: None,
             scratchpad: ScratchpadState::default(),

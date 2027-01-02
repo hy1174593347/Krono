@@ -22,7 +22,8 @@ use std::{
     time::{Duration, Instant},
 };
 
-/// 常量：最大图片 VRAM BYTES。
+/// 常量：图片 VRAM 预算的默认上限（1080p 屏幕基准）。
+/// 实际运行时会按窗口分辨率折算，见 set_vram_budget。
 pub const MAX_IMAGE_VRAM_BYTES: usize = 192 * 1024 * 1024;
 /// 常量：最大图片 ENTRIES。
 pub const MAX_IMAGE_ENTRIES: usize = 512;
@@ -54,6 +55,8 @@ struct DecodeJob {
     known_modified: i64,
     known_size: u64,
     ctx: egui::Context,
+    /// 提交解码结果时生效的 VRAM 预算（按窗口分辨率折算后的值）。
+    vram_budget: usize,
 }
 
 enum DecodeResult {
@@ -62,6 +65,8 @@ enum DecodeResult {
         modified: i64,
         size: u64,
         image: Option<egui::ColorImage>,
+        /// 解码提交时快照的 VRAM 预算，drain 时用它淘汰。
+        vram_budget: usize,
     },
     Unchanged {
         key: (String, ImageProfile),
@@ -96,7 +101,7 @@ struct DecodePool {
 }
 
 impl DecodePool {
-    fn spawn() -> Self {
+    fn spawn(_initial_budget: usize) -> Self {
         let (job_tx, job_rx) = mpsc::channel::<DecodeJob>();
         let (res_tx, res_rx) = mpsc::channel::<DecodeResult>();
         let shared_rx = Arc::new(Mutex::new(job_rx));
@@ -151,6 +156,7 @@ impl DecodePool {
                         modified,
                         size,
                         image,
+                        vram_budget: job.vram_budget,
                     });
                     job.ctx.request_repaint();
                 });
@@ -180,6 +186,8 @@ pub struct ImageTextureCache {
     pool: Option<DecodePool>,
     tick: u64,
     total_vram_bytes: usize,
+    /// 当前生效的 VRAM 预算（由宿主按窗口分辨率折算后写入）。
+    vram_budget: usize,
     stat_epoch: u64,
     pending_decoded: VecDeque<DecodeResult>,
     last_drain_pass: u64,
@@ -190,6 +198,15 @@ impl ImageTextureCache {
     /// invalidate stat checks。
     pub fn invalidate_stat_checks(&mut self) {
         self.stat_epoch = self.stat_epoch.wrapping_add(1);
+    }
+
+    /// 更新 VRAM 预算并按新预算立即淘汰：宿主每帧按窗口分辨率折算后调用，
+    /// 值不变时为一次整数比较，开销可忽略。
+    pub fn set_vram_budget(&mut self, budget: usize) {
+        if budget != self.vram_budget {
+            self.vram_budget = budget;
+            self.evict_lru_to_budget(budget);
+        }
     }
     fn next_tick(&mut self) -> u64 {
         self.tick = self.tick.wrapping_add(1);
@@ -290,6 +307,8 @@ impl ImageTextureCache {
                     modified,
                     size,
                     image,
+                    // 解码任务提交时的预算快照；淘汰统一按当前 self.vram_budget 执行。
+                    vram_budget: _job_vram_budget,
                 } => {
                     self.in_flight.remove(&key);
                     let tick = self.next_tick();
@@ -322,7 +341,7 @@ impl ImageTextureCache {
                 }
             }
         }
-        self.evict_lru_to_budget(MAX_IMAGE_VRAM_BYTES);
+        self.evict_lru_to_budget(self.vram_budget);
         if !self.pending_decoded.is_empty() {
             ctx.request_repaint();
         }
@@ -455,7 +474,8 @@ impl ImageTextureCache {
                     entry.last_used_tick = tick;
                 }
                 if stale && !self.in_flight.contains(&source_key) {
-                    let pool = self.pool.get_or_insert_with(DecodePool::spawn);
+                    let budget = self.vram_budget;
+                    let pool = self.pool.get_or_insert_with(|| DecodePool::spawn(budget));
                     if pool
                         .job_tx
                         .send(DecodeJob {
@@ -464,6 +484,7 @@ impl ImageTextureCache {
                             known_modified,
                             known_size,
                             ctx: ctx.clone(),
+                            vram_budget: budget,
                         })
                         .is_ok()
                     {
@@ -484,7 +505,8 @@ impl ImageTextureCache {
         if self.in_flight.contains(&source_key) {
             return None;
         }
-        let pool = self.pool.get_or_insert_with(DecodePool::spawn);
+        let budget = self.vram_budget;
+        let pool = self.pool.get_or_insert_with(|| DecodePool::spawn(budget));
         if pool
             .job_tx
             .send(DecodeJob {
@@ -493,6 +515,7 @@ impl ImageTextureCache {
                 known_modified: 0,
                 known_size: 0,
                 ctx: ctx.clone(),
+                vram_budget: budget,
             })
             .is_ok()
         {

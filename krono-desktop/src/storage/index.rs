@@ -296,6 +296,12 @@ impl VaultIndex {
             .execute_batch(&format!(
                 "PRAGMA journal_mode = WAL;
                  PRAGMA synchronous = NORMAL;
+                 -- 页缓存上限 4MB（负数单位是 KiB），空闲内存不再随库增大无限增长；
+                 -- 库大时 FTS/索引查询命中缓存更快。WAL 模式下同样生效。
+                 PRAGMA cache_size = -4000;
+                 -- 用 mmap 只读映射数据库文件（上限 128MB 虚拟地址空间），
+                 -- 大库读取免去逐次 read 系统调用；不支持 mmap 时 SQLite 自动回退。
+                 PRAGMA mmap_size = 134217728;
                  {NOTES_DDL}
                  {NOTES_FTS_DDL}
                  CREATE TABLE IF NOT EXISTS fts_map (
