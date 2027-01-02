@@ -1,3 +1,4 @@
+// 栅格化：画布内容的位图导出。（AI 补充的中文注释）
 use super::{Action, App, egui, json};
 use crate::i18n::tr;
 impl App {

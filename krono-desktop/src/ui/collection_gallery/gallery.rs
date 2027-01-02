@@ -1,3 +1,4 @@
+//! 画廊视图：卡片网格布局。（AI 补充的中文注释）
 use super::card::render_gallery_card;
 use super::media::{
     find_col_id, has_media_columns, record_matches_media_category, resolve_select_label,
@@ -19,6 +20,7 @@ use krono_core::collection::{
 use krono_core::daily::SimpleDate;
 
 #[allow(clippy::too_many_arguments)]
+/// 渲染 custom 画廊。
 pub fn render_custom_gallery(
     ctx: &egui::Context,
     ui: &mut Ui,
@@ -350,6 +352,7 @@ pub fn render_custom_gallery(
     }
 }
 
+/// 添加 manual 记录 and edit。
 pub(super) fn add_manual_record_and_edit(
     lang: Lang,
     state: &mut CollectionEditorState,
@@ -377,6 +380,7 @@ pub(super) fn add_manual_record_and_edit(
     actions.push(CollectionAction::MarkCollectionDirty.into());
 }
 
+/// 枚举：画廊卡片 Context Action。
 pub(super) enum GalleryCardContextAction {
     Edit(String),
     SetStatus {
@@ -392,12 +396,14 @@ pub(super) enum GalleryCardContextAction {
     Delete(String),
 }
 
+/// 结构体：画廊卡片 Ctx 配置。
 pub(super) struct GalleryCardCtxConfig<'a> {
     pub(super) status_col: Option<&'a str>,
     pub(super) status_options: &'a [SelectOption],
     pub(super) rating_col: Option<&'a str>,
 }
 
+/// 结构体：画廊卡片 Meta。
 pub(super) struct GalleryCardMeta {
     pub(super) poster: String,
     pub(super) rating: Option<f64>,

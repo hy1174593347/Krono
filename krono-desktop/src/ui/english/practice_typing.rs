@@ -1,3 +1,4 @@
+//! 听写练习：拼写输入与判分。（AI 补充的中文注释）
 use super::practice::render_rating_buttons;
 use super::state::{EnglishHubState, PracticeFilter};
 use crate::i18n::{strings, Lang};
@@ -9,6 +10,7 @@ use eframe::egui::{
 };
 use krono_core::english::{check_typing_answer, ReviewRating, TypingCharStatus, VocabEntry};
 
+/// 渲染打字正文。
 pub(super) fn render_typing_body(
     ui: &mut Ui,
     p: &ThemePalette,
@@ -193,6 +195,7 @@ pub(super) fn render_typing_body(
     }
 }
 
+/// 渲染 segmented。
 pub(super) fn render_segmented<T: Copy + PartialEq>(
     ui: &mut Ui,
     p: &ThemePalette,
@@ -246,6 +249,7 @@ pub(super) fn render_segmented<T: Copy + PartialEq>(
     changed
 }
 
+/// 渲染队列筛选。
 pub(super) fn render_queue_filter(
     ui: &mut Ui,
     p: &ThemePalette,
@@ -300,6 +304,7 @@ pub(super) fn render_queue_filter(
         });
 }
 
+/// 渲染全部已完成。
 pub(super) fn render_all_done(
     ui: &mut Ui,
     p: &ThemePalette,

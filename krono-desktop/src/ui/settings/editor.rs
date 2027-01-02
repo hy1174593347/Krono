@@ -1,3 +1,4 @@
+//! 设置-编辑器：编辑行为选项。（AI 补充的中文注释）
 use super::widgets::{section_intro, setting_row, settings_card, settings_group_heading};
 use super::SettingsCtx;
 use crate::config::{CustomSlashSnippet, EditorWidth, SlashTrigger};
@@ -12,6 +13,7 @@ use eframe::egui::{self, vec2, Align, CornerRadius, Layout, Margin, Stroke, Ui};
 
 use crate::ui::ShellAction;
 
+/// 渲染 editor 标签页。
 pub(super) fn render_editor_tab(ui: &mut Ui, p: &ThemePalette, sctx: &mut SettingsCtx<'_>) {
     let cfg = &mut *sctx.cfg;
     let snippet_trigger = &mut *sctx.snippet_trigger;

@@ -1,3 +1,4 @@
+//! 笔记导出：块结构解析、HTML/PDF 内容生成与嵌入资源处理。（AI 补充的中文注释）
 use base64::{engine::general_purpose::STANDARD as BASE64, Engine as _};
 use pulldown_cmark::{CodeBlockKind, Event, HeadingLevel, Options, Parser, Tag, TagEnd};
 use std::collections::HashSet;
@@ -175,6 +176,7 @@ where
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
+/// 枚举：导出块。
 pub enum ExportBlock {
     Heading {
         level: u8,

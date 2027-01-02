@@ -1,3 +1,4 @@
+//! 同步工作线程：后台执行上传/下载任务。（AI 补充的中文注释）
 use crate::i18n::Lang;
 use crate::sync::github::{sync_with_github, test_connection, ConflictSide, RepoInfo, SyncSummary};
 use eframe::egui;
@@ -9,12 +10,14 @@ use std::{
 use zeroize::Zeroizing;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
+/// 枚举：同步 Origin。
 pub enum SyncOrigin {
     Manual,
     Auto,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
+/// 结构体：同步请求 Identity。
 pub struct SyncRequestIdentity {
     pub request_id: u64,
     pub vault_epoch: u64,
@@ -25,6 +28,7 @@ pub struct SyncRequestIdentity {
 }
 
 #[derive(Clone, Debug)]
+/// 枚举：同步 Event。
 pub enum SyncEvent {
     TestResult(Result<RepoInfo, String>),
     SyncResult {
@@ -33,6 +37,7 @@ pub enum SyncEvent {
     },
 }
 
+/// 结构体：同步工作线程。
 pub struct SyncWorker {
     tx: Sender<SyncEvent>,
     rx: Receiver<SyncEvent>,
@@ -40,6 +45,7 @@ pub struct SyncWorker {
     next_request_id: u64,
 }
 
+/// 结构体：同步请求。
 pub struct SyncRequest {
     pub vault_dir: PathBuf,
     pub base_hashes: HashMap<String, String>,
@@ -57,6 +63,7 @@ pub struct SyncRequest {
 }
 
 impl SyncWorker {
+    /// 新建。
     pub fn new() -> Self {
         let (tx, rx) = mpsc::channel();
         Self {
@@ -67,6 +74,7 @@ impl SyncWorker {
         }
     }
 
+    /// 判断是否忙碌。
     pub fn is_busy(&self) -> bool {
         self.busy
     }
@@ -84,6 +92,7 @@ impl SyncWorker {
         }
     }
 
+    /// 启动 test。
     pub fn start_test(
         &mut self,
         repo: String,
@@ -105,6 +114,7 @@ impl SyncWorker {
         self.handle_spawn_result(spawn_res, |msg| SyncEvent::TestResult(Err(msg)));
     }
 
+    /// 启动同步。
     pub fn start_sync(
         &mut self,
         req: SyncRequest,
@@ -155,6 +165,7 @@ impl SyncWorker {
         }
     }
 
+    /// 轮询。
     pub fn poll(&mut self) -> Vec<SyncEvent> {
         let mut events = Vec::new();
         while let Ok(ev) = self.rx.try_recv() {

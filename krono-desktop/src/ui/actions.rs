@@ -3,6 +3,7 @@
 //! Widgets still push `Vec<UiAction>`; each domain enum converts with `.into()`
 //! so the dispatcher can delegate to one handler per feature area.
 
+//! 动作注册：菜单与命令面板的动作定义。（AI 补充的中文注释）
 use krono_core::collection::CollectionViewKind;
 use krono_core::daily::SimpleDate;
 use krono_core::english::ReviewRating;
@@ -14,6 +15,7 @@ use super::{
 };
 
 #[derive(Clone, Debug)]
+/// 枚举：笔记 Action。
 pub enum NoteAction {
     OpenNote(String),
     /// Opens a read-only preview in the floating window above any view.
@@ -65,6 +67,7 @@ pub enum NoteAction {
 }
 
 #[derive(Clone, Debug)]
+/// 枚举：任务 Action。
 pub enum TaskAction {
     SendTaskToBoard {
         task_idx: usize,
@@ -86,6 +89,7 @@ pub enum TaskAction {
 }
 
 #[derive(Clone, Debug)]
+/// 枚举：集合 Action。
 pub enum CollectionAction {
     ConvertRecordToNote {
         record_id: String,
@@ -127,6 +131,7 @@ pub enum CollectionAction {
 }
 
 #[derive(Clone, Debug)]
+/// 枚举：画布 Action。
 pub enum CanvasAction {
     OpenCanvas(String),
     SaveCurrentCanvas,
@@ -144,6 +149,7 @@ pub enum CanvasAction {
 }
 
 #[derive(Clone, Debug)]
+/// 枚举：分镜 Action。
 pub enum StoryboardAction {
     CreateStoryboardFromTemplate(krono_core::storyboard::StoryboardTemplate),
     SyncOrOpenLinkedMarkdown,
@@ -161,6 +167,7 @@ pub enum StoryboardAction {
 }
 
 #[derive(Clone, Debug)]
+/// 枚举：库 Action。
 pub enum VaultAction {
     OpenCreateModalInFolder(String),
     CreateInFolder {
@@ -217,6 +224,7 @@ pub enum VaultAction {
 }
 
 #[derive(Clone, Debug)]
+/// 枚举：同步 Action。
 pub enum SyncAction {
     SyncNow,
     GitCommit {
@@ -296,6 +304,7 @@ pub enum SyncAction {
 }
 
 #[derive(Clone, Debug)]
+/// 枚举：Crypto Action。
 pub enum CryptoAction {
     OpenCreateEncryptedNote,
     OpenEncryptCurrentNote,
@@ -305,6 +314,7 @@ pub enum CryptoAction {
 }
 
 #[derive(Clone, Debug)]
+/// 枚举：外壳 Action。
 pub enum ShellAction {
     NavBack,
     NavForward,
@@ -357,12 +367,14 @@ pub enum ShellAction {
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
+/// 枚举：Action Pane。
 pub enum ActionPane {
     Main,
     SplitRight,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
+/// 结构体：Document Action Target。
 pub struct DocumentActionTarget {
     pub pane: ActionPane,
     pub path: String,
@@ -389,6 +401,7 @@ pub enum UiAction {
 }
 
 #[derive(Clone, Debug, PartialEq)]
+/// 枚举：思维导图 Action。
 pub enum MindmapAction {
     SaveCurrentMindmap,
 }
@@ -400,6 +413,7 @@ impl From<MindmapAction> for UiAction {
 }
 
 #[derive(Clone, Debug)]
+/// 枚举：English Action。
 pub enum EnglishAction {
     SelectTab(EnglishTab),
     AddWord {
@@ -441,6 +455,7 @@ pub enum EnglishAction {
 }
 
 impl UiAction {
+    /// 判断是否 document scoped。
     pub fn is_document_scoped(&self) -> bool {
         matches!(
             self,
@@ -494,6 +509,7 @@ impl UiAction {
         )
     }
 
+    /// bind 转换到 document。
     pub fn bind_to_document(self, pane: ActionPane, path: impl Into<String>) -> Self {
         if matches!(self, Self::Bound { .. }) || !self.is_document_scoped() {
             return self;
@@ -507,6 +523,7 @@ impl UiAction {
         }
     }
 
+    /// bind 全部转换到 document。
     pub fn bind_all_to_document(
         actions: Vec<Self>,
         pane: ActionPane,

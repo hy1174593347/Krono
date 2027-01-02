@@ -1,3 +1,4 @@
+//! 应用层画布操作：节点与连线的编辑命令。（AI 补充的中文注释）
 use super::{
     split::{SplitContent, SplitPane},
     DirtyCaches, ImagePickTarget, KronoApp, LocalCommit,
@@ -18,6 +19,7 @@ use krono_core::path::{conflict_path, is_image_ext, vault_file_stem};
 use std::{sync::mpsc, time::Instant};
 
 impl KronoApp {
+    /// 打开画布。
     pub(crate) fn open_canvas(&mut self, rel_path: &str) {
         if rel_path.to_lowercase().ends_with(".xmind") {
             self.open_mindmap(rel_path);
@@ -51,10 +53,12 @@ impl KronoApp {
         }
     }
 
+    /// 保存当前画布。
     pub(super) fn save_current_canvas(&mut self) {
         let _ = self.save_current_canvas_guarded(false);
     }
 
+    /// 保存当前画布 guarded。
     pub(super) fn save_current_canvas_guarded(
         &mut self,
         force_overwrite_shown: bool,
@@ -121,6 +125,7 @@ impl KronoApp {
         self.refresh_embedded_boards();
         Ok(())
     }
+    /// 保存画布 external 冲突复制。
     pub(super) fn save_canvas_external_conflict_copy(&mut self) {
         let Some(sel) = self.active_canvas.path.clone() else {
             return;
@@ -140,6 +145,7 @@ impl KronoApp {
         }
     }
 
+    /// 导出活动画布转换到 markdown。
     pub(super) fn export_active_canvas_to_markdown(&mut self) {
         if self.active_canvas.dirty {
             self.save_current_canvas();
@@ -177,6 +183,7 @@ impl KronoApp {
         self.push_toast(s.canvas_export_toast, ToastKind::Success);
     }
 
+    /// 转换画布卡片转换到笔记。
     pub(super) fn convert_canvas_card_to_note(&mut self, node_id: &str, custom_title: &str) {
         let Some(canvas_path) = self.active_canvas.path.clone() else {
             return;
@@ -243,6 +250,7 @@ impl KronoApp {
         }
     }
 
+    /// 插入 markdown into 当前笔记。
     pub(super) fn insert_markdown_into_current_note(&mut self, ctx: &egui::Context, snippet: &str) {
         if self.note.selected_path.is_none() {
             return;
@@ -333,6 +341,7 @@ impl KronoApp {
         ctx.request_repaint();
     }
 
+    /// 添加图片卡片转换到活动画布。
     pub(super) fn add_image_card_to_active_canvas(
         &mut self,
         rel_path: &str,
@@ -369,6 +378,7 @@ impl KronoApp {
     }
 
     #[allow(clippy::too_many_arguments)]
+    /// 处理 imported 图片。
     pub(super) fn handle_imported_image(
         &mut self,
         ctx: &egui::Context,
@@ -407,6 +417,7 @@ impl KronoApp {
         );
     }
 
+    /// 派生图片 picker。
     pub(super) fn spawn_image_picker(&mut self, ctx: &egui::Context, target: ImagePickTarget) {
         if self.pending_image_pick.is_some() {
             return;
@@ -423,6 +434,7 @@ impl KronoApp {
         });
     }
 
+    /// 判断是否图片 pick target 当前。
     pub(super) fn is_image_pick_target_current(
         &self,
         target: &ImagePickTarget,
@@ -448,6 +460,7 @@ impl KronoApp {
         }
     }
 
+    /// 活动图片 target。
     pub(super) fn active_image_target(&self) -> Option<ImagePickTarget> {
         if let (SplitPane::Right, Some(SplitContent::Note(n))) =
             (self.split.active_pane, &self.split.right)
@@ -469,6 +482,7 @@ impl KronoApp {
         }
     }
 
+    /// 尝试粘贴图片转换自剪贴板。
     pub(super) fn try_paste_image_from_clipboard(
         &mut self,
         ctx: &egui::Context,
@@ -479,6 +493,7 @@ impl KronoApp {
         }
     }
 
+    /// 粘贴图片 for target。
     pub(super) fn paste_image_for_target(
         &mut self,
         ctx: &egui::Context,
@@ -567,6 +582,7 @@ impl KronoApp {
         }
     }
 
+    /// process 已放下 files。
     pub(super) fn process_dropped_files(&mut self, ctx: &egui::Context) {
         let dropped = ctx.input(|i| i.raw.dropped_files.clone());
         if dropped.is_empty() {
@@ -651,6 +667,7 @@ impl KronoApp {
 }
 
 impl KronoApp {
+    /// 处理画布 action。
     pub(super) fn handle_canvas_action(&mut self, ctx: &egui::Context, action: CanvasAction) {
         match action {
             CanvasAction::OpenCanvas(path) => {

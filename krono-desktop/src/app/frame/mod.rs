@@ -1,3 +1,4 @@
+//! 主框架渲染：标题栏、中央工作区与各面板的组合。（AI 补充的中文注释）
 mod central;
 mod chrome;
 mod overlays;
@@ -10,6 +11,7 @@ use central::CentralWorkspaceCtx;
 use eframe::egui;
 
 impl KronoApp {
+    /// 渲染 workspace 帧。
     pub(super) fn render_workspace_frame(&mut self, root_ui: &mut egui::Ui) {
         let ctx = &root_ui.ctx().clone();
         self.poll_tmdb_events();

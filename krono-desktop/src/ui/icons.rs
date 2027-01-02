@@ -1,7 +1,9 @@
+//! 图标：内置图标的构建与缓存。（AI 补充的中文注释）
 use crate::ui::theme::font_lucide;
 use eframe::egui::{self, pos2, vec2, Align2, Color32, CornerRadius, Painter, Pos2, Rect, Stroke};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
+/// 枚举：图标。
 pub enum Icon {
     Logo,
     Document,
@@ -170,6 +172,7 @@ fn lucide_char(icon: Icon) -> Option<char> {
     }
 }
 
+/// 绘制图标。
 pub fn draw_icon(painter: &Painter, rect: Rect, icon: Icon, color: Color32) {
     if let Some(ch) = lucide_char(icon) {
         let size = rect.width().min(rect.height()).max(10.0);
@@ -431,6 +434,7 @@ const LOGO: [[(f32, f32); 4]; 3] = [
 const OBSIDIAN: Color32 = Color32::from_rgb(18, 20, 23);
 const IVORY: Color32 = Color32::from_rgb(239, 236, 226);
 
+/// 绘制 logo badge。
 pub fn draw_logo_badge(painter: &Painter, rect: Rect, is_dark: bool, border_color: Color32) {
     let radius = CornerRadius::same((rect.width() * 0.24).round() as u8);
     painter.rect_filled(
@@ -501,6 +505,7 @@ pub fn paint_star(
     }
 }
 
+/// 绘制同步图标。
 pub fn draw_sync_icon(painter: &Painter, rect: Rect, color: Color32, angle_rad: f32) {
     if angle_rad.abs() < 0.001 {
         draw_icon(painter, rect, Icon::Sync, color);

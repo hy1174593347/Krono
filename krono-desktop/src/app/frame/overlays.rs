@@ -1,3 +1,4 @@
+//! 覆盖层渲染：对话框、提示与浮层。（AI 补充的中文注释）
 use crate::app::KronoApp;
 use crate::i18n::{strings, Lang};
 use crate::storage::vault::{create_vault_folder, list_custom_templates};
@@ -17,6 +18,7 @@ use eframe::egui;
 use krono_core::daily::SimpleDate;
 
 impl KronoApp {
+    /// 渲染帧覆盖层。
     pub(super) fn render_frame_overlays(
         &mut self,
         ctx: &egui::Context,

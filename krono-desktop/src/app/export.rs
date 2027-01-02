@@ -1,3 +1,4 @@
+// 导出相关逻辑。（AI 补充的中文注释）
 use super::KronoApp;
 use crate::config::write_file_atomic;
 use crate::i18n::Lang;

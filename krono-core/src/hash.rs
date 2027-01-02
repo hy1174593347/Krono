@@ -1,3 +1,4 @@
+//! 文件哈希与指纹：用于同步与索引的变更检测。（AI 补充的中文注释）
 use sha1::{Digest, Sha1};
 
 /// Normalizes UTF-8 text newlines (`CRLF` / lone `CR` -> `LF`) so Windows, macOS,

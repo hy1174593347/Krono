@@ -1,7 +1,9 @@
+//! 笔记模型：文档结构、状态与元数据。（AI 补充的中文注释）
 use serde::{Deserialize, Serialize};
 use std::collections::HashSet;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, Default, Serialize, Deserialize)]
+/// 枚举：笔记状态。
 pub enum NoteStatus {
     #[default]
     Todo,
@@ -10,8 +12,10 @@ pub enum NoteStatus {
 }
 
 impl NoteStatus {
+    /// 常量：全部。
     pub const ALL: [NoteStatus; 3] = [NoteStatus::Todo, NoteStatus::InProgress, NoteStatus::Done];
 
+    /// as yaml str。
     pub fn as_yaml_str(self) -> &'static str {
         match self {
             NoteStatus::Todo => "Todo",
@@ -20,10 +24,12 @@ impl NoteStatus {
         }
     }
 
+    /// 转换自 str lossy。
     pub fn from_str_lossy(raw: &str) -> Self {
         Self::parse_optional(raw).unwrap_or(NoteStatus::Todo)
     }
 
+    /// 解析 optional。
     pub fn parse_optional(raw: &str) -> Option<Self> {
         let norm = raw.trim().to_lowercase();
         match norm.as_str() {
@@ -37,6 +43,7 @@ impl NoteStatus {
         }
     }
 
+    /// 排序 rank。
     pub fn sort_rank(self) -> u8 {
         match self {
             NoteStatus::Todo => 0,
@@ -47,6 +54,7 @@ impl NoteStatus {
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Default)]
+/// 结构体：frontmatter 头。
 pub struct Frontmatter {
     pub title: String,
     pub status: Option<NoteStatus>,
@@ -58,6 +66,7 @@ pub struct Frontmatter {
 }
 
 impl Frontmatter {
+    /// 新建。
     pub fn new(title: impl Into<String>) -> Self {
         Self {
             title: title.into(),
@@ -72,12 +81,14 @@ impl Frontmatter {
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Default)]
+/// 结构体：笔记 Document。
 pub struct NoteDocument {
     pub frontmatter: Frontmatter,
     pub body: String,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
+/// 结构体：笔记 Meta。
 pub struct NoteMeta {
     pub path: String,
     pub title: String,
@@ -91,6 +102,7 @@ pub struct NoteMeta {
 }
 
 impl NoteMeta {
+    /// 判断是否已加密。
     pub fn is_encrypted(&self) -> bool {
         crate::path::is_encrypted_note(&self.path)
     }
@@ -161,6 +173,7 @@ pub fn parse_tags_value(raw: &str) -> Vec<String> {
     out
 }
 
+/// 规范化标签。
 pub fn normalize_tags(tags: impl IntoIterator<Item = String>) -> Vec<String> {
     let mut out = Vec::new();
     let mut seen = HashSet::new();
@@ -302,6 +315,7 @@ impl NoteDocument {
         }
     }
 
+    /// 序列化。
     pub fn serialize(&self) -> String {
         let mut out = String::new();
         out.push_str("---\n");

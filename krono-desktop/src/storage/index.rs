@@ -1,3 +1,4 @@
+// SQLite 索引：笔记索引的读写与迁移。（AI 补充的中文注释）
 use crate::storage::vault::{list_vault_files_strict, read_disk_file};
 use chrono::Datelike;
 use krono_core::{

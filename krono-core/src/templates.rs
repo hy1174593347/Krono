@@ -1,3 +1,5 @@
+//! 模板：日记与笔记模板渲染。（AI 补充的中文注释）
+/// 结构体：模板 Vars。
 pub struct TemplateVars<'a> {
     pub title: &'a str,
     pub date: &'a str,

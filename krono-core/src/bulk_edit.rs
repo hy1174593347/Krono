@@ -1,8 +1,10 @@
+//! 批量编辑：跨笔记的查找替换与标签重命名。（AI 补充的中文注释）
 use crate::collection::CollectionDoc;
 use crate::note::normalize_tags;
 use std::collections::HashSet;
 
 #[derive(Clone, Debug, PartialEq, Eq)]
+/// 结构体：行预览。
 pub struct LinePreview {
     pub line_no: usize,
     pub before: String,
@@ -10,6 +12,7 @@ pub struct LinePreview {
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
+/// 结构体：文件替换预览。
 pub struct FileReplacePreview {
     pub path: String,
     pub match_count: usize,
@@ -18,6 +21,7 @@ pub struct FileReplacePreview {
 
 const MAX_LINE_PREVIEWS: usize = 50;
 
+/// 规范化标签 name。
 pub fn normalize_tag_name(raw: &str) -> String {
     raw.trim()
         .trim_start_matches('#')
@@ -26,6 +30,7 @@ pub fn normalize_tag_name(raw: &str) -> String {
         .collect()
 }
 
+/// 应用查找替换。
 pub fn apply_find_replace(
     content: &str,
     query: &str,
@@ -98,6 +103,7 @@ pub fn apply_find_replace(
     (out, count)
 }
 
+/// 预览查找替换。
 pub fn preview_find_replace(
     path: &str,
     content: &str,
@@ -229,6 +235,7 @@ fn collect_frontmatter_existing_tags(fm_lines: &[&str]) -> HashSet<String> {
     tags
 }
 
+/// rename 标签 in markdown。
 pub fn rename_tag_in_markdown(content: &str, old_tag: &str, new_tag: &str) -> (String, usize) {
     let old_norm = normalize_tag_name(old_tag);
     let new_norm = normalize_tag_name(new_tag);
@@ -382,6 +389,7 @@ pub fn rename_tag_in_markdown(content: &str, old_tag: &str, new_tag: &str) -> (S
     (joined, total_changes)
 }
 
+/// 预览标签 rename markdown。
 pub fn preview_tag_rename_markdown(
     path: &str,
     content: &str,
@@ -412,6 +420,7 @@ pub fn preview_tag_rename_markdown(
     })
 }
 
+/// rename 标签 in 集合。
 pub fn rename_tag_in_collection(doc: &mut CollectionDoc, old_tag: &str, new_tag: &str) -> usize {
     let old_norm = normalize_tag_name(old_tag);
     let new_norm = normalize_tag_name(new_tag);
@@ -439,6 +448,7 @@ pub fn rename_tag_in_collection(doc: &mut CollectionDoc, old_tag: &str, new_tag:
     changed
 }
 
+/// 预览标签 rename 集合。
 pub fn preview_tag_rename_collection(
     path: &str,
     doc: &CollectionDoc,

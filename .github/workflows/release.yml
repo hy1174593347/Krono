@@ -1,3 +1,9 @@
+# 发布工作流：推送 v* 标签（或手动触发）时执行。
+# - build-linux-windows / build-macos：各平台并行编译、运行测试并打包安装包
+#   （Windows 安装器/便携版、Linux AppImage/tar.gz、macOS DMG），
+#   产物以 artifact 形式上传；任一平台失败不影响其他平台。
+# - release：等待全部平台打包完成后汇总产物，生成 SHA256 校验和、
+#   Ed25519 签名与构建来源证明（attestation），最后创建 GitHub Release 发布。
 name: Release
 
 on:
@@ -26,6 +32,7 @@ env:
   CARGO_BUILD_JOBS: 2
 
 jobs:
+  # Windows 与 Linux 打包矩阵：两平台并行执行。
   build-linux-windows:
     name: Build ${{ matrix.name }}
     runs-on: ${{ matrix.os }}
@@ -169,6 +176,7 @@ jobs:
           if-no-files-found: error
           retention-days: 14
 
+  # macOS 打包矩阵：Apple Silicon 与 Intel 两个平台。
   build-macos:
     name: Build ${{ matrix.name }}
     runs-on: ${{ matrix.os }}
@@ -257,6 +265,7 @@ jobs:
           if-no-files-found: error
           retention-days: 14
 
+  # 发布 job：汇总全部平台产物并创建 GitHub Release。
   release:
     name: Publish GitHub Release
     needs: [build-linux-windows, build-macos]

@@ -1,3 +1,4 @@
+//! 程序入口：初始化窗口、全局配置并启动 eframe 事件循环。（AI 补充的中文注释）
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
 use app::KronoApp;

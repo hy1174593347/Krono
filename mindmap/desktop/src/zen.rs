@@ -1,3 +1,4 @@
+// 禅模式：专注写作的极简界面。（AI 补充的中文注释）
 use super::{Action, App, egui};
 use crate::i18n::{message, tr};
 use serde_json::json;

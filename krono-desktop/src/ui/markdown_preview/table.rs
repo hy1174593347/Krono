@@ -1,3 +1,4 @@
+//! 预览表格：表格渲染。（AI 补充的中文注释）
 use super::render::{render_spans, spans_char_len};
 use super::types::{PreviewAction, Span};
 use crate::ui::motion::with_alpha;
@@ -8,6 +9,7 @@ use pulldown_cmark::Alignment;
 use std::collections::HashSet;
 
 #[allow(clippy::too_many_arguments)]
+/// 渲染 md 表格。
 pub(super) fn render_md_table(
     ui: &mut Ui,
     p: &ThemePalette,
@@ -235,6 +237,7 @@ pub(super) fn render_md_table(
     }
 }
 
+/// 拆分 into selectable phrases。
 pub(super) fn split_into_selectable_phrases(input: &str, max_chunk_chars: usize) -> Vec<String> {
     let mut out = Vec::new();
     let mut cur = String::new();

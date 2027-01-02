@@ -1,3 +1,4 @@
+//! 设置入口：设置界面的组合。（AI 补充的中文注释）
 use crate::config::AppConfig;
 use crate::i18n::strings;
 use crate::storage::vault::{AssetAuditEntry, CustomTemplateInfo};
@@ -40,6 +41,7 @@ mod shortcuts;
 mod storage;
 mod widgets;
 
+/// 结构体：设置 Ctx。
 pub(super) struct SettingsCtx<'a> {
     pub(super) cfg: &'a mut AppConfig,
     pub(super) vault_draft: &'a mut String,
@@ -67,6 +69,7 @@ pub(super) struct SettingsCtx<'a> {
 }
 
 #[derive(Clone, Copy)]
+/// 结构体：更新 Ui State。
 pub struct UpdateUiState<'a> {
     pub checking: bool,
     pub installing: bool,
@@ -75,6 +78,7 @@ pub struct UpdateUiState<'a> {
 }
 
 #[allow(clippy::too_many_arguments)]
+/// 渲染设置 view。
 pub fn render_settings_view(
     ui: &mut Ui,
     p: &ThemePalette,

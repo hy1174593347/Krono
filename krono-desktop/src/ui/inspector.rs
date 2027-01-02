@@ -1,3 +1,4 @@
+//! 检查器：选中内容的属性面板。（AI 补充的中文注释）
 use crate::app::history::HistoryState;
 use crate::i18n::{strings, Lang};
 use crate::storage::index::BacklinkHit;
@@ -21,12 +22,14 @@ use crate::ui::ShellAction;
 use crate::ui::SyncAction;
 
 #[derive(Clone, Debug)]
+/// 结构体：Outgoing 链接 Info。
 pub struct OutgoingLinkInfo {
     pub target: String,
     pub resolved_path: Option<String>,
 }
 
 #[allow(clippy::too_many_arguments)]
+/// 渲染 inspector。
 pub fn render_inspector(
     ui: &mut egui::Ui,
     p: &ThemePalette,
@@ -91,6 +94,7 @@ pub fn render_inspector(
 }
 
 #[allow(clippy::too_many_arguments)]
+/// 渲染 inspector drawer。
 pub fn render_inspector_drawer(
     ctx: &egui::Context,
     p: &ThemePalette,

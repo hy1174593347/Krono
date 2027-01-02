@@ -1,3 +1,4 @@
+//! 画廊控件：通用控件。（AI 补充的中文注释）
 use super::card::aspect_fill_uv;
 use crate::i18n::{strings, Lang};
 use crate::storage::cover_cache::{CoverCache, CoverLookup};
@@ -9,6 +10,7 @@ use eframe::egui;
 use eframe::egui::{vec2, Color32, CornerRadius, Rect, Sense, Stroke, Ui};
 use krono_core::collection::ColumnType;
 
+/// 渲染画廊排序 picker。
 pub(crate) fn render_gallery_sort_picker(
     ui: &mut Ui,
     p: &ThemePalette,
@@ -96,6 +98,7 @@ pub(crate) fn render_gallery_sort_picker(
         });
 }
 
+/// 渲染 poster box。
 pub(crate) fn render_poster_box(
     ctx: &egui::Context,
     ui: &mut Ui,

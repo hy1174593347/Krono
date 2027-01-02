@@ -1,3 +1,4 @@
+//! 集合表格：表格模式的渲染。（AI 补充的中文注释）
 use crate::i18n::{strings, Lang};
 use crate::ui::collection_gallery::record_matches_media_category;
 use crate::ui::components::{hairline_h, icon_button, secondary_button};
@@ -24,6 +25,7 @@ use super::widgets::{
 use super::{CollectionEditorState, CollectionSort, CollectionSortDir};
 
 #[allow(clippy::too_many_arguments)] // Internal UI collection table renderer
+/// 渲染 custom 表格。
 pub(super) fn render_custom_table(
     ui: &mut Ui,
     p: &ThemePalette,
@@ -527,6 +529,7 @@ fn render_mobile_custom_table(
 }
 
 #[allow(clippy::too_many_arguments)]
+/// 渲染 inline 字段 cell。
 pub(super) fn render_inline_field_cell(
     ui: &mut Ui,
     p: &ThemePalette,

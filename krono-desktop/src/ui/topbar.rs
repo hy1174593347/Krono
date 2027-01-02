@@ -1,3 +1,4 @@
+// 顶部导航栏：视图切换、标签页与同步入口。（AI 补充的中文注释）
 use crate::config::EditorModeSwitcherStyle;
 use crate::i18n::{strings, Lang, Strings};
 use crate::ui::components::{

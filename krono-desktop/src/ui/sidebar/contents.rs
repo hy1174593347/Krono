@@ -1,3 +1,4 @@
+// 侧边栏内容区相关逻辑。（AI 补充的中文注释）
 use super::pages::render_pages_tree_virtualized;
 use super::search::{render_search_trigger, render_search_trigger_with_width};
 use super::tags::render_tags_tab_list;

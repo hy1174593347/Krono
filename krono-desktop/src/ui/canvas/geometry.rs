@@ -1,3 +1,4 @@
+//! 画布几何：命中测试与布局计算。（AI 补充的中文注释）
 use crate::ui::theme::ThemePalette;
 use eframe::egui::{self, pos2, vec2, Color32, FontId, Pos2, Rect, Stroke, Vec2};
 use krono_core::{
@@ -5,6 +6,7 @@ use krono_core::{
     collection::ColorToken,
 };
 
+/// 常量：调色板 SWATCHES。
 pub(super) const PALETTE_SWATCHES: [(&str, ColorToken); 6] = [
     ("1", ColorToken::Rose),
     ("2", ColorToken::Coral),
@@ -18,9 +20,11 @@ pub(super) const PALETTE_SWATCHES: [(&str, ColorToken); 6] = [
 pub(super) const TEXT_BASE_PX: f32 = 15.0;
 /// Below this zoom (or when scaled size drops below `TEXT_MIN_SCALED_PX`), cards use compact readable LOD.
 pub(super) const TEXT_LOD_ZOOM: f32 = 0.50;
+/// 常量：文本最小 SCALED PX。
 pub(super) const TEXT_MIN_SCALED_PX: f32 = 8.5;
 
 #[derive(Clone, Copy, Debug, PartialEq)]
+/// 枚举：文本 Lod。
 pub(super) enum TextLod {
     /// Proportional multi-line body, still readable.
     Full { px: f32 },
@@ -28,6 +32,7 @@ pub(super) enum TextLod {
     Compact { px: f32 },
 }
 
+/// 文本 lod。
 pub(super) fn text_lod(zoom: f32) -> TextLod {
     let scaled = TEXT_BASE_PX * zoom;
     if zoom >= TEXT_LOD_ZOOM && scaled >= TEXT_MIN_SCALED_PX {
@@ -65,6 +70,7 @@ pub(super) fn truncated_line_job(
     job
 }
 
+/// 解析 hex 颜色。
 pub(super) fn parse_hex_color(raw: &str) -> Option<Color32> {
     let hex = raw.trim().strip_prefix('#')?;
     if hex.len() != 6 || !hex.is_ascii() {
@@ -76,6 +82,7 @@ pub(super) fn parse_hex_color(raw: &str) -> Option<Color32> {
     Some(Color32::from_rgb(r, g, b))
 }
 
+/// 画布强调色颜色。
 pub(super) fn canvas_accent_color(p: &ThemePalette, color: Option<&str>) -> Option<Color32> {
     let raw = color?.trim();
     if let Some((_, tok)) = PALETTE_SWATCHES.iter().find(|(k, _)| *k == raw) {
@@ -84,6 +91,7 @@ pub(super) fn canvas_accent_color(p: &ThemePalette, color: Option<&str>) -> Opti
     parse_hex_color(raw)
 }
 
+/// snap。
 pub(super) fn snap(v: f32, enabled: bool) -> f32 {
     if enabled {
         (v / 20.0).round() * 20.0
@@ -92,10 +100,12 @@ pub(super) fn snap(v: f32, enabled: bool) -> f32 {
     }
 }
 
+/// 节点 world 矩形。
 pub(super) fn node_world_rect(n: &CanvasNode) -> Rect {
     Rect::from_min_size(pos2(n.x, n.y), vec2(n.width.max(120.0), n.height.max(64.0)))
 }
 
+/// port world pos。
 pub(super) fn port_world_pos(n: &CanvasNode, side: CanvasSide) -> Pos2 {
     let r = node_world_rect(n);
     match side {
@@ -106,6 +116,7 @@ pub(super) fn port_world_pos(n: &CanvasNode, side: CanvasSide) -> Pos2 {
     }
 }
 
+/// 侧 tangent。
 pub(super) fn side_tangent(side: CanvasSide) -> Vec2 {
     match side {
         CanvasSide::Top => vec2(0.0, -1.0),
@@ -115,6 +126,7 @@ pub(super) fn side_tangent(side: CanvasSide) -> Vec2 {
     }
 }
 
+/// opposite 侧。
 pub(super) fn opposite_side(side: CanvasSide) -> CanvasSide {
     match side {
         CanvasSide::Top => CanvasSide::Bottom,
@@ -124,6 +136,7 @@ pub(super) fn opposite_side(side: CanvasSide) -> CanvasSide {
     }
 }
 
+/// choose best sides。
 pub(super) fn choose_best_sides(a: &CanvasNode, b: &CanvasNode) -> (CanvasSide, CanvasSide) {
     let ca = node_world_rect(a).center();
     let cb = node_world_rect(b).center();
@@ -154,6 +167,7 @@ pub(super) fn plus_target_rect(rect: Rect, side: CanvasSide, gap: f32, size: Vec
     Rect::from_center_size(center, size)
 }
 
+/// sample cubic 贝塞尔。
 pub(super) fn sample_cubic_bezier(
     p0: Pos2,
     c1: Pos2,
@@ -234,6 +248,7 @@ pub(super) fn edge_points_screen(
     }
 }
 
+/// point 转换到 seg dist。
 pub(super) fn point_to_seg_dist(p: Pos2, a: Pos2, b: Pos2) -> f32 {
     let ab = b - a;
     let len2 = ab.length_sq();
@@ -244,12 +259,14 @@ pub(super) fn point_to_seg_dist(p: Pos2, a: Pos2, b: Pos2) -> f32 {
     p.distance(a + ab * t)
 }
 
+/// dist 转换到 polyline。
 pub(super) fn dist_to_polyline(pts: &[Pos2], p: Pos2) -> f32 {
     pts.windows(2)
         .map(|w| point_to_seg_dist(p, w[0], w[1]))
         .fold(f32::INFINITY, f32::min)
 }
 
+/// 绘制 arrow head。
 pub(super) fn draw_arrow_head(
     painter: &egui::Painter,
     tip: Pos2,
@@ -272,6 +289,7 @@ pub(super) fn draw_arrow_head(
     ));
 }
 
+/// 画布 world 边界。
 pub(super) fn canvas_world_bounds(doc: &CanvasDoc) -> Option<Rect> {
     if doc.nodes.is_empty() {
         return None;

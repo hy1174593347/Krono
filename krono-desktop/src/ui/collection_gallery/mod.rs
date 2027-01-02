@@ -1,3 +1,4 @@
+//! 画廊入口：媒体库视图组合。（AI 补充的中文注释）
 use krono_core::collection::{CollectionDoc, FieldValue};
 
 mod card;
@@ -22,6 +23,7 @@ pub(crate) use widgets::render_gallery_sort_picker;
 pub(crate) use widgets::render_poster_box;
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+/// 枚举：Media 添加标签页。
 pub enum MediaAddTab {
     #[default]
     MoviesTv,
@@ -30,6 +32,7 @@ pub enum MediaAddTab {
 }
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+/// 枚举：TMDB Recs Mode。
 pub enum TmdbRecsMode {
     #[default]
     Favorites8Plus,
@@ -37,6 +40,7 @@ pub enum TmdbRecsMode {
     ByGenres,
 }
 
+/// 判断是否 media 去重。
 pub(crate) fn is_media_duplicate(
     doc: &CollectionDoc,
     external_id: &str,

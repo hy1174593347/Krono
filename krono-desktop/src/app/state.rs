@@ -1,3 +1,4 @@
+//! 应用状态定义：各面板与模态框的状态结构。（AI 补充的中文注释）
 use crate::storage::index::{BacklinkHit, CollectionMeta, RawLinkEdge, VaultTaskRow};
 use crate::storage::vault::CustomTemplateInfo;
 use crate::ui::bulk_modals::{GlobalReplaceState, TagRenameState};
@@ -15,6 +16,7 @@ use krono_core::note::{NoteDocument, NoteMeta};
 use std::collections::{HashMap, HashSet};
 use std::time::Instant;
 
+/// 结构体：库 Caches。
 pub(crate) struct VaultCaches {
     pub(crate) notes: Vec<NoteMeta>,
     pub(crate) collections: Vec<CollectionMeta>,
@@ -55,6 +57,7 @@ impl Default for VaultCaches {
     }
 }
 
+/// 结构体：活动笔记 State。
 pub(crate) struct ActiveNoteState {
     pub(crate) selected_path: Option<String>,
     pub(crate) current_doc: NoteDocument,
@@ -101,6 +104,7 @@ impl Default for ActiveNoteState {
     }
 }
 
+/// 结构体：侧边栏筛选 State。
 pub(crate) struct SidebarFilterState {
     pub(crate) active_tag_filters: Vec<String>,
     pub(crate) tag_filter_mode: TagFilterMode,
@@ -134,6 +138,7 @@ impl Default for SidebarFilterState {
 }
 
 #[derive(Default)]
+/// 结构体：对话框 Dialogs State。
 pub(crate) struct ModalDialogsState {
     pub(crate) markdown_help_open: bool,
     pub(crate) create_modal: CreateModalState,
@@ -152,6 +157,7 @@ pub(crate) struct ModalDialogsState {
     pub(crate) force_close_confirmed: bool,
 }
 
+/// 结构体：输入框 Telemetry State。
 pub(crate) struct InputTelemetryState {
     last_local_save_at: Option<Instant>,
     pub(crate) save_revision: u64,
@@ -173,18 +179,22 @@ pub(crate) struct InputTelemetryState {
 }
 
 impl InputTelemetryState {
+    /// 最后本地保存 at。
     pub(super) fn last_local_save_at(&self) -> Option<Instant> {
         self.last_local_save_at
     }
 
+    /// 记录本地保存。
     pub(super) fn record_local_save(&mut self) {
         self.last_local_save_at = Some(Instant::now());
     }
 
+    /// 清空最后本地保存。
     pub(super) fn clear_last_local_save(&mut self) {
         self.last_local_save_at = None;
     }
 
+    /// for 调色板。
     pub(crate) fn for_palette(palette: ThemePalette) -> Self {
         Self {
             last_local_save_at: None,

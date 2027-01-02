@@ -1,3 +1,4 @@
+// 双向链接预览：悬浮窗中预览链接目标。（AI 补充的中文注释）
 use crate::i18n::{status_label, Lang};
 use crate::storage::vault::read_note;
 use crate::ui::components::{hairline_h, primary_button, secondary_button, tag_chip};

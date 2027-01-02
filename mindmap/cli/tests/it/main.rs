@@ -1,3 +1,4 @@
+// main 的单元测试（从 src 迁移而来）。（AI 补充的中文注释）
 #![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
 
 use mm_session::Session;

@@ -1,3 +1,4 @@
+// 库文件读写ops相关逻辑。（AI 补充的中文注释）
 use super::{
     mru::{CtrlTabState, TabSwitchEntry},
     split::{SplitContent, SplitPane},

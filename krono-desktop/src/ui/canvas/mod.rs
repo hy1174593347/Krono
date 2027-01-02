@@ -1,3 +1,4 @@
+// 画布模块入口。（AI 补充的中文注释）
 use crate::i18n::{strings, Lang};
 use crate::storage::index::CollectionMeta;
 use crate::ui::components::{focus_once, reset_focus_gate};

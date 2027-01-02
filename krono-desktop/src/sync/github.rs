@@ -1,3 +1,4 @@
+// GitHub/Gitea 同步：通过 API 推送与拉取文件。（AI 补充的中文注释）
 use crate::i18n::Lang;
 use crate::storage::vault::{
     delete_note, full_vault_path, list_vault_files_strict, read_disk_file_state,

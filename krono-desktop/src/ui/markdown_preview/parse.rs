@@ -1,3 +1,4 @@
+//! 预览解析：Markdown 转结构化内容。（AI 补充的中文注释）
 use super::render::is_html_br;
 use super::spans::split_wikilink_spans;
 use super::types::{Block, Span};
@@ -8,6 +9,7 @@ use krono_core::markdown::parse_standalone_embed;
 use krono_core::path::VaultFileKind;
 use pulldown_cmark::{Alignment, CodeBlockKind, Event, HeadingLevel, Options, Parser, Tag, TagEnd};
 
+/// 结构体：Parsed Doc。
 pub(super) struct ParsedDoc {
     pub(super) blocks: Vec<Block>,
     pub(super) heading_levels: Vec<Option<u8>>,
@@ -16,6 +18,7 @@ pub(super) struct ParsedDoc {
 }
 
 impl ParsedDoc {
+    /// 转换自 blocks。
     pub(super) fn from_blocks(blocks: Vec<Block>) -> Self {
         use std::collections::HashMap;
         let heading_levels: Vec<Option<u8>> = blocks
@@ -54,6 +57,7 @@ impl ParsedDoc {
     }
 }
 
+/// 解析 blocks 已缓存 with 哈希。
 pub(super) fn parse_blocks_cached_with_hash(body: &str, key_h: u64) -> std::sync::Arc<ParsedDoc> {
     use std::cell::RefCell;
     use std::sync::Arc;
@@ -82,6 +86,7 @@ pub(super) fn parse_blocks_cached_with_hash(body: &str, key_h: u64) -> std::sync
     })
 }
 
+/// 高亮 code 已缓存。
 pub(super) fn highlight_code_cached(
     code: &str,
     code_lang: &str,
@@ -137,6 +142,7 @@ pub(super) fn highlight_code_cached(
     })
 }
 
+/// 解析 blocks。
 pub(super) fn parse_blocks(body: &str) -> Vec<Block> {
     let opts = Options::ENABLE_TABLES | Options::ENABLE_STRIKETHROUGH | Options::ENABLE_TASKLISTS;
     let parser = Parser::new_ext(body, opts);
@@ -432,6 +438,7 @@ pub(super) fn parse_blocks(body: &str) -> Vec<Block> {
     blocks
 }
 
+/// 提取 plain paragraph if 嵌入。
 pub(super) fn extract_plain_paragraph_if_embed(spans: &[Span]) -> Option<String> {
     let mut joined = String::new();
     for sp in spans {
@@ -450,6 +457,7 @@ pub(super) fn extract_plain_paragraph_if_embed(spans: &[Span]) -> Option<String>
     Some(joined)
 }
 
+/// 尝试解析嵌入行。
 pub(super) fn try_parse_embed_line(raw: &str) -> Option<Block> {
     let embed = parse_standalone_embed(raw)?;
     if embed.target.to_lowercase().ends_with(".board.json") {

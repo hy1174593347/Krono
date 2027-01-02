@@ -1,5 +1,6 @@
 //! Centered MRU switcher shown while `Ctrl` and `Tab` are held.
 
+//! 标签页切换器：快速切换已打开的标签。（AI 补充的中文注释）
 use crate::app::mru::{CtrlTabState, TabSwitchEntry};
 use crate::i18n::{strings, Lang, Strings};
 use crate::ui::icons::{draw_icon, Icon};
@@ -20,11 +21,13 @@ const MAX_LIST_HEIGHT: f32 = 340.0;
 const ROW_HEIGHT: f32 = 32.0;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
+/// 枚举：标签页 Switcher Action。
 pub enum TabSwitcherAction {
     /// Row chosen with `Enter` or a click.
     Commit(usize),
 }
 
+/// 渲染标签页 switcher。
 pub fn render_tab_switcher(
     ctx: &egui::Context,
     p: &ThemePalette,

@@ -1,3 +1,4 @@
+//! 背景艺术：内置预设与自定义背景的解码与管理。（AI 补充的中文注释）
 use crate::config::{BgArtFit, BgArtPreset, BgArtScope, BgArtSettings};
 use crate::ui::motion::{lerp_color, with_alpha};
 use crate::ui::theme::ThemePalette;
@@ -17,6 +18,7 @@ const MOUNTAINS_BYTES: &[u8] = include_bytes!("../../assets/backgrounds/bg_mount
 const NIGHTSKY_BYTES: &[u8] = include_bytes!("../../assets/backgrounds/bg_nightsky.webp");
 const BG_ART_SETTINGS_KEY: &str = "krono_bg_art_settings";
 
+/// 结构体：Decoded Mask。
 pub(crate) struct DecodedMask {
     full_w: usize,
     full_h: usize,
@@ -31,15 +33,18 @@ const MAX_CUSTOM_BG_BYTES: u64 = 25 * 1024 * 1024;
 type ActiveMaskSlot = Mutex<Option<(BgArtPreset, Arc<DecodedMask>)>>;
 static ACTIVE_MASK: OnceLock<ActiveMaskSlot> = OnceLock::new();
 
+/// 设置帧 bg art。
 pub fn set_frame_bg_art(ctx: &egui::Context, settings: BgArtSettings) {
     ctx.data_mut(|d| d.insert_temp(egui::Id::unique(BG_ART_SETTINGS_KEY), settings));
 }
 
+/// get 帧 bg art。
 pub fn get_frame_bg_art(ctx: &egui::Context) -> BgArtSettings {
     ctx.data(|d| d.get_temp::<BgArtSettings>(egui::Id::unique(BG_ART_SETTINGS_KEY)))
         .unwrap_or_default()
 }
 
+/// builtin bytes。
 pub fn builtin_bytes(preset: BgArtPreset) -> Option<&'static [u8]> {
     match preset {
         BgArtPreset::Chronos => Some(CHRONOS_BYTES),
@@ -53,6 +58,7 @@ pub fn builtin_bytes(preset: BgArtPreset) -> Option<&'static [u8]> {
     }
 }
 
+/// luminance 转换到 alpha。
 pub fn luminance_to_alpha(lum: u8) -> u8 {
     const FLOOR: f32 = 16.0;
     const CEIL: f32 = 235.0;
@@ -163,6 +169,7 @@ fn box_blur_channel_3pass(
     }
 }
 
+/// box blur alpha 3pass。
 pub(crate) fn box_blur_alpha_3pass(src: &[u8], w: usize, h: usize, radius: usize) -> Vec<u8> {
     if radius == 0 || w == 0 || h == 0 || src.len() != w * h {
         return src.to_vec();
@@ -231,6 +238,7 @@ fn thumb_pipeline() -> &'static Mutex<ThumbPipeline> {
     })
 }
 
+/// get or 加载 preset thumbnail。
 pub fn get_or_load_preset_thumbnail(
     ctx: &egui::Context,
     preset: BgArtPreset,
@@ -562,6 +570,7 @@ fn get_or_request_slot(
     (s.tex.clone(), s.last_error.clone())
 }
 
+/// custom bg 错误。
 pub fn custom_bg_error(
     ctx: &egui::Context,
     settings: &BgArtSettings,
@@ -573,6 +582,7 @@ pub fn custom_bg_error(
     get_or_request_slot(ctx, settings, BgSlot::Main).1
 }
 
+/// aspect fill uv biased。
 pub(crate) fn aspect_fill_uv_biased(tex_size: [usize; 2], target: egui::Vec2, x_bias: f32) -> Rect {
     let (tw, th) = (tex_size[0].max(1) as f32, tex_size[1].max(1) as f32);
     let tex_aspect = tw / th;
@@ -642,6 +652,7 @@ fn frosted_alpha(settings: &BgArtSettings, dark: bool, intensity: f32) -> f32 {
     }
 }
 
+/// 绘制 frosted screen layer。
 pub fn paint_frosted_screen_layer(
     ui: &egui::Ui,
     p: &ThemePalette,
@@ -659,6 +670,7 @@ pub fn paint_frosted_screen_layer(
     );
 }
 
+/// 绘制 frosted layer。
 pub(super) fn paint_frosted_layer(
     ui: &egui::Ui,
     p: &ThemePalette,
@@ -697,6 +709,7 @@ pub(super) fn paint_frosted_layer(
         .image(tex.id(), rect, uv, with_alpha(base, alpha));
 }
 
+/// 绘制 bg layer。
 pub fn paint_bg_layer(
     ui: &egui::Ui,
     p: &ThemePalette,
@@ -741,6 +754,7 @@ pub fn paint_bg_layer(
         .image(tex.id(), rect, uv, with_alpha(base, alpha));
 }
 
+/// glass 画布 scrim。
 pub(super) fn glass_canvas_scrim(dark: bool, active: bool) -> f32 {
     match (dark, active) {
         (true, true) => 0.50,
@@ -750,6 +764,7 @@ pub(super) fn glass_canvas_scrim(dark: bool, active: bool) -> f32 {
     }
 }
 
+/// 绘制 ambient bg if everywhere。
 pub fn paint_ambient_bg_if_everywhere(
     ui: &egui::Ui,
     p: &ThemePalette,
@@ -783,6 +798,7 @@ pub fn paint_ambient_bg_if_everywhere(
         .rect_filled(rect, CornerRadius::ZERO, with_alpha(p.bg_canvas, wash));
 }
 
+/// 绘制侧边栏 ambient bg。
 pub fn paint_sidebar_ambient_bg(ui: &egui::Ui, p: &ThemePalette, rect: Rect) {
     let settings = get_frame_bg_art(ui.ctx());
     if !settings.glass_ui && settings.enabled && settings.scope == BgArtScope::Everywhere {

@@ -1,9 +1,11 @@
+//! 分镜状态：编辑器的交互状态。（AI 补充的中文注释）
 use eframe::egui::Vec2;
 use krono_core::storyboard::{ProductionStage, ShotKind, StoryboardDoc};
 use std::collections::HashMap;
 use std::time::Instant;
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+/// 枚举：分镜 View Mode。
 pub enum StoryboardViewMode {
     #[default]
     Board,
@@ -14,6 +16,7 @@ pub enum StoryboardViewMode {
 }
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+/// 枚举：分镜 Library 排序。
 pub enum StoryboardLibrarySort {
     #[default]
     ByDate,
@@ -21,6 +24,7 @@ pub enum StoryboardLibrarySort {
 }
 
 #[derive(Clone, Debug, Default)]
+/// 结构体：分镜卡片摘要。
 pub struct StoryboardCardSummary {
     pub stage: ProductionStage,
     pub target_sec: u32,
@@ -34,6 +38,7 @@ pub struct StoryboardCardSummary {
 }
 
 #[derive(Clone, Debug)]
+/// 结构体：场景拖拽 State。
 pub struct SceneDragState {
     pub from_idx: usize,
     pub grab_offset: Vec2,
@@ -42,6 +47,7 @@ pub struct SceneDragState {
 }
 
 #[derive(Clone, Debug)]
+/// 结构体：分镜 Editor State。
 pub struct StoryboardEditorState {
     pub brief_open: bool,
     pub stage_filter: Option<ProductionStage>,
@@ -112,12 +118,14 @@ impl Default for StoryboardEditorState {
 }
 
 impl StoryboardEditorState {
+    /// 同步 md draft 转换自 doc。
     pub fn sync_md_draft_from_doc(&mut self) {
         self.md_base_doc = Some(self.doc.clone());
         self.md_draft = krono_core::storyboard::to_editable_markdown(&self.doc);
         self.md_draft_dirty = false;
         self.md_sync_rev = self.md_sync_rev.wrapping_add(1);
     }
+    /// 重置 transient。
     pub fn reset_transient(&mut self) {
         self.prompter_playing = false;
         self.prompter_scroll_y = 0.;

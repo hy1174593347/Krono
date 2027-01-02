@@ -1,3 +1,4 @@
+//! TMDB 搜索：搜索建议与结果展示。（AI 补充的中文注释）
 use super::media::{ensure_media_type_option, media_creator_label};
 use super::tmdb_recs::{
     render_no_tmdb_key_banner, render_spotlight_search_input, render_tmdb_recs_modal,
@@ -20,6 +21,7 @@ use krono_core::collection::FieldValue;
 use std::time::{Duration, Instant};
 
 #[allow(clippy::too_many_arguments)]
+/// 渲染 TMDB modals。
 pub fn render_tmdb_modals(
     ctx: &egui::Context,
     p: &ThemePalette,
@@ -37,6 +39,7 @@ pub fn render_tmdb_modals(
 }
 
 #[allow(clippy::too_many_arguments)]
+/// 渲染 TMDB 搜索对话框。
 pub(super) fn render_tmdb_search_modal(
     ctx: &egui::Context,
     p: &ThemePalette,

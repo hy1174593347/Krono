@@ -1,3 +1,4 @@
+// 编辑器工具栏相关逻辑。（AI 补充的中文注释）
 use super::render::InlineFmt;
 use super::selection::{current_selection_char_range, insert_standalone_block};
 use crate::i18n::Lang;

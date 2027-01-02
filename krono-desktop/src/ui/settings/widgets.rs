@@ -1,3 +1,4 @@
+//! 设置控件：开关、下拉等通用控件。（AI 补充的中文注释）
 use crate::i18n::Strings;
 use crate::ui::theme::{font_body, font_medium, font_semibold, ThemePalette};
 use crate::ui::SettingsTab;
@@ -15,6 +16,7 @@ fn highlight_id() -> egui::Id {
     egui::Id::unique("settings_highlight")
 }
 
+/// 启动高亮。
 pub(super) fn start_highlight(ui: &Ui, title: &'static str) {
     let start = ui.input(|i| i.time);
     ui.data_mut(|d| {
@@ -31,6 +33,7 @@ pub(super) fn start_highlight(ui: &Ui, title: &'static str) {
 }
 
 // Headings outside setting_row are anchored to their containing card.
+/// begin 标签页。
 pub(super) fn begin_tab(ui: &Ui, tab: SettingsTab, lang: crate::i18n::Lang) {
     let s = crate::i18n::strings(lang);
     let id = highlight_id();
@@ -101,6 +104,7 @@ fn highlight(ui: &Ui, p: &ThemePalette, title: Option<&str>, rect: egui::Rect) {
         .request_repaint_after(std::time::Duration::from_millis(32));
 }
 
+/// section intro。
 pub(super) fn section_intro(ui: &mut Ui, p: &ThemePalette, title: &str, desc: &str) {
     ui.label(
         egui::RichText::new(title)
@@ -115,6 +119,7 @@ pub(super) fn section_intro(ui: &mut Ui, p: &ThemePalette, title: &str, desc: &s
     );
 }
 
+/// 设置卡片。
 pub(super) fn settings_card(ui: &mut Ui, p: &ThemePalette, add_contents: impl FnOnce(&mut Ui)) {
     let pad_x = if ui.available_width() < 400.0 {
         12.0
@@ -136,6 +141,7 @@ pub(super) fn settings_card(ui: &mut Ui, p: &ThemePalette, add_contents: impl Fn
     highlight(ui, p, None, card.response.rect);
 }
 
+/// 设置 row。
 pub(super) fn setting_row(
     ui: &mut Ui,
     p: &ThemePalette,
@@ -192,6 +198,7 @@ pub(super) fn setting_row(
     highlight(ui, p, Some(title), row.response.rect);
 }
 
+/// 设置 group 标题。
 pub(super) fn settings_group_heading(ui: &mut Ui, p: &ThemePalette, label: &str) {
     ui.label(
         egui::RichText::new(label)
@@ -201,6 +208,7 @@ pub(super) fn settings_group_heading(ui: &mut Ui, p: &ThemePalette, label: &str)
     ui.add_space(4.0);
 }
 
+/// 结构体：设置搜索 Entry。
 pub(super) struct SettingsSearchEntry {
     pub(super) title: &'static str,
     pub(super) keywords: &'static str,
@@ -208,6 +216,7 @@ pub(super) struct SettingsSearchEntry {
     pub(super) tab_label: &'static str,
 }
 
+/// 设置搜索 catalog。
 pub(super) fn settings_search_catalog(s: &Strings) -> Vec<SettingsSearchEntry> {
     vec![
         SettingsSearchEntry {
@@ -352,6 +361,7 @@ pub(super) fn settings_search_catalog(s: &Strings) -> Vec<SettingsSearchEntry> {
     ]
 }
 
+/// 筛选设置 catalog。
 pub(super) fn filter_settings_catalog(entries: &[SettingsSearchEntry], query: &str) -> Vec<usize> {
     let q = query.trim().to_lowercase();
     if q.is_empty() {

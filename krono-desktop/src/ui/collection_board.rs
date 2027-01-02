@@ -1,3 +1,4 @@
+//! 集合看板：看板模式的渲染入口。（AI 补充的中文注释）
 use crate::i18n::{strings, Lang};
 use crate::ui::board_dnd::{muted_icon_btn, paint_dnd_slot, BoardDndState, ColumnGeometry};
 use crate::ui::collection_view::{
@@ -26,6 +27,7 @@ use krono_core::{
 use std::collections::HashMap;
 
 #[allow(clippy::too_many_arguments)]
+/// 渲染 custom 看板。
 pub fn render_custom_board(
     ui: &mut Ui,
     p: &ThemePalette,

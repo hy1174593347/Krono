@@ -1,3 +1,4 @@
+// 媒体库图片加载相关逻辑。（AI 补充的中文注释）
 use crate::ui::collection_view::CollectionEditorState;
 use crate::ui::motion::lerp_color;
 use crate::ui::theme::ThemePalette;

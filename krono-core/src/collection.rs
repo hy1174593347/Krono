@@ -1,3 +1,4 @@
+// 集合数据模型：看板、表格与画廊的记录结构。（AI 补充的中文注释）
 use crate::daily::SimpleDate;
 use crate::markdown::{extract_wikilinks, rewrite_wikilinks};
 use crate::note::normalize_tags;

@@ -1,3 +1,4 @@
+//! 应用层批量编辑：执行查找替换与标签重命名。（AI 补充的中文注释）
 use super::{DirtyCaches, KronoApp, LocalCommit};
 use crate::i18n::strings;
 use crate::storage::vault::{
@@ -18,6 +19,7 @@ use krono_core::{
 use std::fs;
 
 impl KronoApp {
+    /// 打开 global 替换对话框。
     pub(super) fn open_global_replace_modal(&mut self) {
         self.modals.global_replace.open = true;
         self.modals.global_replace.excluded_paths.clear();
@@ -29,6 +31,7 @@ impl KronoApp {
         }
     }
 
+    /// 打开标签 rename 对话框。
     pub(super) fn open_tag_rename_modal(&mut self, initial_tag: Option<String>) {
         self.modals.tag_rename.open = true;
         self.modals.tag_rename.excluded_paths.clear();
@@ -45,6 +48,7 @@ impl KronoApp {
         }
     }
 
+    /// scan global 替换。
     pub(super) fn scan_global_replace(&mut self) {
         self.modals.global_replace.previews.clear();
         self.modals.global_replace.excluded_paths.clear();
@@ -76,6 +80,7 @@ impl KronoApp {
         }
     }
 
+    /// 应用 global 替换。
     pub(super) fn apply_global_replace(&mut self) {
         let query = self.modals.global_replace.find.clone();
         let replacement = self.modals.global_replace.replace.clone();
@@ -165,6 +170,7 @@ impl KronoApp {
         );
     }
 
+    /// scan 标签 rename。
     pub(super) fn scan_tag_rename(&mut self) {
         self.modals.tag_rename.previews.clear();
         self.modals.tag_rename.excluded_paths.clear();
@@ -211,6 +217,7 @@ impl KronoApp {
         }
     }
 
+    /// 应用标签 rename。
     pub(super) fn apply_tag_rename(&mut self) {
         let old_norm = normalize_tag_name(&self.modals.tag_rename.old_tag);
         let new_norm = normalize_tag_name(&self.modals.tag_rename.new_tag);

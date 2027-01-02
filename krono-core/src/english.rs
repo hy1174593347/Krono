@@ -1,3 +1,4 @@
+//! 英语学习：词汇本、SRS 复习调度、打卡统计与听写判分。（AI 补充的中文注释）
 use crate::collection::CollectionDoc;
 use serde::{Deserialize, Serialize};
 use std::collections::HashSet;
@@ -12,6 +13,7 @@ fn default_ease() -> f32 {
 }
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+/// 枚举：单词状态。
 pub enum WordStatus {
     #[default]
     New,
@@ -20,6 +22,7 @@ pub enum WordStatus {
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
+/// 枚举：复习 Rating。
 pub enum ReviewRating {
     Again,
     Hard,
@@ -28,6 +31,7 @@ pub enum ReviewRating {
 }
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+/// 结构体：词汇 Entry。
 pub struct VocabEntry {
     pub id: String,
     pub en: String,
@@ -59,6 +63,7 @@ fn default_daily_goal() -> u32 {
 }
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+/// 结构体：English 词汇 Doc。
 pub struct EnglishVocabDoc {
     #[serde(default = "default_schema_version")]
     pub schema_version: u32,
@@ -91,6 +96,7 @@ impl Default for EnglishVocabDoc {
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
+/// 结构体：导入 Row。
 pub struct ImportRow {
     pub en: String,
     pub ru: String,
@@ -99,6 +105,7 @@ pub struct ImportRow {
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
+/// 枚举：打字字符状态。
 pub enum TypingCharStatus {
     Correct,
     Wrong,
@@ -107,6 +114,7 @@ pub enum TypingCharStatus {
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
+/// 结构体：打字检查。
 pub struct TypingCheck {
     pub is_exact: bool,
     pub normalized_expected: String,
@@ -114,6 +122,7 @@ pub struct TypingCheck {
     pub diffs: Vec<(char, TypingCharStatus)>,
 }
 
+/// today 纪元 day。
 pub fn today_epoch_day() -> i64 {
     let secs = SystemTime::now()
         .duration_since(UNIX_EPOCH)
@@ -122,6 +131,7 @@ pub fn today_epoch_day() -> i64 {
     (secs / 86_400) as i64
 }
 
+/// 应用复习。
 pub fn apply_review(entry: &mut VocabEntry, rating: ReviewRating, today_day: i64) {
     if entry.ease < 1.3 || !entry.ease.is_finite() {
         entry.ease = default_ease();
@@ -175,12 +185,14 @@ pub fn apply_review(entry: &mut VocabEntry, rating: ReviewRating, today_day: i64
     }
 }
 
+/// 预览复习间隔 days。
 pub fn preview_review_interval_days(entry: &VocabEntry, rating: ReviewRating) -> u32 {
     let mut copy = entry.clone();
     apply_review(&mut copy, rating, 0);
     copy.interval_days
 }
 
+/// reviews 已完成 today。
 pub fn reviews_done_today(doc: &EnglishVocabDoc, today_day: i64) -> u32 {
     if doc.reviews_today_date == Some(today_day) {
         doc.reviews_today
@@ -189,6 +201,7 @@ pub fn reviews_done_today(doc: &EnglishVocabDoc, today_day: i64) -> u32 {
     }
 }
 
+/// 记录复习连续打卡。
 pub fn record_review_streak(doc: &mut EnglishVocabDoc, today_day: i64) {
     if doc.reviews_today_date == Some(today_day) {
         doc.reviews_today = doc.reviews_today.saturating_add(1);
@@ -325,6 +338,7 @@ pub fn extract_vocab_from_markdown(md: &str) -> Vec<ImportRow> {
     out
 }
 
+/// 判断是否 entry 到期。
 pub fn is_entry_due(entry: &VocabEntry, today_day: i64) -> bool {
     entry.status == WordStatus::New || entry.next_review_epoch_day <= today_day
 }
@@ -350,6 +364,7 @@ pub fn due_entries(doc: &EnglishVocabDoc, today_day: i64) -> Vec<usize> {
     due
 }
 
+/// 解析批量导入。
 pub fn parse_bulk_import(text: &str) -> Vec<ImportRow> {
     let mut seen = HashSet::new();
     let mut out = Vec::new();
@@ -384,6 +399,7 @@ pub fn parse_bulk_import(text: &str) -> Vec<ImportRow> {
     out
 }
 
+/// 规范化打字文本。
 pub fn normalize_typing_text(s: &str) -> String {
     let replaced = s.replace(['’', '‘', '`'], "'");
     let collapsed = replaced
@@ -397,6 +413,7 @@ pub fn normalize_typing_text(s: &str) -> String {
         .to_string()
 }
 
+/// 检查打字 answer。
 pub fn check_typing_answer(expected: &str, actual: &str) -> TypingCheck {
     let norm_act = normalize_typing_text(actual);
     let variants: Vec<String> = expected
@@ -433,6 +450,7 @@ pub fn check_typing_answer(expected: &str, actual: &str) -> TypingCheck {
     }
 }
 
+/// 下一个词汇 id。
 pub fn next_vocab_id(doc: &EnglishVocabDoc) -> String {
     let mut max_num = doc.entries.len() as u64;
     for entry in &doc.entries {
@@ -448,6 +466,7 @@ pub fn next_vocab_id(doc: &EnglishVocabDoc) -> String {
 }
 
 #[allow(clippy::too_many_arguments)]
+/// 添加 entry if 新建。
 pub fn add_entry_if_new(
     doc: &mut EnglishVocabDoc,
     en: &str,

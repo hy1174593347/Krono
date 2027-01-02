@@ -1,3 +1,4 @@
+//! 标题栏：自绘标题栏与窗口按钮。（AI 补充的中文注释）
 use crate::i18n::{strings, Lang};
 use crate::ui::icons::draw_logo_badge;
 use crate::ui::theme::{font_body, font_medium, ThemePalette};
@@ -6,6 +7,7 @@ use eframe::egui::{
     ResizeDirection, Sense, Stroke,
 };
 
+/// 渲染 custom 标题栏。
 pub fn render_custom_titlebar(
     ui: &mut egui::Ui,
     p: &ThemePalette,

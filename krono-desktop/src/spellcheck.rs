@@ -1,3 +1,4 @@
+// 拼写检查相关逻辑。（AI 补充的中文注释）
 use spellbook::Dictionary;
 use std::{
     collections::{HashMap, HashSet},

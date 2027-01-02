@@ -1,3 +1,4 @@
+//! 侧边栏树：树结构与拖放排序。（AI 补充的中文注释）
 use crate::storage::index::CollectionMeta;
 use crate::ui::icons::Icon;
 use crate::ui::{CanvasAction, CollectionAction, NoteAction, ShellAction, UiAction, ViewMode};
@@ -8,12 +9,14 @@ use krono_core::path::VaultFileKind;
 use std::collections::{BTreeMap, HashSet};
 
 #[derive(Clone, Copy)]
+/// 枚举：树 Entry。
 pub(super) enum TreeEntry<'a> {
     Note(&'a NoteMeta),
     Collection(&'a CollectionMeta),
 }
 
 impl<'a> TreeEntry<'a> {
+    /// 路径。
     pub(super) fn path(self) -> &'a str {
         match self {
             Self::Note(n) => &n.path,
@@ -21,6 +24,7 @@ impl<'a> TreeEntry<'a> {
         }
     }
 
+    /// 标题。
     pub(super) fn title(self) -> &'a str {
         match self {
             Self::Note(n) => &n.title,
@@ -28,6 +32,7 @@ impl<'a> TreeEntry<'a> {
         }
     }
 
+    /// modified。
     pub(super) fn modified(self) -> i64 {
         match self {
             Self::Note(n) => n.modified,
@@ -35,6 +40,7 @@ impl<'a> TreeEntry<'a> {
         }
     }
 
+    /// 置顶。
     pub(super) fn pinned(self) -> bool {
         match self {
             Self::Note(n) => n.pinned,
@@ -42,6 +48,7 @@ impl<'a> TreeEntry<'a> {
         }
     }
 
+    /// 图标。
     pub(super) fn icon(self, in_pinned: bool) -> Icon {
         match self {
             Self::Note(n) => {
@@ -62,6 +69,7 @@ impl<'a> TreeEntry<'a> {
         }
     }
 
+    /// 判断是否选中。
     pub(super) fn is_selected(
         self,
         view_mode: ViewMode,
@@ -80,6 +88,7 @@ impl<'a> TreeEntry<'a> {
         }
     }
 
+    /// 推送打开。
     pub(super) fn push_open(self, actions: &mut Vec<UiAction>) {
         match self {
             Self::Note(n) => {
@@ -99,6 +108,7 @@ impl<'a> TreeEntry<'a> {
     }
 }
 
+/// 规范化文件夹按键。
 pub(super) fn normalize_folder_key(seg: &str) -> String {
     seg.trim()
         .to_lowercase()
@@ -107,6 +117,7 @@ pub(super) fn normalize_folder_key(seg: &str) -> String {
 }
 
 #[derive(Clone, Debug)]
+/// 结构体：Item 拖拽 State。
 pub(super) struct ItemDragState {
     pub(super) path: String,
     pub(super) label: String,
@@ -116,11 +127,13 @@ pub(super) struct ItemDragState {
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
+/// 枚举：文件夹放下 Zone。
 pub enum FolderDropZone {
     Before,
     After,
 }
 
+/// 分类放下 zone。
 pub fn classify_drop_zone(
     pointer_y: f32,
     row_top: f32,
@@ -135,6 +148,7 @@ pub fn classify_drop_zone(
     }
 }
 
+/// 解析文件夹放下 target。
 pub(super) fn resolve_folder_drop_target(
     pos_y: f32,
     src_path: &str,
@@ -189,6 +203,7 @@ pub(super) fn resolve_folder_drop_target(
         })
 }
 
+/// 判断是否文件夹移动 allowed。
 pub fn is_folder_move_allowed(src_folder: &str, dest_parent: &str) -> bool {
     let src = src_folder.trim().trim_matches('/');
     let dest = dest_parent.trim().trim_matches('/');
@@ -211,6 +226,7 @@ pub fn is_folder_move_allowed(src_folder: &str, dest_parent: &str) -> bool {
     !cur_parent.eq_ignore_ascii_case(dest)
 }
 
+/// 计算 reordered siblings。
 pub fn compute_reordered_siblings(
     siblings: &[String],
     src: &str,
@@ -237,6 +253,7 @@ pub fn compute_reordered_siblings(
 }
 
 #[derive(Clone, Debug)]
+/// 结构体：文件夹 Row Geom。
 pub(super) struct FolderRowGeom {
     pub(super) parent_prefix: String,
     pub(super) folder_path: String,
@@ -247,6 +264,7 @@ pub(super) struct FolderRowGeom {
 }
 
 #[derive(Clone, Debug)]
+/// 结构体：文件夹拖拽 State。
 pub(super) struct FolderDragState {
     pub(super) parent_prefix: String,
     pub(super) folder_path: String,
@@ -259,6 +277,7 @@ pub(super) struct FolderDragState {
 }
 
 #[derive(Clone, Debug)]
+/// 枚举：侧边栏 Kb Row。
 pub(super) enum SidebarKbRow {
     Folder { path: String, is_open: bool },
     Note(String),
@@ -267,6 +286,7 @@ pub(super) enum SidebarKbRow {
 }
 
 impl SidebarKbRow {
+    /// 按键。
     pub(super) fn key(&self) -> &str {
         match self {
             Self::Folder { path, .. }
@@ -278,12 +298,14 @@ impl SidebarKbRow {
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
+/// 枚举：Entry Ref。
 pub(super) enum EntryRef {
     Note(usize),
     Collection(usize),
 }
 
 impl EntryRef {
+    /// 解析。
     pub(super) fn resolve<'a>(
         self,
         notes: &'a [NoteMeta],
@@ -297,6 +319,7 @@ impl EntryRef {
 }
 
 #[derive(Clone, Debug)]
+/// 枚举：Flat 侧边栏 Row。
 pub(super) enum FlatSidebarRow {
     Folder {
         folder_path: String,
@@ -316,6 +339,7 @@ pub(super) enum FlatSidebarRow {
 }
 
 #[derive(Clone, Debug)]
+/// 结构体：已缓存侧边栏树。
 pub(super) struct CachedSidebarTree {
     pub(super) key: u64,
     pub(super) pinned: Vec<EntryRef>,
@@ -343,6 +367,7 @@ fn hash_str(s: &str) -> u64 {
 }
 
 #[allow(clippy::too_many_arguments)]
+/// 侧边栏缓存按键。
 pub(super) fn sidebar_cache_key(
     vault_revision: u64,
     filter: crate::ui::PagesKindFilter,
@@ -609,6 +634,7 @@ fn flatten_idx_node(
 }
 
 #[allow(clippy::too_many_arguments)]
+/// 构建 flat 侧边栏树。
 pub(super) fn build_flat_sidebar_tree(
     key: u64,
     notes: &[NoteMeta],

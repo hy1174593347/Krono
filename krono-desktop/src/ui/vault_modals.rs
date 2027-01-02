@@ -1,3 +1,4 @@
+// 库相关对话框：切换库、加密与解锁界面。（AI 补充的中文注释）
 use crate::app::vault_crypto::{CryptoModalKind, VaultCryptoState};
 use crate::i18n::{strings, Lang};
 use crate::ui::components::{focus_on_modal_open, primary_button, secondary_button};

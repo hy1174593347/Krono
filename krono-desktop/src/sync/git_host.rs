@@ -5,6 +5,7 @@
 //! routed to the matching provider API. Unknown custom domains are treated as
 //! Gitea-style (`/api/v1`) instances because that API is the most common
 //! GitHub-compatible self-hosted one.
+//! Git 远端主机交互：托管平台的 HTTP API 访问。（AI 补充的中文注释）
 
 /// Which git hosting provider a repository lives on.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]

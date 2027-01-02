@@ -1,3 +1,4 @@
+// 应用配置相关逻辑。（AI 补充的中文注释）
 use crate::i18n::Lang;
 use directories::{ProjectDirs, UserDirs};
 use serde::{Deserialize, Serialize};

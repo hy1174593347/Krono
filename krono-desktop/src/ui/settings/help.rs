@@ -1,3 +1,4 @@
+// 帮助页相关逻辑。（AI 补充的中文注释）
 use super::widgets::{section_intro, setting_row, settings_card};
 use super::UpdateUiState;
 use crate::config::AppConfig;

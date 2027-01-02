@@ -1,3 +1,4 @@
+//! 侧边栏标签：标签树的渲染。（AI 补充的中文注释）
 use super::pages::render_pages_and_tags_tree_inner;
 use crate::i18n::{strings, Lang};
 use crate::storage::index::CollectionMeta;
@@ -10,6 +11,7 @@ use eframe::egui::{vec2, CornerRadius, CursorIcon, Sense, Stroke, Ui};
 use krono_core::note::NoteMeta;
 use std::collections::HashSet;
 
+/// 渲染标签标签页列出。
 pub(super) fn render_tags_tab_list(
     ui: &mut Ui,
     p: &ThemePalette,
@@ -109,6 +111,7 @@ pub(super) fn render_tags_tab_list(
 }
 
 #[allow(clippy::too_many_arguments)]
+/// 渲染 pages and 标签树。
 pub(crate) fn render_pages_and_tags_tree(
     ui: &mut Ui,
     p: &ThemePalette,

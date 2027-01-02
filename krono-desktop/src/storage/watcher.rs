@@ -1,3 +1,4 @@
+// 文件变更监视：notify 监听与快照比对。（AI 补充的中文注释）
 use crate::storage::vault::list_vault_files;
 use eframe::egui;
 use notify::{RecursiveMode, Watcher};

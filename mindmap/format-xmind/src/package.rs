@@ -1,3 +1,4 @@
+// XMind 打包：思维导图导出为 .xmind 文件。（AI 补充的中文注释）
 use crate::{FormatError, crypto, json, legacy, read, salvage, write};
 use mm_model::Document;
 use sha2::{Digest, Sha256};

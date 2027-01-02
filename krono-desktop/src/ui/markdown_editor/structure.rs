@@ -2,6 +2,7 @@
 //! feature set: line duplication and `<!-- TOC -->` generation.
 //! Pure functions over `(body, selection)` so they stay unit-testable.
 
+//! 编辑器结构：块级结构的识别与导航。（AI 补充的中文注释）
 use crate::ui::markdown_assist::char_to_byte;
 
 /// Duplicates the line (or lines) covered by the selection and returns
@@ -67,7 +68,9 @@ pub fn duplicate_selected_lines(
     Some((out, new_first.min(out_len), new_end.min(out_len)))
 }
 
+/// 常量：TOC 打开标记。
 pub const TOC_OPEN_MARKER: &str = "<!-- TOC -->";
+/// 常量：TOC 关闭标记。
 pub const TOC_CLOSE_MARKER: &str = "<!-- /TOC -->";
 
 /// GitHub-style anchor slug for a heading title. Keeps unicode letters and

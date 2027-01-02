@@ -1,3 +1,4 @@
+//! 移动端导航：小窗口下的导航适配。（AI 补充的中文注释）
 use crate::i18n::{strings, Lang};
 use crate::storage::index::CollectionMeta;
 use crate::ui::calendar_widget::render_diary_calendar;
@@ -13,6 +14,7 @@ use eframe::egui::{self, pos2, vec2, CornerRadius, CursorIcon, Margin, Rect, Sen
 use krono_core::note::NoteMeta;
 use std::collections::HashSet;
 
+/// 渲染 mobile bottom bar。
 pub fn render_mobile_bottom_bar(
     ui: &mut egui::Ui,
     p: &ThemePalette,
@@ -178,6 +180,7 @@ pub fn render_mobile_bottom_bar(
 }
 
 #[allow(clippy::too_many_arguments)]
+/// 渲染 mobile 笔记列出。
 pub fn render_mobile_notes_list(
     ctx: &egui::Context,
     ui: &mut Ui,

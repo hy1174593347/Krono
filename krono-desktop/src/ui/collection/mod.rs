@@ -1,3 +1,4 @@
+//! 集合界面入口：编辑器组合。（AI 补充的中文注释）
 use crate::i18n::Lang;
 use crate::storage::cover_cache::CoverCache;
 use crate::ui::collection_board::render_custom_board;
@@ -27,17 +28,20 @@ mod table;
 mod widgets;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
+/// 枚举：集合排序目录。
 pub enum CollectionSortDir {
     Asc,
     Desc,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
+/// 结构体：集合排序。
 pub struct CollectionSort {
     pub column_key: String,
     pub dir: CollectionSortDir,
 }
 
+/// 结构体：集合 Editor State。
 pub struct CollectionEditorState {
     pub path: Option<String>,
     pub doc: CollectionDoc,
@@ -138,6 +142,7 @@ impl Default for CollectionEditorState {
 }
 
 impl CollectionEditorState {
+    /// 重置 transient。
     pub fn reset_transient(&mut self) {
         self.external_conflict = false;
         self.filter_query.clear();
@@ -174,6 +179,7 @@ impl CollectionEditorState {
         self.tmdb_ui.reset();
     }
 
+    /// 转换到筛选 state。
     pub fn to_filter_state(&self) -> crate::config::CollectionFilterState {
         crate::config::CollectionFilterState {
             active_view: Some(self.active_view),
@@ -192,6 +198,7 @@ impl CollectionEditorState {
         }
     }
 
+    /// 应用筛选 state。
     pub fn apply_filter_state(&mut self, st: &crate::config::CollectionFilterState) {
         if let Some(v) = st.active_view {
             self.active_view = v;
@@ -220,6 +227,7 @@ impl CollectionEditorState {
 }
 
 #[allow(clippy::too_many_arguments)]
+/// 渲染集合 view。
 pub fn render_collection_view(
     ctx: &egui::Context,
     ui: &mut Ui,

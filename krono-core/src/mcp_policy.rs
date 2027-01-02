@@ -1,3 +1,4 @@
+//! MCP 工具策略：允许/拒绝规则与参数校验。（AI 补充的中文注释）
 use std::collections::HashSet;
 
 use crate::path::{
@@ -35,18 +36,22 @@ impl McpPolicy {
         })
     }
 
+    /// allowed dirs。
     pub fn allowed_dirs(&self) -> &[String] {
         &self.allowed_dirs
     }
 
+    /// allow 全部。
     pub fn allow_all(&self) -> bool {
         self.allow_all
     }
 
+    /// allow 写入。
     pub fn allow_write(&self) -> bool {
         self.allow_write
     }
 
+    /// 判断是否 fail 已关闭。
     pub fn is_fail_closed(&self) -> bool {
         !self.allow_all && self.allowed_dirs.is_empty()
     }
@@ -90,6 +95,7 @@ impl McpPolicy {
             .any(|dir| path_in_dir(&normalized, dir))
     }
 
+    /// 检查读取路径。
     pub fn check_read_path(&self, raw_path: &str) -> Result<String, String> {
         let normalized = validate_mcp_note_path(raw_path)?;
         if self.is_fail_closed() {
@@ -106,6 +112,7 @@ impl McpPolicy {
         Ok(normalized)
     }
 
+    /// 检查写入路径。
     pub fn check_write_path(&self, raw_path: &str) -> Result<String, String> {
         if !self.allow_write {
             return Err("write access disabled; start server with --allow-write".to_string());
@@ -152,6 +159,7 @@ pub fn validate_mcp_note_path(raw: &str) -> Result<String, String> {
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
+/// 结构体：读取切片。
 pub struct ReadSlice {
     pub content: String,
     pub total_lines: usize,

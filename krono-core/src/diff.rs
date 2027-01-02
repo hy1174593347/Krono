@@ -1,4 +1,6 @@
+//! 文本差异：行级 diff 计算（新增、删除与修改）。（AI 补充的中文注释）
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
+/// 枚举：差异 Op。
 pub enum DiffOp {
     Equal,
     Insert,
@@ -6,6 +8,7 @@ pub enum DiffOp {
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
+/// 结构体：差异行。
 pub struct DiffLine {
     pub op: DiffOp,
     pub old_line: Option<usize>,
@@ -14,6 +17,7 @@ pub struct DiffLine {
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Default)]
+/// 结构体：差异统计。
 pub struct DiffStats {
     pub added: usize,
     pub removed: usize,

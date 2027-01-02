@@ -1,3 +1,4 @@
+// krono_desktop 的 ui__code_highlight 模块的单元测试（原先内联在 src 中，已整体迁移到 tests/ 目录，由 src 里的 #[path] 钩子引入编译）。
 // Auto-moved from krono-desktop/src/ui/code_highlight.rs (mod tests)
 
 use super::*;

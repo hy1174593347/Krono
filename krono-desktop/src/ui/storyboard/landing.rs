@@ -1,3 +1,4 @@
+//! 分镜入口页：项目选择界面。（AI 补充的中文注释）
 use super::state::{StoryboardCardSummary, StoryboardEditorState, StoryboardLibrarySort};
 use super::{format_scenes_count, shot_kind_color};
 use crate::i18n::{strings, Lang, Strings};
@@ -34,6 +35,7 @@ fn templates(ui: &mut Ui, p: &ThemePalette, s: &Strings, actions: &mut Vec<UiAct
     }
 }
 
+/// 渲染 library。
 pub(super) fn render_library(
     ui: &mut Ui,
     p: &ThemePalette,

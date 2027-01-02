@@ -1,3 +1,4 @@
+//! 场景卡片：单个场景的渲染。（AI 补充的中文注释）
 use super::{icon_label, pill, shot_kind_label, shot_kind_token, status_color, Studio, KINDS};
 use crate::ui::components::{hairline_h, icon_button};
 use crate::ui::icons::Icon;
@@ -10,11 +11,13 @@ use krono_core::storyboard::{
     format_timecode_compact, Scene, SceneStatus, Shot,
 };
 
+/// 结构体：场景拖拽启动。
 pub(super) struct SceneDragStart {
     pub idx: usize,
     pub grab_offset: Vec2,
     pub card_size: Vec2,
 }
+/// 结构体：场景卡片 Ctx。
 pub(super) struct SceneCardCtx<'a> {
     pub idx: usize,
     pub total_scenes: usize,
@@ -24,6 +27,7 @@ pub(super) struct SceneCardCtx<'a> {
     pub est_size: Vec2,
     pub card_min: Pos2,
 }
+/// 结构体：场景卡片 Io。
 pub(super) struct SceneCardIo<'a> {
     pub drag_start: &'a mut Option<SceneDragStart>,
     pub swap_pair: &'a mut Option<(usize, usize)>,
@@ -31,6 +35,7 @@ pub(super) struct SceneCardIo<'a> {
     pub duplicate_scene: &'a mut Option<usize>,
 }
 
+/// 渲染场景卡片。
 pub(super) fn render_scene_card(
     ui: &mut Ui,
     studio: &mut Studio<'_>,
@@ -289,6 +294,7 @@ fn speech(ui: &mut Ui, studio: &mut Studio<'_>, scene: &mut Scene, wpm: u32) -> 
     dirty
 }
 
+/// thumbnail。
 pub(super) fn thumbnail(
     ui: &mut Ui,
     studio: &mut Studio<'_>,
@@ -322,6 +328,7 @@ pub(super) fn thumbnail(
     }
     response
 }
+/// media。
 pub(super) fn media(
     ui: &mut Ui,
     studio: &mut Studio<'_>,

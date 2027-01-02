@@ -1,3 +1,4 @@
+//! 图片纹理缓存：解码图片并复用最近的纹理。（AI 补充的中文注释）
 use crate::i18n::{strings, Lang};
 use crate::storage::vault::full_vault_path;
 use crate::ui::components::icon_button;
@@ -21,19 +22,24 @@ use std::{
     time::{Duration, Instant},
 };
 
+/// 常量：最大图片 VRAM BYTES。
 pub const MAX_IMAGE_VRAM_BYTES: usize = 192 * 1024 * 1024;
+/// 常量：最大图片 ENTRIES。
 pub const MAX_IMAGE_ENTRIES: usize = 512;
 const STAT_REVALIDATE_INTERVAL: Duration = Duration::from_secs(2);
+/// 常量：最大 UPLOADS PER 帧。
 pub const MAX_UPLOADS_PER_FRAME: usize = 4;
 const MAX_PENDING_DECODED_BYTES: usize = 64 * 1024 * 1024;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+/// 枚举：图片性能分析。
 pub enum ImageProfile {
     Thumb,
     Full,
 }
 
 impl ImageProfile {
+    /// 最大 dim。
     pub fn max_dim(self) -> u32 {
         match self {
             Self::Thumb => 512,
@@ -167,6 +173,7 @@ struct CachedImage {
 }
 
 #[derive(Default)]
+/// 结构体：图片 Texture 缓存。
 pub struct ImageTextureCache {
     entries: HashMap<(String, ImageProfile), CachedImage>,
     in_flight: HashSet<(String, ImageProfile)>,
@@ -180,6 +187,7 @@ pub struct ImageTextureCache {
 }
 
 impl ImageTextureCache {
+    /// invalidate stat checks。
     pub fn invalidate_stat_checks(&mut self) {
         self.stat_epoch = self.stat_epoch.wrapping_add(1);
     }
@@ -202,6 +210,7 @@ impl ImageTextureCache {
         }
     }
 
+    /// evict lru 转换到 budget。
     pub(crate) fn evict_lru_to_budget(&mut self, max_vram_bytes: usize) {
         while self.total_vram_bytes > max_vram_bytes || self.entries.len() > MAX_IMAGE_ENTRIES {
             let victim = self
@@ -320,6 +329,7 @@ impl ImageTextureCache {
     }
 
     #[cfg(debug_assertions)]
+    /// 插入 demo texture。
     pub fn insert_demo_texture(
         &mut self,
         ctx: &egui::Context,
@@ -352,6 +362,7 @@ impl ImageTextureCache {
         );
     }
 
+    /// get or 加载。
     pub fn get_or_load(
         &mut self,
         ctx: &egui::Context,
@@ -361,11 +372,13 @@ impl ImageTextureCache {
         self.get_or_load_with_profile(ctx, vault_dir, rel_path, ImageProfile::Full)
     }
 
+    /// 判断是否 loading。
     pub fn is_loading(&self, rel_path: &str) -> bool {
         let norm_rel = rel_path.trim().replace('\\', "/");
         self.in_flight.contains(&(norm_rel, ImageProfile::Full))
     }
 
+    /// get or 加载 with 性能分析。
     pub fn get_or_load_with_profile(
         &mut self,
         ctx: &egui::Context,
@@ -489,6 +502,7 @@ impl ImageTextureCache {
     }
 }
 
+/// 编码 rgba 转换到 PNG。
 pub fn encode_rgba_to_png(width: usize, height: usize, rgba: &[u8]) -> Result<Vec<u8>, String> {
     if width == 0 || height == 0 || rgba.len() < width * height * 4 {
         return Err("invalid clipboard image buffer".to_string());
@@ -505,6 +519,7 @@ pub fn encode_rgba_to_png(width: usize, height: usize, rgba: &[u8]) -> Result<Ve
     Ok(buf.into_inner())
 }
 
+/// 复制图片转换到剪贴板。
 pub fn copy_image_to_clipboard(vault_dir: &Path, rel_path: &str) -> Result<(), String> {
     let full_path = full_vault_path(vault_dir, rel_path)?;
     let img = image::open(&full_path)
@@ -520,6 +535,7 @@ pub fn copy_image_to_clipboard(vault_dir: &Path, rel_path: &str) -> Result<(), S
     .map_err(|e| e.to_string())
 }
 
+/// 渲染图片 lightbox。
 pub fn render_image_lightbox(
     ctx: &egui::Context,
     p: &ThemePalette,
@@ -672,6 +688,7 @@ pub fn render_image_lightbox(
         });
 }
 
+/// 图片 dimensions 转换自 bytes。
 pub fn image_dimensions_from_bytes(bytes: &[u8]) -> Option<(u32, u32)> {
     image::ImageReader::new(Cursor::new(bytes))
         .with_guessed_format()

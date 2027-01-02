@@ -1,3 +1,4 @@
+//! 分屏编辑：左右窗格状态与联动。（AI 补充的中文注释）
 use super::{DirtyCaches, KronoApp, LocalCommit};
 use crate::i18n::strings;
 use crate::storage::vault::{
@@ -25,11 +26,13 @@ pub(crate) fn split_capable(view: ViewMode) -> bool {
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
+/// 枚举：拆分 Pane。
 pub enum SplitPane {
     Left,
     Right,
 }
 
+/// 结构体：拆分笔记 State。
 pub struct SplitNoteState {
     pub path: String,
     pub doc: NoteDocument,
@@ -45,12 +48,14 @@ pub struct SplitNoteState {
 }
 
 #[allow(clippy::large_enum_variant)]
+/// 枚举：拆分 Content。
 pub enum SplitContent {
     Note(SplitNoteState),
     Collection(Box<CollectionEditorState>),
 }
 
 impl SplitContent {
+    /// 路径。
     pub fn path(&self) -> Option<&str> {
         match self {
             Self::Note(n) => Some(n.path.as_str()),
@@ -58,6 +63,7 @@ impl SplitContent {
         }
     }
 
+    /// 判断是否有改动。
     pub fn is_dirty(&self) -> bool {
         match self {
             Self::Note(n) => n.dirty,
@@ -65,6 +71,7 @@ impl SplitContent {
         }
     }
 
+    /// 判断是否含有 external 冲突。
     pub fn has_external_conflict(&self) -> bool {
         match self {
             Self::Note(n) => n.external_conflict,
@@ -72,6 +79,7 @@ impl SplitContent {
         }
     }
 
+    /// 最后 edit at。
     pub fn last_edit_at(&self) -> Option<Instant> {
         match self {
             Self::Note(n) => n.last_edit_at,
@@ -80,6 +88,7 @@ impl SplitContent {
     }
 }
 
+/// 结构体：拆分 View State。
 pub struct SplitViewState {
     pub right: Option<SplitContent>,
     pub ratio: f32,
@@ -97,6 +106,7 @@ impl Default for SplitViewState {
 }
 
 impl KronoApp {
+    /// primary 活动文件路径。
     pub(super) fn primary_active_file_path(&self) -> Option<&str> {
         match self.view_mode {
             ViewMode::Editor => self.note.selected_path.as_deref(),
@@ -107,6 +117,7 @@ impl KronoApp {
         }
     }
 
+    /// 打开 in 拆分。
     pub(super) fn open_in_split(&mut self, target: NavTarget) {
         let s = strings(self.config.language);
         match target {
@@ -186,6 +197,7 @@ impl KronoApp {
         }
     }
 
+    /// 切换拆分 right。
     pub(super) fn toggle_split_right(&mut self) {
         if self.split.right.is_some() {
             self.close_split();
@@ -228,6 +240,7 @@ impl KronoApp {
         }
     }
 
+    /// 关闭拆分。
     pub(super) fn close_split(&mut self) {
         if self.save_split_pane_guarded(false).is_err() {
             self.push_toast(
@@ -240,6 +253,7 @@ impl KronoApp {
         self.split.active_pane = SplitPane::Left;
     }
 
+    /// reload 拆分 pane 转换自 disk。
     pub(super) fn reload_split_pane_from_disk(&mut self) {
         use super::sync::{reload_disk_document, OpenDiskDocument};
         use super::vault_crypto::{read_encrypted_note_from_vault, wipe_encrypted_document};
@@ -315,6 +329,7 @@ impl KronoApp {
         }
     }
 
+    /// force reload 拆分 pane 转换自 disk。
     pub(super) fn force_reload_split_pane_from_disk(&mut self) -> Result<(), String> {
         let Some(content) = &self.split.right else {
             return Ok(());
@@ -360,6 +375,7 @@ impl KronoApp {
         }
     }
 
+    /// 插入 markdown into 拆分笔记。
     pub(super) fn insert_markdown_into_split_note(&mut self, ctx: &egui::Context, md: &str) {
         use crate::ui::markdown_editor;
         let Some(SplitContent::Note(n)) = &mut self.split.right else {
@@ -390,10 +406,12 @@ impl KronoApp {
         ctx.request_repaint();
     }
 
+    /// 保存拆分 pane。
     pub(super) fn save_split_pane(&mut self) {
         let _ = self.save_split_pane_guarded(false);
     }
 
+    /// 保存拆分 pane guarded。
     pub(super) fn save_split_pane_guarded(
         &mut self,
         force_overwrite_shown: bool,
@@ -563,6 +581,7 @@ impl KronoApp {
         }
     }
 
+    /// 处理 right pane actions。
     pub(super) fn handle_right_pane_actions(
         &mut self,
         ctx: &egui::Context,

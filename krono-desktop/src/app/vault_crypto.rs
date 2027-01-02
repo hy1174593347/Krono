@@ -1,3 +1,4 @@
+// 库文件读写crypto相关逻辑。（AI 补充的中文注释）
 use super::{
     split::{SplitContent, SplitPane},
     DirtyCaches, KronoApp, LocalCommit,

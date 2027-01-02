@@ -1,3 +1,4 @@
+//! Markdown 预览入口：渲染流程组合。（AI 补充的中文注释）
 use std::collections::HashSet;
 use types::PreviewFindCtx;
 

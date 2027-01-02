@@ -1,3 +1,4 @@
+//! TMDB 推荐：影视推荐数据的加载。（AI 补充的中文注释）
 use super::tmdb_rows::render_tmdb_result_row;
 use super::{is_media_duplicate, TmdbRecsMode};
 use crate::i18n::{strings, Lang};
@@ -15,6 +16,7 @@ use eframe::egui::{
 use krono_core::collection::FieldValue;
 
 #[allow(clippy::too_many_arguments)]
+/// 渲染 TMDB recs 对话框。
 pub(super) fn render_tmdb_recs_modal(
     ctx: &egui::Context,
     p: &ThemePalette,
@@ -333,6 +335,7 @@ pub(super) fn render_tmdb_recs_modal(
     }
 }
 
+/// 渲染 no TMDB 按键 banner。
 pub(super) fn render_no_tmdb_key_banner(
     ui: &mut Ui,
     p: &ThemePalette,
@@ -355,6 +358,7 @@ pub(super) fn render_no_tmdb_key_banner(
     }
 }
 
+/// 渲染 spotlight 搜索输入框。
 pub(super) fn render_spotlight_search_input(
     ui: &mut Ui,
     p: &ThemePalette,

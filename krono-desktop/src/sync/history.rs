@@ -1,3 +1,4 @@
+// 同步历史：同步记录与回滚。（AI 补充的中文注释）
 use crate::i18n::Lang;
 use crate::sync::git_host::parse_git_host;
 use crate::sync::github::{build_agent, format_ureq_err, repository_input_error};

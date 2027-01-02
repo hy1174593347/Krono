@@ -1,3 +1,4 @@
+//! Git 面板：仓库状态、暂存与提交界面。（AI 补充的中文注释）
 use super::components::{
     icon_button, primary_button, secondary_button, styled_text_input, toggle_switch,
 };
@@ -13,6 +14,7 @@ use eframe::egui::{
     Stroke, Ui,
 };
 
+/// 结构体：Git 面板 Ctx。
 pub struct GitPanelCtx<'a> {
     pub busy: bool,
     /// True while a revert job is in flight (per-file revert buttons disabled).
@@ -68,6 +70,7 @@ fn file_icon_for(path: &str) -> Icon {
     }
 }
 
+/// 渲染 Git 面板。
 pub fn render_git_panel(ui: &mut Ui, p: &ThemePalette, ctx: &mut GitPanelCtx<'_>) -> Vec<UiAction> {
     let mut actions: Vec<UiAction> = Vec::new();
     let s = strings(ctx.lang);

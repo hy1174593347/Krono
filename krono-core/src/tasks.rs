@@ -1,3 +1,4 @@
+//! 任务：从笔记提取任务、到期计算与提醒。（AI 补充的中文注释）
 use crate::daily::SimpleDate;
 use crate::markdown::{
     is_fence_toggle, match_task_line_prefix, parse_inline_task_meta, TaskPriority,
@@ -5,6 +6,7 @@ use crate::markdown::{
 use std::collections::HashSet;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
+/// 枚举：任务 Recurrence。
 pub enum TaskRecurrence {
     Daily,
     Weekly,
@@ -12,6 +14,7 @@ pub enum TaskRecurrence {
 }
 
 impl TaskRecurrence {
+    /// as 数据库 str。
     pub fn as_db_str(self) -> &'static str {
         match self {
             Self::Daily => "daily",
@@ -20,6 +23,7 @@ impl TaskRecurrence {
         }
     }
 
+    /// 转换自数据库 str。
     pub fn from_db_str(raw: &str) -> Option<Self> {
         match raw.trim().to_ascii_lowercase().as_str() {
             "daily" => Some(Self::Daily),
@@ -29,6 +33,7 @@ impl TaskRecurrence {
         }
     }
 
+    /// 下一个日期。
     pub fn next_date(self, base: SimpleDate) -> SimpleDate {
         match self {
             Self::Daily => base.add_days(1),
@@ -39,6 +44,7 @@ impl TaskRecurrence {
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
+/// 结构体：Parsed 任务。
 pub struct ParsedTask {
     pub line_idx: usize,
     pub task_idx: usize,

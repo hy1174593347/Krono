@@ -1,5 +1,6 @@
 //! Floating note window shown above any view: read-only preview, no keyboard capture.
 
+//! 悬浮笔记：快速便签窗口。（AI 补充的中文注释）
 use crate::i18n::{strings, Lang};
 use crate::ui::components::{hairline_h, icon_button};
 use crate::ui::icons::Icon;
@@ -15,11 +16,13 @@ use krono_core::daily::SimpleDate;
 use std::collections::{HashMap, HashSet};
 use std::path::Path;
 
+/// 常量：FLOATING 默认尺寸。
 pub const FLOATING_DEFAULT_SIZE: egui::Vec2 = vec2(480.0, 420.0);
 const MIN_SIZE: egui::Vec2 = vec2(320.0, 220.0);
 const HEADER_H: f32 = 35.0;
 
 #[derive(Clone)]
+/// 结构体：Floating 笔记 State。
 pub struct FloatingNoteState {
     pub path: Option<String>,
     pub title: String,
@@ -45,16 +48,19 @@ impl Default for FloatingNoteState {
 }
 
 impl FloatingNoteState {
+    /// 判断是否打开。
     pub fn is_open(&self) -> bool {
         self.path.is_some()
     }
 
+    /// 打开。
     pub fn open(&mut self, path: String, title: String, body: String) {
         self.path = Some(path);
         self.title = title;
         self.cached_body = body;
     }
 
+    /// 关闭。
     pub fn close(&mut self) {
         self.path = None;
         self.title.clear();
@@ -67,18 +73,21 @@ impl FloatingNoteState {
         self.size = rect.size().max(MIN_SIZE);
     }
 
+    /// 切换 raw。
     pub fn toggle_raw(&mut self) {
         self.raw = !self.raw;
     }
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
+/// 枚举：Floating 笔记 Action。
 pub enum FloatingNoteAction {
     Close,
     OpenInMain(String),
     Navigate(String),
 }
 
+/// 结构体：Floating 预览 Ctx。
 pub struct FloatingPreviewCtx<'a> {
     pub today: SimpleDate,
     pub heading_serif: bool,
@@ -91,6 +100,7 @@ pub struct FloatingPreviewCtx<'a> {
     pub embedded_notes: &'a HashMap<String, EmbeddedNoteData>,
 }
 
+/// 渲染 floating 笔记。
 pub fn render_floating_note(
     ctx: &egui::Context,
     p: &ThemePalette,

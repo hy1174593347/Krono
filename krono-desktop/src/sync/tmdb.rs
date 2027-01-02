@@ -1,3 +1,4 @@
+// TMDB 影视数据：海报与条目信息的获取与缓存。（AI 补充的中文注释）
 use crate::i18n::Lang;
 use eframe::egui;
 use serde::Deserialize;

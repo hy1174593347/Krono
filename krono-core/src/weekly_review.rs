@@ -1,3 +1,4 @@
+//! 每周回顾：聚合每周笔记生成回顾内容。（AI 补充的中文注释）
 use crate::daily::SimpleDate;
 use crate::tasks::extract_tasks;
 use std::collections::{BTreeMap, HashSet};
@@ -30,6 +31,7 @@ fn extract_inline_tags(body: &str) -> Vec<String> {
 }
 
 #[derive(Clone, Debug)]
+/// 结构体：每日复习输入框。
 pub struct DailyReviewInput {
     pub date: SimpleDate,
     pub rel_path: String,
@@ -39,6 +41,7 @@ pub struct DailyReviewInput {
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
+/// 结构体：每周复习结果。
 pub struct WeeklyReviewResult {
     pub title: String,
     pub rel_path: String,

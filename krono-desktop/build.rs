@@ -1,3 +1,4 @@
+//! 构建脚本：嵌入资源与生成构建信息。（AI 补充的中文注释）
 use std::path::Path;
 use std::process::Command;
 

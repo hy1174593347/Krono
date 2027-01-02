@@ -1,3 +1,4 @@
+//! 侧栏面板渲染：侧边栏与检查器。（AI 补充的中文注释）
 use crate::app::KronoApp;
 use crate::config::AppConfig;
 use crate::i18n::Lang;
@@ -40,6 +41,7 @@ fn inspector_full_md(app: &KronoApp) -> String {
 
 impl KronoApp {
     #[allow(clippy::too_many_arguments)]
+    /// 渲染 desktop 侧边栏面板。
     pub(super) fn render_desktop_sidebar_panel(
         &mut self,
         root_ui: &mut egui::Ui,
@@ -105,6 +107,7 @@ impl KronoApp {
         }
     }
 
+    /// 渲染 desktop inspector 面板。
     pub(super) fn render_desktop_inspector_panel(
         &mut self,
         root_ui: &mut egui::Ui,
@@ -140,6 +143,7 @@ impl KronoApp {
     }
 
     #[allow(clippy::too_many_arguments)]
+    /// 渲染 overlay 侧 drawers。
     pub(super) fn render_overlay_side_drawers(
         &mut self,
         ctx: &egui::Context,

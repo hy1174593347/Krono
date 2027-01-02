@@ -1,3 +1,4 @@
+//! 内嵌看板：笔记内嵌看板的渲染。（AI 补充的中文注释）
 use crate::i18n::{strings, Lang};
 use crate::ui::components::{
     focus_once, hairline_h, reset_focus_gate, secondary_button, styled_text_input,
@@ -12,6 +13,7 @@ use krono_core::collection::{CollectionDoc, ColumnDef, ColumnType, RecordItem};
 use std::collections::HashMap;
 
 #[derive(Clone, Debug)]
+/// 枚举：Embedded 看板 Action。
 pub enum EmbeddedBoardAction {
     OpenFull(String),
     AddCard {
@@ -56,6 +58,7 @@ fn find_group_column(doc: &CollectionDoc) -> Option<&ColumnDef> {
         .find(|c| c.col_type == ColumnType::Select)
 }
 
+/// 渲染 embedded 看板 widget。
 pub fn render_embedded_board_widget(
     ui: &mut Ui,
     p: &ThemePalette,

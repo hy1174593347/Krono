@@ -1,3 +1,4 @@
+//! 代码高亮：语法着色。（AI 补充的中文注释）
 use crate::ui::theme::{font_mono, ThemePalette};
 use eframe::egui::{text::LayoutJob, Color32, TextFormat};
 
@@ -80,6 +81,7 @@ impl CodePalette {
     }
 }
 
+/// 高亮 code 布局。
 pub fn highlight_code_layout(
     code: &str,
     lang: &str,

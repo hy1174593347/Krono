@@ -1,3 +1,4 @@
+//! 本地 Git 操作：仓库检测、提交与 .gitignore 维护。（AI 补充的中文注释）
 use std::{
     collections::HashMap,
     path::Path,
@@ -173,6 +174,7 @@ fn output_console() -> &'static Mutex<Vec<String>> {
     CONSOLE.get_or_init(|| Mutex::new(Vec::new()))
 }
 
+/// console lines。
 pub fn console_lines() -> Vec<String> {
     output_console()
         .lock()
@@ -180,6 +182,7 @@ pub fn console_lines() -> Vec<String> {
         .unwrap_or_default()
 }
 
+/// 清空 console。
 pub fn clear_console() {
     if let Ok(mut v) = output_console().lock() {
         v.clear();
@@ -235,6 +238,7 @@ pub fn run_git(work_dir: &Path, args: &[&str]) -> Result<String, String> {
 }
 
 #[derive(Clone, Debug, Default)]
+/// 结构体：Git 仓库状态。
 pub struct GitRepoStatus {
     pub branch: Option<String>,
     pub head_short: Option<String>,
@@ -251,6 +255,7 @@ pub struct GitRepoStatus {
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
+/// 结构体：Git Change。
 pub struct GitChange {
     /// Porcelain XY status codes, e.g. " M", "??", "A ".
     pub codes: String,
@@ -281,6 +286,7 @@ impl GitChange {
     }
 
     #[allow(dead_code)]
+    /// 类别 label。
     pub fn kind_label(&self) -> &'static str {
         match self.status_letter() {
             "U" => "untracked",
@@ -293,6 +299,7 @@ impl GitChange {
     }
 }
 
+/// 收集状态。
 pub fn collect_status(work_dir: &Path) -> Result<GitRepoStatus, String> {
     let branch = run_git(work_dir, &["rev-parse", "--abbrev-ref", "HEAD"]).ok();
     let head_short = run_git(work_dir, &["rev-parse", "--short", "HEAD"]).ok();
@@ -471,10 +478,12 @@ pub fn commit_all(work_dir: &Path, message: &str) -> Result<usize, String> {
     }
 }
 
+/// 获取。
 pub fn fetch(work_dir: &Path) -> Result<String, String> {
     run_git(work_dir, &["fetch", "--all", "--prune"])
 }
 
+/// 拉取 rebase。
 pub fn pull_rebase(work_dir: &Path) -> Result<String, String> {
     run_git(
         work_dir,
@@ -490,10 +499,12 @@ pub fn pull_rebase(work_dir: &Path) -> Result<String, String> {
     )
 }
 
+/// 推送。
 pub fn push(work_dir: &Path) -> Result<String, String> {
     run_git(work_dir, &["push"])
 }
 
+/// 判断是否含有远端。
 pub fn has_remote(work_dir: &Path) -> bool {
     run_git(work_dir, &["remote"])
         .map(|s| !s.trim().is_empty())
@@ -502,14 +513,17 @@ pub fn has_remote(work_dir: &Path) -> bool {
 
 // ── winc-parity operations ──────────────────────────────────────────────
 
+/// 暂存推送。
 pub fn stash_push(work_dir: &Path, message: &str) -> Result<String, String> {
     run_git(work_dir, &["stash", "push", "-m", message])
 }
 
+/// 暂存列出。
 pub fn stash_list(work_dir: &Path) -> Result<String, String> {
     run_git(work_dir, &["stash", "list"])
 }
 
+/// 暂存应用。
 pub fn stash_apply(work_dir: &Path, index: usize, pop: bool) -> Result<String, String> {
     let slot = format!("stash@{{{index}}}");
     if pop {
@@ -519,17 +533,20 @@ pub fn stash_apply(work_dir: &Path, index: usize, pop: bool) -> Result<String, S
     }
 }
 
+/// 暂存放下。
 pub fn stash_drop(work_dir: &Path, index: usize) -> Result<String, String> {
     let slot = format!("stash@{{{index}}}");
     run_git(work_dir, &["stash", "drop", &slot])
 }
 
 #[derive(Clone, Debug)]
+/// 结构体：分支 Info。
 pub struct BranchInfo {
     pub name: String,
     pub current: bool,
 }
 
+/// 列出 branches。
 pub fn list_branches(work_dir: &Path) -> Result<Vec<BranchInfo>, String> {
     let out = run_git(
         work_dir,
@@ -556,14 +573,17 @@ pub fn list_branches(work_dir: &Path) -> Result<Vec<BranchInfo>, String> {
         .collect())
 }
 
+/// checkout。
 pub fn checkout(work_dir: &Path, branch: &str) -> Result<String, String> {
     run_git(work_dir, &["checkout", branch])
 }
 
+/// 创建分支。
 pub fn create_branch(work_dir: &Path, name: &str) -> Result<String, String> {
     run_git(work_dir, &["checkout", "-b", name])
 }
 
+/// 删除分支。
 pub fn delete_branch(work_dir: &Path, name: &str, force: bool) -> Result<String, String> {
     if force {
         run_git(work_dir, &["branch", "-D", name])
@@ -572,14 +592,17 @@ pub fn delete_branch(work_dir: &Path, name: &str, force: bool) -> Result<String,
     }
 }
 
+/// 列出标签。
 pub fn list_tags(work_dir: &Path) -> Result<String, String> {
     run_git(work_dir, &["tag", "--sort=-creatordate"])
 }
 
+/// 列出 remotes。
 pub fn list_remotes(work_dir: &Path) -> Result<String, String> {
     run_git(work_dir, &["remote", "-v"])
 }
 
+/// 日志。
 pub fn log(work_dir: &Path, limit: usize) -> Result<String, String> {
     let n_str = format!("--max-count={limit}");
     run_git(

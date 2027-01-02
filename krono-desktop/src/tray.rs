@@ -1,3 +1,4 @@
+// 系统托盘相关逻辑。（AI 补充的中文注释）
 use crate::i18n::Lang;
 use eframe::egui;
 use std::sync::mpsc;

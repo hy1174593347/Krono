@@ -1,3 +1,4 @@
+//! 胶片条：镜头缩略图条。（AI 补充的中文注释）
 use super::state::{StoryboardEditorState, StoryboardViewMode};
 use super::{format_scenes_count, pill, status_color, Studio, KINDS};
 use super::{shot_kind_color, shot_kind_label, shot_kind_token};
@@ -8,10 +9,12 @@ use eframe::egui::{
 use krono_core::storyboard::{compute_timecodes, dominant_shot_kind, format_timecode_compact};
 use krono_core::storyboard::{format_duration_mmss, total_duration_sec};
 
+/// 计算胶片条卡片宽度。
 pub(super) fn compute_strip_card_width(dur_sec: u32, zoom: f32) -> f32 {
     (dur_sec.max(4) as f32 * 4.5 * zoom.clamp(0.5, 2.)).clamp(140., 480.)
 }
 
+/// 渲染胶片条。
 pub(super) fn render_strip(
     ui: &mut Ui,
     state: &mut StoryboardEditorState,

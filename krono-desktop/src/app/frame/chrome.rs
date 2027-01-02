@@ -1,3 +1,4 @@
+// 标题栏与窗口装饰的渲染。（AI 补充的中文注释）
 use crate::app::KronoApp;
 use crate::i18n::Lang;
 use crate::ui::{

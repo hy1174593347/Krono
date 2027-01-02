@@ -1,3 +1,4 @@
+//! 命令行入口：解析子命令并分发处理。（AI 补充的中文注释）
 use crate::config::AppConfig;
 use crate::storage::index::VaultIndex;
 use crate::storage::vault::{create_daily_note_with_template, read_note, save_note};
@@ -32,6 +33,7 @@ fn today_local_cli() -> SimpleDate {
     })
 }
 
+/// 尝试处理命令行。
 pub fn try_handle_cli() -> Option<i32> {
     match parse_cli_args(std::env::args().skip(1)) {
         Ok(CliCommand::None) => None,

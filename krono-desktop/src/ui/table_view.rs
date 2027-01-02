@@ -1,3 +1,4 @@
+//! 表格视图：记录表格的渲染。（AI 补充的中文注释）
 use crate::i18n::{format_relative_time, strings, Lang, Strings};
 use crate::ui::components::{
     hairline_h, icon_button, optional_status_pill_picker, primary_button, secondary_button,
@@ -19,6 +20,7 @@ use krono_core::{
 };
 
 #[allow(clippy::too_many_arguments)]
+/// 渲染表格 view。
 pub fn render_table_view(
     ui: &mut Ui,
     p: &ThemePalette,

@@ -1,4 +1,6 @@
+//! 智能文本处理：引号、破折号与常见排版规范化。（AI 补充的中文注释）
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
+/// 枚举：Cleanup Lang。
 pub enum CleanupLang {
     Ru,
     En,
@@ -6,6 +8,7 @@ pub enum CleanupLang {
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
+/// 枚举：Smart 粘贴 Outcome。
 pub enum SmartPasteOutcome {
     WrapLink(String),
     SuggestWikilink { note_title: String },
@@ -13,6 +16,7 @@ pub enum SmartPasteOutcome {
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
+/// 结构体：Extracted 笔记 Plan。
 pub struct ExtractedNotePlan {
     pub title: String,
     pub body: String,
@@ -29,6 +33,7 @@ enum LineKind {
     Paragraph,
 }
 
+/// smart markdown cleanup。
 pub fn smart_markdown_cleanup(input: &str, lang: CleanupLang) -> String {
     let normalized = input.replace("\r\n", "\n").replace('\r', "\n");
     if normalized.trim().is_empty() {
@@ -408,6 +413,7 @@ fn transform_prose_segment(
     out
 }
 
+/// HTML 转换到 clean markdown。
 pub fn html_to_clean_markdown(raw: &str, lang: CleanupLang) -> String {
     let fragment = extract_cf_html_fragment(raw);
     if !looks_like_html(fragment) {
@@ -835,6 +841,7 @@ fn decode_html_entities(s: &str) -> String {
     out
 }
 
+/// 分类 smart 粘贴。
 pub fn classify_smart_paste(
     selected_text: &str,
     clipboard_text: &str,
@@ -870,6 +877,7 @@ pub fn classify_smart_paste(
     SmartPasteOutcome::Plain
 }
 
+/// plan 提取选区。
 pub fn plan_extract_selection(selection: &str, fallback_title: &str) -> Option<ExtractedNotePlan> {
     let trimmed = selection.trim();
     if trimmed.is_empty() {

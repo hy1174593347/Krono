@@ -1,3 +1,4 @@
+//! 截图驱动（仅调试构建）：按环境变量自动打开视图并截图。（AI 补充的中文注释）
 use crate::app::{today_local, KronoApp};
 use crate::config::{AccentPreset, ThemePreset};
 use crate::i18n::Lang;
@@ -26,6 +27,7 @@ use krono_core::{
 use std::path::{Path, PathBuf};
 
 #[derive(Clone, Copy, PartialEq, Eq)]
+/// 枚举：镜头 Mode。
 pub(crate) enum ShotMode {
     Stage5,
     Polish,
@@ -34,6 +36,7 @@ pub(crate) enum ShotMode {
     SiteEn,
 }
 
+/// 结构体：镜头 Runner。
 pub(crate) struct ShotRunner {
     pub(crate) out_dir: PathBuf,
     pub(crate) mode: ShotMode,
@@ -44,6 +47,7 @@ pub(crate) struct ShotRunner {
 }
 
 impl ShotRunner {
+    /// 转换自 env。
     pub(crate) fn from_env() -> Option<Self> {
         let dir = std::env::var_os("KRONO_SHOT_DIR")?;
         if dir.is_empty() {
@@ -1295,6 +1299,7 @@ impl KronoApp {
         self.vault_map.needs_fit = true;
     }
 
+    /// drive screenshots。
     pub(crate) fn drive_screenshots(&mut self, ctx: &egui::Context) {
         const STAGE5_SHOTS: [&str; 6] = [
             "01_s5_desktop_graph_dark",

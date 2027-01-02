@@ -1,3 +1,11 @@
+# CI 工作流：每次推送 / 拉取请求 / 手动触发时执行。
+# 三个 job 相互独立、并行执行，互不影响：
+# - build-linux-windows：Windows 与 Linux 两个平台并行编译、跑 clippy 和全部测试；
+# - build-macos：macOS Apple Silicon 与 Intel 两个平台串行跑全部测试
+#   （macOS 并发槽有限，刻意串行省槽位）；
+# - lint-and-audit：代码格式检查（cargo fmt）、依赖审计（cargo deny）、
+#   未使用依赖检查（cargo machete）。
+# 测试代码全部位于各 crate 的 tests/ 目录，由 src 中的 #[path] 钩子引入编译。
 name: CI
 
 on:
@@ -19,6 +27,7 @@ permissions:
   contents: read
 
 jobs:
+  # Windows 与 Linux 构建测试矩阵：fail-fast 关闭，两平台并行且互不取消。
   build-linux-windows:
     name: ${{ matrix.name }}
     runs-on: ${{ matrix.os }}
@@ -77,6 +86,7 @@ jobs:
         shell: bash
         run: cargo test --workspace --locked --target "${{ matrix.target }}"
 
+  # macOS 构建测试矩阵：Apple Silicon 与 Intel 两个平台。
   build-macos:
     name: ${{ matrix.name }}
     runs-on: ${{ matrix.os }}
@@ -125,6 +135,7 @@ jobs:
         shell: bash
         run: cargo test --workspace --locked --target "${{ matrix.target }}"
 
+  # 代码质量审计：格式、依赖许可与重复依赖、未使用依赖。与构建 job 并行。
   lint-and-audit:
     name: Format, Deny & Unused Deps
     runs-on: ubuntu-latest

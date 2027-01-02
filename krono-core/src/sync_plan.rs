@@ -1,6 +1,8 @@
+//! 同步计划：本地与远端哈希对比，生成上传/下载/冲突清单。（AI 补充的中文注释）
 use std::collections::{BTreeSet, HashMap, HashSet};
 
 #[derive(Clone, Debug, PartialEq, Eq)]
+/// 枚举：同步 Op。
 pub enum SyncOp {
     Push(String),
     Pull { path: String, remote_sha: String },
@@ -10,6 +12,7 @@ pub enum SyncOp {
 }
 
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
+/// 结构体：同步 Plan。
 pub struct SyncPlan {
     pub ops: Vec<SyncOp>,
     pub unchanged: HashMap<String, String>,
@@ -99,6 +102,7 @@ pub fn count_local_changes(
 }
 
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
+/// 结构体：Transfer Optimization。
 pub struct TransferOptimization {
     /// `Push(path)` -> existing remote blob SHA-1 that can be reused directly in `POST /git/trees` without uploading.
     pub reusable_push_shas: HashMap<String, String>,

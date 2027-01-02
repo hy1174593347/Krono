@@ -1,3 +1,4 @@
+//! 词汇本：生词列表与复习。（AI 补充的中文注释）
 use super::state::{EnglishHubState, VocabFilter, VocabSort};
 use crate::i18n::{strings, Lang};
 use crate::ui::components::{hairline_h, icon_button, styled_text_input};
@@ -10,6 +11,7 @@ use eframe::egui::{
 };
 use krono_core::english::{is_entry_due, today_epoch_day, VocabEntry, WordStatus};
 
+/// 渲染词汇。
 pub(super) fn render_vocab(
     ui: &mut Ui,
     p: &ThemePalette,

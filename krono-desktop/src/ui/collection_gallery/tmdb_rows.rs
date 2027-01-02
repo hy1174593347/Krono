@@ -1,3 +1,4 @@
+// TMDB 影视数据rows相关逻辑。（AI 补充的中文注释）
 use super::card::aspect_fill_uv;
 use super::media::truncate_chars;
 use crate::i18n::{strings, Lang};

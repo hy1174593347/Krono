@@ -1,6 +1,8 @@
+//! 每日笔记：日期计算、月历网格与日记路径解析。（AI 补充的中文注释）
 use std::collections::HashSet;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
+/// 结构体：Simple 日期。
 pub struct SimpleDate {
     pub year: i32,
     pub month: u32,
@@ -8,6 +10,7 @@ pub struct SimpleDate {
 }
 
 impl SimpleDate {
+    /// 转换自 ymd。
     pub fn from_ymd(year: i32, month: u32, day: u32) -> Option<Self> {
         if !(1..=12).contains(&month) {
             return None;
@@ -19,10 +22,12 @@ impl SimpleDate {
         Some(Self { year, month, day })
     }
 
+    /// 格式化 iso。
     pub fn format_iso(self) -> String {
         format!("{:04}-{:02}-{:02}", self.year, self.month, self.day)
     }
 
+    /// 解析 iso。
     pub fn parse_iso(raw: &str) -> Option<Self> {
         let mut parts = raw.trim().split('-');
         let y: i32 = parts.next()?.parse().ok()?;
@@ -40,21 +45,25 @@ impl SimpleDate {
         (days + 3).rem_euclid(7) as u32
     }
 
+    /// 上一个 day。
     pub fn prev_day(self) -> Self {
         let days = days_from_civil(self.year, self.month, self.day) - 1;
         civil_from_days(days)
     }
 
+    /// 下一个 day。
     pub fn next_day(self) -> Self {
         let days = days_from_civil(self.year, self.month, self.day) + 1;
         civil_from_days(days)
     }
 
+    /// 添加 days。
     pub fn add_days(self, delta: i64) -> Self {
         let days = days_from_civil(self.year, self.month, self.day) + delta;
         civil_from_days(days)
     }
 
+    /// 添加 months。
     pub fn add_months(self, months: i32) -> Self {
         let total = self.year * 12 + (self.month as i32 - 1) + months;
         let new_year = total.div_euclid(12);
@@ -68,10 +77,12 @@ impl SimpleDate {
     }
 }
 
+/// 判断是否 leap year。
 pub fn is_leap_year(year: i32) -> bool {
     (year % 4 == 0 && year % 100 != 0) || (year % 400 == 0)
 }
 
+/// days in month。
 pub fn days_in_month(year: i32, month: u32) -> u32 {
     match month {
         1 | 3 | 5 | 7 | 8 | 10 | 12 => 31,
@@ -87,6 +98,7 @@ pub fn days_in_month(year: i32, month: u32) -> u32 {
     }
 }
 
+/// 上一个 month。
 pub fn prev_month(year: i32, month: u32) -> (i32, u32) {
     if month <= 1 {
         (year - 1, 12)
@@ -95,6 +107,7 @@ pub fn prev_month(year: i32, month: u32) -> (i32, u32) {
     }
 }
 
+/// 下一个 month。
 pub fn next_month(year: i32, month: u32) -> (i32, u32) {
     if month >= 12 {
         (year + 1, 1)
@@ -103,6 +116,7 @@ pub fn next_month(year: i32, month: u32) -> (i32, u32) {
     }
 }
 
+/// 每日笔记 rel 路径。
 pub fn daily_note_rel_path(date: SimpleDate) -> String {
     format!(
         "daily/{:04}/{:02}/{}.md",
@@ -112,14 +126,17 @@ pub fn daily_note_rel_path(date: SimpleDate) -> String {
     )
 }
 
+/// 每日 legacy rel 路径。
 pub fn daily_legacy_rel_path(date: SimpleDate) -> String {
     format!("daily/{}.md", date.format_iso())
 }
 
+/// 每日 year hub rel 路径。
 pub fn daily_year_hub_rel_path(year: i32) -> String {
     format!("daily/{year:04}/{year:04}.md")
 }
 
+/// 每日 month hub rel 路径。
 pub fn daily_month_hub_rel_path(year: i32, month: u32) -> String {
     format!("daily/{year:04}/{month:02}/{year:04}-{month:02}.md")
 }
@@ -213,6 +230,7 @@ pub fn compute_daily_streak(dates: &HashSet<SimpleDate>, today: SimpleDate) -> u
     streak
 }
 
+/// 计数 entries in month。
 pub fn count_entries_in_month(dates: &HashSet<SimpleDate>, year: i32, month: u32) -> usize {
     dates
         .iter()

@@ -1,3 +1,4 @@
+//! 设置-快捷键：按键绑定编辑。（AI 补充的中文注释）
 use super::widgets::{section_intro, settings_card};
 use crate::config::AppConfig;
 use crate::i18n::strings;
@@ -12,6 +13,7 @@ use eframe::egui::{
 
 use crate::ui::ShellAction;
 
+/// 渲染快捷键标签页。
 pub(super) fn render_shortcuts_tab(
     ui: &mut Ui,
     p: &ThemePalette,

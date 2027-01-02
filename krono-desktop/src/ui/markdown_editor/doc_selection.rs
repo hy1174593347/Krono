@@ -4,22 +4,26 @@
 //! All offsets in this module are **char** offsets into the note body (never bytes): the body is
 //! full of Cyrillic, and chunk offsets come from `chunk_char_offset`.
 
+//! 编辑器选区：文档级选区管理。（AI 补充的中文注释）
 use crate::ui::markdown_assist::char_to_byte;
 use eframe::egui;
 use eframe::egui::{Pos2, Rect};
 use std::sync::Arc;
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+/// 结构体：Doc 选区。
 pub struct DocSelection {
     pub anchor: usize,
     pub head: usize,
 }
 
 impl DocSelection {
+    /// 新建。
     pub fn new(anchor: usize, head: usize) -> Self {
         Self { anchor, head }
     }
 
+    /// 范围。
     pub fn range(&self) -> (usize, usize) {
         if self.anchor <= self.head {
             (self.anchor, self.head)
@@ -28,10 +32,12 @@ impl DocSelection {
         }
     }
 
+    /// 判断是否空。
     pub fn is_empty(&self) -> bool {
         self.anchor == self.head
     }
 
+    /// clamped。
     pub fn clamped(self, total_chars: usize) -> Self {
         Self {
             anchor: self.anchor.min(total_chars),
@@ -46,18 +52,22 @@ impl DocSelection {
     }
 }
 
+/// doc 选区 id。
 pub fn doc_selection_id(doc_editor_id: egui::Id) -> egui::Id {
     doc_editor_id.with("doc_selection")
 }
 
+/// doc 选区。
 pub fn doc_selection(ctx: &egui::Context, doc_editor_id: egui::Id) -> Option<DocSelection> {
     ctx.data(|d| d.get_temp::<DocSelection>(doc_selection_id(doc_editor_id)))
 }
 
+/// 设置 doc 选区。
 pub fn set_doc_selection(ctx: &egui::Context, doc_editor_id: egui::Id, sel: DocSelection) {
     ctx.data_mut(|d| d.insert_temp(doc_selection_id(doc_editor_id), sel));
 }
 
+/// 清空 doc 选区。
 pub fn clear_doc_selection(ctx: &egui::Context, doc_editor_id: egui::Id) {
     ctx.data_mut(|d| d.remove::<DocSelection>(doc_selection_id(doc_editor_id)));
 }
@@ -74,6 +84,7 @@ pub fn char_span_bytes(body: &str, a: usize, b: usize) -> Option<(usize, usize)>
     Some((char_to_byte(body, a), char_to_byte(body, b)))
 }
 
+/// 选区文本。
 pub fn selection_text(body: &str, a: usize, b: usize) -> String {
     char_span_bytes(body, a, b)
         .and_then(|(bs, be)| body.get(bs..be))
@@ -112,6 +123,7 @@ pub enum SegHit {
 }
 
 impl SegHit {
+    /// 字符文本段。
     pub fn char_span(&self) -> (usize, usize) {
         match self {
             SegHit::Text {
@@ -127,6 +139,7 @@ impl SegHit {
         }
     }
 
+    /// 矩形。
     pub fn rect(&self) -> Rect {
         match self {
             SegHit::Text { rect, .. } | SegHit::Block { rect, .. } => *rect,
@@ -134,6 +147,7 @@ impl SegHit {
     }
 }
 
+/// 光标 in 命中。
 pub fn caret_in_hit(hit: &SegHit, pos: Pos2) -> usize {
     match hit {
         SegHit::Text {
@@ -181,6 +195,7 @@ pub fn hit_char_at(hits: &[SegHit], pos: Pos2) -> Option<usize> {
     Some(caret_in_hit(nearest, clamped))
 }
 
+/// segment 索引 at。
 pub fn segment_index_at(hits: &[SegHit], char_pos: usize) -> Option<usize> {
     hits.iter().position(|h| {
         let (s, e) = h.char_span();

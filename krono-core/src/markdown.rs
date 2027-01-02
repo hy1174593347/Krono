@@ -1,6 +1,8 @@
+//! Markdown 解析：frontmatter、链接、标题与块结构。（AI 补充的中文注释）
 use pulldown_cmark::{Event, Options, Parser, TagEnd};
 
 #[derive(Clone, Debug, PartialEq, Eq)]
+/// 结构体：标题。
 pub struct Heading {
     pub level: u8,
     pub text: String,
@@ -8,12 +10,14 @@ pub struct Heading {
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
+/// 结构体：Wiki 链接。
 pub struct WikiLink {
     pub target: String,
     pub alias: Option<String>,
     pub context: String,
 }
 
+/// 判断是否 fence 切换。
 pub(crate) fn is_fence_toggle(trimmed: &str) -> Option<char> {
     if trimmed.starts_with("```") {
         Some('`')
@@ -103,12 +107,14 @@ fn skip_inline_code_end(line: &str, start: usize) -> usize {
 pub const MAX_TRANSCLUSION_DEPTH: usize = 3;
 
 #[derive(Clone, Debug, PartialEq, Eq)]
+/// 结构体：嵌入 Ref。
 pub struct EmbedRef {
     pub target: String,
     pub alias: Option<String>,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
+/// 枚举：嵌入引用守卫。
 pub enum TransclusionGuard {
     Allowed,
     Cycle,
@@ -165,6 +171,7 @@ pub fn extract_note_transclusions(body: &str) -> Vec<EmbedRef> {
     out
 }
 
+/// 检查嵌入引用守卫。
 pub fn check_transclusion_guard(
     canonical_target: &str,
     visited: &std::collections::HashSet<String>,
@@ -466,6 +473,7 @@ fn strip_md_inline_links(input: &str) -> String {
     out
 }
 
+/// 计数 words。
 pub fn count_words(body: &str) -> (usize, usize) {
     let words = body.split_whitespace().count();
     let chars = body.chars().count();
@@ -576,6 +584,7 @@ fn rewrite_line_outside_code(
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
+/// 枚举：任务优先级。
 pub enum TaskPriority {
     High,
     Medium,
@@ -583,6 +592,7 @@ pub enum TaskPriority {
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Default)]
+/// 结构体：Parsed 任务 Meta。
 pub struct ParsedTaskMeta {
     pub clean_text: String,
     pub due_date: Option<String>,
@@ -706,6 +716,7 @@ pub fn parse_inline_task_meta(raw: &str, today: crate::daily::SimpleDate) -> Par
     }
 }
 
+/// 匹配任务行 prefix。
 pub(crate) fn match_task_line_prefix(trimmed_start: &str) -> Option<(&'static str, &str)> {
     for prefix in ["- [ ] ", "- [x] ", "- [X] ", "* [ ] ", "* [x] ", "* [X] "] {
         if let Some(rest) = trimmed_start.strip_prefix(prefix) {

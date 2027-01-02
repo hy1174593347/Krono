@@ -1,4 +1,6 @@
+//! 快速捕获：把剪贴板内容与命令行输入追加为带时间戳的笔记条目。（AI 补充的中文注释）
 #[derive(Clone, Debug, PartialEq, Eq)]
+/// 枚举：命令行 Command。
 pub enum CliCommand {
     None,
     Help,

@@ -1,13 +1,16 @@
+//! 动效：缓动函数与颜色插值。（AI 补充的中文注释）
 use eframe::egui::{self, Color32};
 use std::time::Instant;
 
 #[inline]
+/// ease out cubic。
 pub fn ease_out_cubic(t: f32) -> f32 {
     let t = t.clamp(0.0, 1.0);
     1.0 - (1.0 - t).powi(3)
 }
 
 #[inline]
+/// ease in out cubic。
 pub fn ease_in_out_cubic(t: f32) -> f32 {
     let t = t.clamp(0.0, 1.0);
     if t < 0.5 {
@@ -27,11 +30,13 @@ pub fn ease_out_back(t: f32) -> f32 {
 }
 
 #[inline]
+/// 插值 f32。
 pub fn lerp_f32(a: f32, b: f32, t: f32) -> f32 {
     a + (b - a) * t.clamp(0.0, 1.0)
 }
 
 #[inline]
+/// 插值颜色。
 pub fn lerp_color(a: Color32, b: Color32, t: f32) -> Color32 {
     let t = t.clamp(0.0, 1.0);
     let [ar, ag, ab, aa] = a.to_srgba_unmultiplied();
@@ -45,12 +50,14 @@ pub fn lerp_color(a: Color32, b: Color32, t: f32) -> Color32 {
 }
 
 #[inline]
+/// with alpha。
 pub fn with_alpha(c: Color32, factor: f32) -> Color32 {
     let [r, g, b, a] = c.to_srgba_unmultiplied();
     let na = ((a as f32) * factor.clamp(0.0, 1.0)).round() as u8;
     Color32::from_rgba_unmultiplied(r, g, b, na)
 }
 
+/// anim bool eased。
 pub fn anim_bool_eased(ctx: &egui::Context, id: egui::Id, target: bool, duration_secs: f32) -> f32 {
     let raw = ctx.animate_bool_with_time(id, target, duration_secs);
     if raw > 0.001 && raw < 0.999 {
@@ -60,6 +67,7 @@ pub fn anim_bool_eased(ctx: &egui::Context, id: egui::Id, target: bool, duration
     s * s * (3.0 - 2.0 * s)
 }
 
+/// anim 值 smooth。
 pub fn anim_value_smooth(
     ctx: &egui::Context,
     id: egui::Id,

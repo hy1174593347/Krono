@@ -1,3 +1,4 @@
+// renderinner相关逻辑。（AI 补充的中文注释）
 use super::compute_folded_block_mask;
 use super::parse::{highlight_code_cached, parse_blocks_cached_with_hash};
 use super::render::render_spans;

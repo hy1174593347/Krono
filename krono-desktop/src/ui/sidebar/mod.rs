@@ -1,3 +1,4 @@
+//! 侧边栏入口：模块树的组合。（AI 补充的中文注释）
 mod contents;
 mod folder;
 mod pages;
@@ -5,6 +6,7 @@ mod rows;
 mod search;
 mod shell;
 mod tags;
+/// 模块：树。
 pub(crate) mod tree;
 
 pub(crate) use search::render_search_trigger;

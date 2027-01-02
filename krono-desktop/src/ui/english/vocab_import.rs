@@ -1,3 +1,4 @@
+//! 词汇导入：从笔记或文件导入生词。（AI 补充的中文注释）
 use super::state::EnglishHubState;
 use crate::i18n::{strings, Lang};
 use crate::ui::components::{hairline_h, icon_button};
@@ -11,6 +12,7 @@ use eframe::egui::{
 use krono_core::english::parse_bulk_import;
 use std::collections::HashSet;
 
+/// 渲染导入对话框。
 pub(super) fn render_import_modal(
     ctx: &egui::Context,
     p: &ThemePalette,

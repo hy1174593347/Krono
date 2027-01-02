@@ -1,3 +1,4 @@
+// 笔记关系图视图：链接图谱的渲染与交互。（AI 补充的中文注释）
 use crate::i18n::{status_label, strings, Lang};
 use crate::storage::index::{CollectionMeta, RawLinkEdge};
 use crate::ui::components::{

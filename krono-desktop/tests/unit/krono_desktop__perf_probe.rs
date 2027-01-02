@@ -1,3 +1,4 @@
+// krono_desktop 的 perf_probe 模块的单元测试（原先内联在 src 中，已整体迁移到 tests/ 目录，由 src 里的 #[path] 钩子引入编译）。
 // Auto-moved from krono-desktop/src/perf_probe.rs
 //! Probe: measures the editor/export hot paths so before/after numbers stay comparable.
 //! Test-only (`#[cfg(test)] mod perf_probe` in `main.rs`), no runtime cost.

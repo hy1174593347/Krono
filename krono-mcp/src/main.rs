@@ -1,3 +1,4 @@
+//! MCP 服务入口：stdio 上的 JSON-RPC 协议循环。（AI 补充的中文注释）
 #![cfg_attr(not(test), deny(clippy::unwrap_used, clippy::expect_used))]
 
 mod protocol;

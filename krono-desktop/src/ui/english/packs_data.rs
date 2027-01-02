@@ -1,3 +1,4 @@
+// packsdata相关逻辑。（AI 补充的中文注释）
 use serde::Deserialize;
 use std::sync::OnceLock;
 

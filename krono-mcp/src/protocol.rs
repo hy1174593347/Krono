@@ -1,3 +1,4 @@
+//! MCP 协议：JSON-RPC 消息的编解码。（AI 补充的中文注释）
 use serde_json::{json, Value};
 
 use crate::tools::VaultSandbox;

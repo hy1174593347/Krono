@@ -1,3 +1,4 @@
+//! 记录对话框：新增与编辑记录。（AI 补充的中文注释）
 use crate::i18n::{strings, Lang};
 use crate::storage::cover_cache::CoverCache;
 use crate::ui::collection_gallery::{has_media_columns, media_creator_label, render_poster_box};
@@ -25,6 +26,7 @@ use crate::ui::CollectionAction;
 use crate::ui::NoteAction;
 
 #[allow(clippy::too_many_arguments)] // Internal UI collection modal renderer
+/// 渲染记录 detail 对话框。
 pub(super) fn render_record_detail_modal(
     ctx: &egui::Context,
     p: &ThemePalette,

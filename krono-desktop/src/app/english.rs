@@ -1,3 +1,4 @@
+//! 应用层英语学习：复习、打卡与听写流程状态。（AI 补充的中文注释）
 use super::{DirtyCaches, KronoApp, LocalCommit};
 use crate::i18n::Lang;
 use crate::storage::vault::{
@@ -20,6 +21,7 @@ use krono_core::{
 };
 use std::time::Instant;
 
+/// 判断是否 english 课程路径。
 pub fn is_english_lesson_path(rel_path: &str) -> bool {
     let norm = rel_path.replace('\\', "/").to_lowercase();
     norm.contains("/уроки/")
@@ -28,6 +30,7 @@ pub fn is_english_lesson_path(rel_path: &str) -> bool {
         || norm.starts_with("lessons/")
 }
 
+/// 判断是否 english 画布路径。
 pub fn is_english_canvas_path(rel_path: &str) -> bool {
     let norm = rel_path.replace('\\', "/").to_lowercase();
     norm.ends_with(".canvas")
@@ -39,6 +42,7 @@ pub fn is_english_canvas_path(rel_path: &str) -> bool {
             || norm.starts_with("english/"))
 }
 
+/// 查找 existing vocabulary 表格。
 pub fn find_existing_vocabulary_table(
     collection_paths: &[String],
     base_dir: &str,
@@ -96,6 +100,7 @@ fn normalize_english_folder_seg(seg: &str) -> String {
         .replace("е\u{0308}", "ё")
 }
 
+/// 解析 existing base 目录转换自 paths。
 pub fn resolve_existing_base_dir_from_paths(
     existing_paths: &[String],
     preferred_base: &str,
@@ -199,6 +204,7 @@ impl KronoApp {
         (base_dir, lessons_dir, vocab_rel, vocab_json_rel, canvas_rel)
     }
 
+    /// 打开 or 创建 english workspace。
     pub(crate) fn open_or_create_english_workspace(&mut self) {
         if !self.ensure_flushed_or_toast() {
             return;
@@ -416,6 +422,7 @@ impl KronoApp {
         self.responsive.last_notes_tab_mode = ViewMode::English;
     }
 
+    /// 加载 english 词汇 or migrate。
     pub(super) fn load_english_vocab_or_migrate(
         &mut self,
         vocab_json_rel: &str,
@@ -469,6 +476,7 @@ impl KronoApp {
         self.active_english.external_conflict = false;
     }
 
+    /// 加载 english map 画布。
     pub(super) fn load_english_map_canvas(&mut self, canvas_path: &str) {
         if self.active_canvas.path.as_deref() == Some(canvas_path) {
             return;
@@ -494,10 +502,12 @@ impl KronoApp {
         }
     }
 
+    /// 保存当前 english 词汇。
     pub(crate) fn save_current_english_vocab(&mut self) {
         let _ = self.save_current_english_vocab_guarded(false);
     }
 
+    /// 保存当前 english 词汇 guarded。
     pub(crate) fn save_current_english_vocab_guarded(
         &mut self,
         force_overwrite_shown: bool,
@@ -548,6 +558,7 @@ impl KronoApp {
         ));
         Ok(())
     }
+    /// 处理 english action。
     pub(crate) fn handle_english_action(&mut self, action: EnglishAction) {
         let today = today_epoch_day();
         let is_ru = self.config.language == Lang::Ru;
@@ -961,6 +972,7 @@ impl KronoApp {
         }
     }
 
+    /// 创建下一个 english 课程。
     pub(crate) fn create_next_english_lesson(&mut self, open_note_after: bool) {
         let _ = self.flush_unsaved_documents();
         let is_ru = self.config.language == Lang::Ru;
@@ -1080,11 +1092,13 @@ impl KronoApp {
         }
     }
 
+    /// 打开 english vocabulary。
     pub(crate) fn open_english_vocabulary(&mut self) {
         self.active_english.tab = EnglishTab::Vocab;
         self.open_or_create_english_workspace();
     }
 
+    /// 确保 english 课程词汇缓存。
     pub(super) fn ensure_english_lesson_vocab_cache(&mut self) {
         let prefix = format!("{}/", self.active_english.base_dir.trim_end_matches('/'))
             .replace('\\', "/")

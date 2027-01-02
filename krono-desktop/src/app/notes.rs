@@ -1,3 +1,4 @@
+// 笔记编辑状态相关逻辑。（AI 补充的中文注释）
 use super::{DirtyCaches, KronoApp, LocalCommit};
 use crate::i18n::{strings, Lang};
 use crate::storage::vault::{

@@ -1,3 +1,4 @@
+//! 画布覆盖层：选中框与连线辅助线。（AI 补充的中文注释）
 use crate::i18n::{strings, Lang};
 use crate::storage::index::CollectionMeta;
 use crate::ui::components::{
@@ -26,6 +27,7 @@ use crate::ui::CanvasAction;
 use crate::ui::NoteAction;
 use crate::ui::ShellAction;
 
+/// 渲染文本卡片正文。
 pub(super) fn render_text_card_body(
     painter: &egui::Painter,
     inner: Rect,
@@ -110,6 +112,7 @@ pub(super) fn render_text_card_body(
     }
 }
 
+/// 渲染 compact 卡片文本。
 pub(super) fn render_compact_card_text(
     painter: &egui::Painter,
     inner: Rect,
@@ -199,6 +202,7 @@ pub(super) fn render_compact_card_text(
     painter.galley(inner.min, g, p.text_primary);
 }
 
+/// 渲染画布 minimap。
 pub(super) fn render_canvas_minimap(
     ui: &mut Ui,
     canvas_rect: Rect,
@@ -309,6 +313,7 @@ pub(super) fn render_canvas_minimap(
     }
 }
 
+/// 渲染画布 context 菜单。
 pub(super) fn render_canvas_context_menu(
     ctx: &egui::Context,
     p: &ThemePalette,
@@ -621,6 +626,7 @@ pub(super) fn render_canvas_context_menu(
     dirty
 }
 
+/// 渲染文件 picker 对话框。
 pub(super) fn render_file_picker_modal(
     ctx: &egui::Context,
     p: &ThemePalette,

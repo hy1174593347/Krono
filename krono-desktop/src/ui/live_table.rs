@@ -1,3 +1,4 @@
+// 实时表格：可编辑的记录表格。（AI 补充的中文注释）
 use crate::i18n::{strings, Lang};
 use crate::ui::icons::{draw_icon, Icon};
 use crate::ui::image_cache::ImageTextureCache;

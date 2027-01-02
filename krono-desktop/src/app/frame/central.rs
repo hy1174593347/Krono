@@ -1,3 +1,4 @@
+// 中央工作区：编辑器、画布等主视图的渲染组合。（AI 补充的中文注释）
 use crate::app::KronoApp;
 use crate::i18n::{format_relative_time, Lang};
 use crate::storage::vault::list_custom_templates;

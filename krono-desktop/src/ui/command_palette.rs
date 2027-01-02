@@ -1,3 +1,4 @@
+// 命令面板：模糊搜索与执行应用命令。（AI 补充的中文注释）
 use crate::i18n::{strings, Lang};
 use crate::storage::index::SearchHit;
 use crate::ui::components::{

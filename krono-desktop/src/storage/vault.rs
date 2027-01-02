@@ -1,3 +1,4 @@
+// 库文件读写：笔记与资源的读取、写入与删除。（AI 补充的中文注释）
 use crate::config::write_file_atomic;
 use crate::i18n::{format_daily_month_title, format_daily_title, format_daily_year_title, Lang};
 use chrono::Datelike;

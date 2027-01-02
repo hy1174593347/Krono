@@ -1,3 +1,4 @@
+// 同步调度相关逻辑。（AI 补充的中文注释）
 use super::{state::VaultCaches, KronoApp, PendingLocalSyncCommit};
 use crate::i18n::{strings, Lang};
 use crate::storage::{

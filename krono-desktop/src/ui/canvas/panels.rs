@@ -1,3 +1,4 @@
+// 画布侧面板相关逻辑。（AI 补充的中文注释）
 use crate::i18n::{strings, Lang};
 use crate::ui::components::{
     context_menu_row, focus_once, icon_button, primary_button, reset_focus_gate, secondary_button,

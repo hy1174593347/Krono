@@ -1,13 +1,17 @@
+//! 二维视口：平移缩放与坐标换算。（AI 补充的中文注释）
 use crate::i18n::{strings, Lang};
 use crate::ui::components::icon_button;
 use crate::ui::icons::Icon;
 use crate::ui::theme::{font_mono, ThemePalette};
 use eframe::egui::{self, pos2, vec2, CornerRadius, CursorIcon, Pos2, Rect, Stroke, Ui, Vec2};
 
+/// 常量：最小缩放。
 pub const MIN_ZOOM: f32 = 0.18;
+/// 常量：最大缩放。
 pub const MAX_ZOOM: f32 = 2.8;
 
 #[derive(Clone, Debug)]
+/// 结构体：Viewport2 D。
 pub struct Viewport2D {
     pub pan: Vec2,
     pub zoom: f32,
@@ -27,6 +31,7 @@ impl Default for Viewport2D {
 }
 
 impl Viewport2D {
+    /// world 转换到 screen。
     pub fn world_to_screen(&self, canvas_rect: Rect, world: Pos2) -> Pos2 {
         let c = canvas_rect.center();
         pos2(
@@ -35,6 +40,7 @@ impl Viewport2D {
         )
     }
 
+    /// screen 转换到 world。
     pub fn screen_to_world(&self, canvas_rect: Rect, screen: Pos2) -> Pos2 {
         let c = canvas_rect.center();
         pos2(
@@ -43,6 +49,7 @@ impl Viewport2D {
         )
     }
 
+    /// world 矩形转换到 screen。
     pub fn world_rect_to_screen(&self, canvas_rect: Rect, world_rect: Rect) -> Rect {
         Rect::from_min_max(
             self.world_to_screen(canvas_rect, world_rect.min),
@@ -50,6 +57,7 @@ impl Viewport2D {
         )
     }
 
+    /// 缩放 at。
     pub fn zoom_at(&mut self, canvas_rect: Rect, anchor_screen: Pos2, factor: f32, instant: bool) {
         let c = canvas_rect.center();
         let cur_zoom = self.target_zoom.max(MIN_ZOOM);
@@ -70,6 +78,7 @@ impl Viewport2D {
         }
     }
 
+    /// fit 边界。
     pub fn fit_bounds(
         &mut self,
         canvas_rect: Rect,
@@ -91,6 +100,7 @@ impl Viewport2D {
         }
     }
 
+    /// step 动画。
     pub fn step_animation(&mut self, ctx: &egui::Context) {
         let dt = ctx.input(|i| i.unstable_dt.clamp(0.0005, 0.05));
         let alpha = 1.0 - (-dt * 16.0).exp();
@@ -106,6 +116,7 @@ impl Viewport2D {
         }
     }
 
+    /// 处理平移缩放。
     pub fn handle_pan_zoom(
         &mut self,
         ui: &Ui,
@@ -124,6 +135,7 @@ impl Viewport2D {
         );
     }
 
+    /// 处理平移缩放 ex。
     pub fn handle_pan_zoom_ex(
         &mut self,
         ui: &Ui,
@@ -179,6 +191,7 @@ impl Viewport2D {
     }
 }
 
+/// 绘制 dot grid。
 pub fn draw_dot_grid(
     painter: &egui::Painter,
     canvas_rect: Rect,
@@ -219,6 +232,7 @@ pub fn draw_dot_grid(
     }
 }
 
+/// 渲染缩放 hud。
 pub fn render_zoom_hud(
     ui: &mut Ui,
     canvas_rect: Rect,

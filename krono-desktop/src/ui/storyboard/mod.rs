@@ -1,3 +1,4 @@
+// 分镜模块入口。（AI 补充的中文注释）
 pub mod board;
 pub mod landing;
 pub mod prompter;

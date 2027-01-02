@@ -1,3 +1,4 @@
+// mm_export 的 vector_pdf 模块的单元测试（从 src 迁移而来，由 #[path] 钩子引入编译）。（AI 补充的中文注释）
 // Auto-moved from mindmap/export/src/vector_pdf.rs (mod tests)
 
 use super::*;

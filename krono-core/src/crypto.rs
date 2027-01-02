@@ -1,3 +1,4 @@
+//! 笔记加密：口令派生密钥的加解密、密文完整性校验与轮换。（AI 补充的中文注释）
 use argon2::{Algorithm, Argon2, Params, Version};
 use base64::{engine::general_purpose::STANDARD as BASE64, Engine as _};
 use chacha20poly1305::{
@@ -7,10 +8,13 @@ use chacha20poly1305::{
 use serde::{Deserialize, Serialize};
 use zeroize::Zeroizing;
 
+/// 常量：ENVELOPE 版本。
 pub const ENVELOPE_VERSION: u8 = 1;
+/// 常量：KDF ID。
 pub const KDF_ID: &str = "argon2id-v19";
 
 #[derive(Clone, Debug, Serialize, Deserialize)]
+/// 结构体：已加密 Envelope。
 pub struct EncryptedEnvelope {
     pub version: u8,
     pub kdf: String,
@@ -42,6 +46,7 @@ pub struct DerivedNoteKey {
 }
 
 impl DerivedNoteKey {
+    /// 派生新建。
     pub fn derive_new(password: &str) -> Result<Self, String> {
         if password.is_empty() {
             return Err("Master password must not be empty".to_string());
@@ -52,6 +57,7 @@ impl DerivedNoteKey {
         Ok(Self { salt, key })
     }
 
+    /// 加密 bytes。
     pub fn encrypt_bytes(&self, plaintext: &[u8]) -> Result<Vec<u8>, String> {
         let mut nonce_bytes = [0u8; 12];
         OsRng.fill_bytes(&mut nonce_bytes);
@@ -70,6 +76,7 @@ impl DerivedNoteKey {
         serde_json::to_vec_pretty(&env).map_err(|e| format!("Envelope encode error: {e}"))
     }
 
+    /// 加密 str。
     pub fn encrypt_str(&self, plaintext: &str) -> Result<String, String> {
         let bytes = self.encrypt_bytes(plaintext.as_bytes())?;
         String::from_utf8(bytes).map_err(|e| format!("UTF-8 error: {e}"))
@@ -119,11 +126,13 @@ pub fn decrypt_note_bytes(
     Ok(Zeroizing::new(plain))
 }
 
+/// 加密笔记 str。
 pub fn encrypt_note_str(plaintext: &str, password: &str) -> Result<String, String> {
     let bytes = encrypt_note_bytes(plaintext.as_bytes(), password)?;
     String::from_utf8(bytes).map_err(|e| format!("UTF-8 error: {e}"))
 }
 
+/// 解密笔记 str。
 pub fn decrypt_note_str(envelope_str: &str, password: &str) -> Result<Zeroizing<String>, String> {
     let mut plain = decrypt_note_bytes(envelope_str.as_bytes(), password)?;
     let raw = std::mem::take(&mut *plain);
@@ -134,6 +143,7 @@ pub fn decrypt_note_str(envelope_str: &str, password: &str) -> Result<Zeroizing<
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
+/// 结构体：密钥 Entry。
 pub struct SecretEntry {
     pub label: String,
     pub value: String,
@@ -141,6 +151,7 @@ pub struct SecretEntry {
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Default)]
+/// 结构体：密钥块。
 pub struct SecretBlock {
     pub title: Option<String>,
     pub entries: Vec<SecretEntry>,

@@ -1,3 +1,4 @@
+//! 预览文本段：行内样式分段。（AI 补充的中文注释）
 use super::types::Span;
 use super::PREVIEW_FIND_CTX;
 use crate::ui::motion::with_alpha;
@@ -10,6 +11,7 @@ use eframe::egui::{Color32, Stroke, TextFormat};
 use egui::text::LayoutJob;
 
 #[allow(clippy::too_many_arguments)]
+/// 构建 spans job。
 pub(super) fn build_spans_job(
     spans: &[Span],
     font_size: f32,
@@ -146,6 +148,7 @@ pub(super) fn build_spans_job(
     (job, hit_active)
 }
 
+/// 拆分双向链接 spans。
 pub(super) fn split_wikilink_spans(raw_spans: Vec<Span>) -> Vec<Span> {
     // Coalesce adjacent text spans emitted by pulldown-cmark (which splits `[` / `]` into
     // separate `Event::Text` items) before resolving `[[Target]]` / `[[Target|Alias]]`.
@@ -280,6 +283,7 @@ pub(super) fn push_text_with_wikilinks(
     }
 }
 
+/// spans plain 文本。
 pub(super) fn spans_plain_text(spans: &[Span]) -> String {
     let mut out = String::new();
     for sp in spans {

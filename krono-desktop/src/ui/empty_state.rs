@@ -1,3 +1,4 @@
+//! 空状态：无内容时的占位界面与背景绘制。（AI 补充的中文注释）
 use crate::config::BgArtScope;
 use crate::i18n::{strings, Lang};
 pub use crate::ui::bg_art::{
@@ -16,6 +17,7 @@ use eframe::egui::{
 };
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
+/// 枚举：Glass Tier。
 pub enum GlassTier {
     Regular,
     Thick,
@@ -71,6 +73,7 @@ fn rounded_rect_perimeter(rect: Rect, rounding: CornerRadius) -> Vec<Pos2> {
     pts
 }
 
+/// 构建 top sheen mesh。
 pub(super) fn build_top_sheen_mesh(rect: Rect, rounding: CornerRadius, top_color: Color32) -> Mesh {
     let mut mesh = Mesh::default();
     if !rect.is_positive() || top_color.a() == 0 {
@@ -179,6 +182,7 @@ fn build_top_specular_glint(
     )
 }
 
+/// sub uv for 矩形。
 pub(super) fn sub_uv_for_rect(screen: Rect, surface: Rect, full_uv: Rect) -> Rect {
     let sw = screen.width().max(1.0);
     let sh = screen.height().max(1.0);
@@ -198,11 +202,13 @@ pub(super) fn sub_uv_for_rect(screen: Rect, surface: Rect, full_uv: Rect) -> Rec
     )
 }
 
+/// 装饰 scrim。
 pub(super) fn chrome_scrim(settings: &crate::config::BgArtSettings, dark: bool) -> Option<f32> {
     (settings.glass_ui && settings.enabled && settings.scope == BgArtScope::Everywhere)
         .then_some(if dark { 0.42 } else { 0.54 })
 }
 
+/// 绘制装饰 glass overlay。
 pub fn paint_chrome_glass_overlay(
     ui: &egui::Ui,
     p: &ThemePalette,
@@ -248,6 +254,7 @@ pub fn paint_chrome_glass_overlay(
     }
 }
 
+/// glass 帧。
 pub fn glass_frame<R>(
     ui: &mut egui::Ui,
     p: &ThemePalette,
@@ -426,6 +433,7 @@ fn ornate_hairline_h(ui: &mut egui::Ui, p: &ThemePalette) {
     ));
 }
 
+/// 结构体：空最近 Entry。
 pub struct EmptyRecentEntry {
     pub title: String,
     pub folder_hint: String,
@@ -433,6 +441,7 @@ pub struct EmptyRecentEntry {
     pub target: NavTarget,
 }
 
+/// 渲染空 state。
 pub fn render_empty_state(
     ui: &mut egui::Ui,
     p: &ThemePalette,

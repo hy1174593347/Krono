@@ -1,3 +1,4 @@
+//! 镜头列表：镜头行的渲染。（AI 补充的中文注释）
 use super::{
     pill, scene_card::media, shot_kind_label, shot_kind_token, StoryboardEditorState,
     StoryboardViewMode, Studio, KINDS,
@@ -44,6 +45,7 @@ fn checklist(items: &[ShotListItem], s: &crate::i18n::Strings) -> String {
         .join("\n")
 }
 
+/// 渲染。
 pub(super) fn render(
     ui: &mut Ui,
     state: &mut StoryboardEditorState,

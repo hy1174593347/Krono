@@ -1,3 +1,4 @@
+//! Markdown 编辑器入口：所见即所得编辑。（AI 补充的中文注释）
 use crate::config::CustomSlashSnippet;
 use crate::i18n::Lang;
 use crate::spellcheck::SpellChecker;
@@ -49,6 +50,7 @@ pub use unicode::finish_unicode_text_shortcuts;
 pub use unicode::handle_unicode_text_shortcuts;
 
 #[derive(Clone, Copy)]
+/// 结构体：分块 Context。
 pub struct ChunkContext {
     pub doc_editor_id: egui::Id,
     pub chunk_char_offset: usize,
@@ -59,6 +61,7 @@ pub struct ChunkContext {
 }
 
 #[allow(clippy::too_many_arguments)]
+/// 渲染 markdown editor 分块。
 pub fn render_markdown_editor_chunk(
     ui: &mut Ui,
     p: &ThemePalette,
@@ -341,6 +344,7 @@ pub enum WysMode {
     HideAll,
 }
 
+/// 构建 editor 布局 job。
 pub fn build_editor_layout_job(
     text: &str,
     wrap_width: f32,

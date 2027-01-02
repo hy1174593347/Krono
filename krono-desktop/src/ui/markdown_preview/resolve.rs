@@ -1,8 +1,10 @@
+//! 预览链接解析：内部链接与资源路径解析。（AI 补充的中文注释）
 use super::types::EmbeddedNoteData;
 use krono_core::collection::CollectionDoc;
 use krono_core::path::vault_file_stem;
 use std::collections::HashMap;
 
+/// 解析 embedded 笔记。
 pub fn resolve_embedded_note<'a>(
     target: &str,
     notes: &'a HashMap<String, EmbeddedNoteData>,
@@ -30,6 +32,7 @@ pub fn resolve_embedded_note<'a>(
     })
 }
 
+/// 解析 embedded 看板。
 pub fn resolve_embedded_board<'a>(
     target: &str,
     boards: &'a HashMap<String, CollectionDoc>,

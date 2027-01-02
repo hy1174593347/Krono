@@ -1,3 +1,4 @@
+//! 画布状态：编辑器的交互状态。（AI 补充的中文注释）
 use crate::ui::markdown_preview::EmbeddedNoteData;
 use crate::ui::viewport_2d::Viewport2D;
 use eframe::egui::{pos2, Pos2, Vec2};
@@ -13,6 +14,7 @@ use std::{
 
 use super::geometry::{node_world_rect, snap};
 
+/// 结构体：画布 Markdown Ctx。
 pub struct CanvasMarkdownCtx<'a> {
     pub today: SimpleDate,
     pub heading_serif: bool,
@@ -24,18 +26,21 @@ pub struct CanvasMarkdownCtx<'a> {
 }
 
 #[derive(Clone, Debug)]
+/// 结构体：Dragging 节点。
 pub struct DraggingNode {
     pub start_world: Pos2,
     pub orig_positions: Vec<(String, Pos2)>,
 }
 
 #[derive(Clone, Debug)]
+/// 结构体：Resizing 节点。
 pub struct ResizingNode {
     pub node_id: String,
     pub start_world: Pos2,
     pub orig_size: Vec2,
 }
 
+/// 结构体：画布 Editor State。
 pub struct CanvasEditorState {
     pub path: Option<String>,
     pub doc: CanvasDoc,
@@ -129,6 +134,7 @@ impl Default for CanvasEditorState {
 }
 
 impl CanvasEditorState {
+    /// 重置 transient。
     pub fn reset_transient(&mut self) {
         self.external_conflict = false;
         self.needs_fit = true;
@@ -173,6 +179,7 @@ impl CanvasEditorState {
             .collect();
     }
 
+    /// 推送撤销。
     pub fn push_undo(&mut self) {
         if self.undo_stack.last().is_some_and(|top| *top == self.doc) {
             return;
@@ -184,6 +191,7 @@ impl CanvasEditorState {
         self.redo_stack.clear();
     }
 
+    /// 撤销。
     pub fn undo(&mut self) -> bool {
         let Some(prev) = self.undo_stack.pop() else {
             return false;
@@ -194,6 +202,7 @@ impl CanvasEditorState {
         true
     }
 
+    /// 重做。
     pub fn redo(&mut self) -> bool {
         let Some(next) = self.redo_stack.pop() else {
             return false;
@@ -204,6 +213,7 @@ impl CanvasEditorState {
         true
     }
 
+    /// select single 节点。
     pub fn select_single_node(&mut self, id: String) {
         self.selected_node_ids.clear();
         self.selected_node_ids.insert(id.clone());
@@ -211,6 +221,7 @@ impl CanvasEditorState {
         self.selected_edge_id = None;
     }
 
+    /// 切换节点选区。
     pub fn toggle_node_selection(&mut self, id: String) {
         if self.selected_node_ids.contains(&id) {
             self.selected_node_ids.remove(&id);
@@ -224,22 +235,26 @@ impl CanvasEditorState {
         self.selected_edge_id = None;
     }
 
+    /// 清空选区。
     pub fn clear_selection(&mut self) {
         self.selected_node_id = None;
         self.selected_node_ids.clear();
         self.selected_edge_id = None;
     }
 
+    /// select single 边。
     pub fn select_single_edge(&mut self, id: String) {
         self.selected_node_ids.clear();
         self.selected_node_id = None;
         self.selected_edge_id = Some(id);
     }
 
+    /// 判断是否节点选中。
     pub fn is_node_selected(&self, id: &str) -> bool {
         self.selected_node_id.as_deref() == Some(id) || self.selected_node_ids.contains(id)
     }
 
+    /// 选中节点 ids vec。
     pub fn selected_node_ids_vec(&self) -> Vec<String> {
         let mut out = Vec::new();
         for n in &self.doc.nodes {
@@ -250,6 +265,7 @@ impl CanvasEditorState {
         out
     }
 
+    /// 对齐选中 left。
     pub fn align_selected_left(&mut self) -> bool {
         let ids: HashSet<String> = self.selected_node_ids_vec().into_iter().collect();
         if ids.len() < 2 {
@@ -283,6 +299,7 @@ impl CanvasEditorState {
         true
     }
 
+    /// 对齐选中 top。
     pub fn align_selected_top(&mut self) -> bool {
         let ids: HashSet<String> = self.selected_node_ids_vec().into_iter().collect();
         if ids.len() < 2 {
@@ -316,10 +333,12 @@ impl CanvasEditorState {
         true
     }
 
+    /// distribute 选中 horizontal。
     pub fn distribute_selected_horizontal(&mut self) -> bool {
         self.distribute_selected(true)
     }
 
+    /// distribute 选中 vertical。
     pub fn distribute_selected_vertical(&mut self) -> bool {
         self.distribute_selected(false)
     }
@@ -426,6 +445,7 @@ impl CanvasEditorState {
         self.marquee_current_world = None;
     }
 
+    /// 去重选中。
     pub fn duplicate_selected(&mut self) -> bool {
         let ids = self.selected_node_ids_vec();
         if ids.is_empty() {
@@ -463,6 +483,7 @@ impl CanvasEditorState {
         true
     }
 
+    /// auto 布局。
     pub fn auto_layout(&mut self) -> bool {
         if self.doc.nodes.is_empty() {
             return false;

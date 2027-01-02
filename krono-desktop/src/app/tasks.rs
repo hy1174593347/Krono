@@ -1,3 +1,4 @@
+//! 应用层任务：任务通知、转换为笔记与到期提醒。（AI 补充的中文注释）
 use super::{today_local, DirtyCaches, KronoApp, LocalCommit};
 use crate::i18n::strings;
 use crate::notifications::send_task_notification;
@@ -17,6 +18,7 @@ use std::time::Instant;
 use eframe::egui;
 
 impl KronoApp {
+    /// quick 添加每日任务。
     pub(super) fn quick_add_daily_task(&mut self, raw_text: &str) {
         let trimmed = raw_text.trim();
         if trimmed.is_empty() {
@@ -81,6 +83,7 @@ impl KronoApp {
         }
     }
 
+    /// 到期 tasks badge 计数。
     pub(super) fn due_tasks_badge_count(&self, today: SimpleDate) -> usize {
         self.vault
             .vault_tasks
@@ -89,6 +92,7 @@ impl KronoApp {
             .count()
     }
 
+    /// 切换库任务。
     pub(super) fn toggle_vault_task(&mut self, path: &str, task_idx: usize) {
         let today = today_local();
         let ref_date = parse_daily_note_path(path).unwrap_or(today);
@@ -137,6 +141,7 @@ impl KronoApp {
         }
     }
 
+    /// carry over 每日 tasks。
     pub(super) fn carry_over_daily_tasks(&mut self) {
         let today = today_local();
         let s = strings(self.config.language);
@@ -203,6 +208,7 @@ impl KronoApp {
         );
     }
 
+    /// 定时任务 notifications。
     pub(super) fn tick_task_notifications(&mut self) {
         if !self.config.task_notifications || self.modals.first_run_open {
             return;
@@ -216,6 +222,7 @@ impl KronoApp {
         }
     }
 
+    /// 转换任务转换到笔记。
     pub(super) fn convert_task_to_note(&mut self, source_path: &str, task_idx: usize) {
         let today = today_local();
         let ref_date = parse_daily_note_path(source_path).unwrap_or(today);
@@ -302,6 +309,7 @@ impl KronoApp {
 }
 
 impl KronoApp {
+    /// 处理任务 action。
     pub(super) fn handle_task_action(&mut self, _ctx: &egui::Context, action: TaskAction) {
         match action {
             TaskAction::SendTaskToBoard {

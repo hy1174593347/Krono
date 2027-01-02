@@ -1,3 +1,4 @@
+//! 预览任务：复选框的渲染与交互。（AI 补充的中文注释）
 use super::types::Span;
 use crate::ui::icons::{draw_icon, Icon};
 use crate::ui::motion::lerp_color;
@@ -7,6 +8,7 @@ use eframe::egui::{pos2, vec2, Color32, CornerRadius, CursorIcon, Rect, Sense, U
 use krono_core::daily::SimpleDate;
 use krono_core::markdown::parse_inline_task_meta;
 
+/// 胶片条任务 meta tokens 转换自 spans。
 pub(super) fn strip_task_meta_tokens_from_spans(spans: &[Span], today: SimpleDate) -> Vec<Span> {
     let mut out = Vec::with_capacity(spans.len());
     for sp in spans {
@@ -53,6 +55,7 @@ pub(super) fn strip_task_meta_tokens_from_spans(spans: &[Span], today: SimpleDat
     out
 }
 
+/// 渲染任务 badge。
 pub(super) fn render_task_badge(
     ui: &mut Ui,
     icon: Option<Icon>,
@@ -85,6 +88,7 @@ pub(super) fn render_task_badge(
     );
 }
 
+/// 任务 pop btn。
 pub(super) fn task_pop_btn(
     ui: &mut Ui,
     p: &ThemePalette,

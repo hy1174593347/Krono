@@ -1,3 +1,4 @@
+// mm_format_xmind 的 crypto 模块的单元测试（原先内联在 src 中，已整体迁移到 tests/ 目录，由 src 里的 #[path] 钩子引入编译）。
 // Auto-moved from mindmap/format-xmind/src/crypto.rs (mod tests)
 
 use super::*;

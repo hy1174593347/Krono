@@ -5,6 +5,7 @@
 //! desynchronise them: MCP would otherwise fall back to walking the disk.
 //!
 //! No `rusqlite` here: this crate stays free of storage dependencies.
+//! 索引数据库结构：SQLite 表结构定义与迁移。（AI 补充的中文注释）
 
 /// Value stored in `meta('schema_rev')`; bump it together with a migration.
 pub const SCHEMA_REV: &str = "3";
@@ -15,6 +16,7 @@ pub const SQLITE_BUSY_TIMEOUT_MS: u64 = 5_000;
 /// Notes table name (also used by MCP to build its stamp query).
 pub const NOTES_TABLE: &str = "notes";
 
+/// 常量：笔记 DDL。
 pub const NOTES_DDL: &str = "CREATE TABLE IF NOT EXISTS notes (
                      path TEXT PRIMARY KEY,
                      title TEXT NOT NULL,
@@ -30,6 +32,7 @@ pub const NOTES_DDL: &str = "CREATE TABLE IF NOT EXISTS notes (
                      encrypted INTEGER NOT NULL DEFAULT 0
                  );";
 
+/// 常量：笔记 FTS DDL。
 pub const NOTES_FTS_DDL: &str = "CREATE VIRTUAL TABLE IF NOT EXISTS notes_fts USING fts5(
                      path UNINDEXED,
                      title,

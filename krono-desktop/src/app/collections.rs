@@ -1,3 +1,4 @@
+//! 应用层集合操作：记录的增删改查与保存。（AI 补充的中文注释）
 use super::{today_local, DirtyCaches, KronoApp, LocalCommit};
 use crate::i18n::{strings, Lang};
 use crate::storage::vault::{
@@ -30,6 +31,7 @@ use std::time::Instant;
 use eframe::egui;
 
 impl KronoApp {
+    /// 处理发送任务转换到看板。
     pub(super) fn handle_send_task_to_board(
         &mut self,
         task_idx: usize,
@@ -170,6 +172,7 @@ impl KronoApp {
         );
     }
 
+    /// 打开集合。
     pub(crate) fn open_collection(&mut self, rel_path: &str) {
         if let Some(prev_path) = self.active_collection.path.clone() {
             self.vault_ui_state
@@ -234,10 +237,12 @@ impl KronoApp {
         }
     }
 
+    /// 保存当前集合。
     pub(super) fn save_current_collection(&mut self) {
         let _ = self.save_current_collection_guarded(false);
     }
 
+    /// 保存当前集合 guarded。
     pub(super) fn save_current_collection_guarded(
         &mut self,
         force_overwrite_shown: bool,
@@ -320,6 +325,7 @@ impl KronoApp {
         }
         Ok(Some((rel_path, blob_sha)))
     }
+    /// 创建 and 打开集合。
     pub(super) fn create_and_open_collection(
         &mut self,
         title: &str,
@@ -354,6 +360,7 @@ impl KronoApp {
         }
     }
 
+    /// 保存集合 external 冲突复制。
     pub(super) fn save_collection_external_conflict_copy(&mut self) {
         let Some(sel) = self.active_collection.path.clone() else {
             return;
@@ -382,6 +389,7 @@ impl KronoApp {
         }
     }
 
+    /// refresh embedded boards。
     pub(super) fn refresh_embedded_boards(&mut self) {
         self.vault.embedded_boards.clear();
         let targets = extract_embedded_boards(&self.note.current_doc.body);
@@ -414,6 +422,7 @@ impl KronoApp {
         }
     }
 
+    /// 创建 linked 看板 for 当前笔记。
     pub(super) fn create_linked_board_for_current_note(&mut self) {
         let Some(note_path) = self.note.selected_path.clone() else {
             return;
@@ -571,6 +580,7 @@ impl KronoApp {
         }
     }
 
+    /// 处理 embedded 看板 action。
     pub(super) fn handle_embedded_board_action(&mut self, act: EmbeddedBoardAction) {
         match act {
             EmbeddedBoardAction::OpenFull(path) => {
@@ -721,6 +731,7 @@ impl KronoApp {
         }
     }
 
+    /// 转换记录转换到笔记。
     pub(super) fn convert_record_to_note(&mut self, record_id: &str) {
         let Some(col_path) = self.active_collection.path.clone() else {
             return;
@@ -837,6 +848,7 @@ impl KronoApp {
         }
     }
 
+    /// 创建 media 复习笔记。
     pub(super) fn create_media_review_note(&mut self, record_id: &str) {
         let Some(col_path) = self.active_collection.path.clone() else {
             return;
@@ -999,6 +1011,7 @@ impl KronoApp {
         }
     }
 
+    /// 轮询 TMDB events。
     pub(super) fn poll_tmdb_events(&mut self) {
         while let Ok(ev) = self.tmdb_rx.try_recv() {
             match ev {
@@ -1085,6 +1098,7 @@ impl KronoApp {
         }
     }
 
+    /// 启动 TMDB 搜索。
     pub(super) fn start_tmdb_search(&mut self, ctx: &eframe::egui::Context, query: String) {
         let Ok(Some(token)) = load_tmdb_token() else {
             self.settings_ui.has_saved_tmdb_token = false;
@@ -1102,6 +1116,7 @@ impl KronoApp {
         );
     }
 
+    /// 启动 TMDB recommendations。
     pub(super) fn start_tmdb_recommendations(&mut self, ctx: &eframe::egui::Context) {
         self.active_collection.tmdb_ui.recs_open = true;
         self.active_collection.tmdb_ui.recs_error = None;
@@ -1176,6 +1191,7 @@ impl KronoApp {
         );
     }
 
+    /// 启动 book 搜索。
     pub(super) fn start_book_search(&mut self, ctx: &eframe::egui::Context, query: String) {
         self.active_collection.tmdb_ui.book_search_busy = true;
         self.active_collection.tmdb_ui.book_search_error = None;
@@ -1187,6 +1203,7 @@ impl KronoApp {
         );
     }
 
+    /// 插入 book media 记录。
     pub(super) fn insert_book_media_record(&mut self, item: BookSearchItem, status_opt: &str) {
         let is_ru = self.config.language == Lang::Ru;
         crate::ui::collection_gallery::ensure_media_type_option(
@@ -1239,6 +1256,7 @@ impl KronoApp {
         );
     }
 
+    /// 启动 TMDB 添加 media。
     pub(super) fn start_tmdb_add_media(
         &mut self,
         ctx: &eframe::egui::Context,
@@ -1337,6 +1355,7 @@ impl KronoApp {
         );
     }
 
+    /// 启动 TMDB similar。
     pub(super) fn start_tmdb_similar(
         &mut self,
         ctx: &eframe::egui::Context,
@@ -1370,6 +1389,7 @@ impl KronoApp {
         );
     }
 
+    /// 启动 TMDB by genres。
     pub(super) fn start_tmdb_by_genres(
         &mut self,
         ctx: &eframe::egui::Context,
@@ -1406,6 +1426,7 @@ impl KronoApp {
         );
     }
 
+    /// 打开侧边栏 module。
     pub(super) fn open_sidebar_module(&mut self, module: crate::ui::SidebarModule) {
         let is_ru = self.config.language == Lang::Ru;
         match module {
@@ -1491,6 +1512,7 @@ impl KronoApp {
 }
 
 impl KronoApp {
+    /// 处理集合 action。
     pub(super) fn handle_collection_action(
         &mut self,
         ctx: &egui::Context,

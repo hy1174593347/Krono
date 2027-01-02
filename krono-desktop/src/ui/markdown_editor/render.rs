@@ -1,3 +1,4 @@
+//! 编辑器渲染：块与行内样式的绘制。（AI 补充的中文注释）
 use super::render_markdown_editor_chunk;
 use crate::config::CustomSlashSnippet;
 use crate::i18n::Lang;
@@ -11,6 +12,7 @@ use krono_core::note::NoteMeta;
 use std::collections::HashSet;
 
 #[derive(Clone, Copy)]
+/// 枚举：Inline Fmt。
 pub(super) enum InlineFmt {
     Heading1,
     Heading2,
@@ -28,6 +30,7 @@ pub(super) enum InlineFmt {
 }
 
 #[derive(Clone, Copy)]
+/// 枚举：Deferred 工具栏 Cmd。
 pub(super) enum DeferredToolbarCmd {
     Fmt(InlineFmt),
     SmartCleanup,
@@ -35,6 +38,7 @@ pub(super) enum DeferredToolbarCmd {
 }
 
 #[allow(clippy::too_many_arguments)]
+/// 渲染 markdown editor。
 pub fn render_markdown_editor(
     ui: &mut Ui,
     p: &ThemePalette,
@@ -67,6 +71,7 @@ pub fn render_markdown_editor(
     )
 }
 
+/// 绘制 wavy underline。
 pub(super) fn draw_wavy_underline(
     painter: &egui::Painter,
     x_start: f32,

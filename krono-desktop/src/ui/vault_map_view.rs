@@ -1,3 +1,4 @@
+//! 库地图视图：笔记关系图的渲染。（AI 补充的中文注释）
 use crate::i18n::{month_name, strings, Lang};
 use crate::storage::index::{CollectionMeta, RawLinkEdge};
 use crate::ui::components::{icon_button, secondary_button, styled_text_input};
@@ -45,6 +46,7 @@ struct CachedVaultMapLayout {
     all_bounds: Option<Rect>,
 }
 
+/// 结构体：库 Map State。
 pub struct VaultMapState {
     pub viewport: Viewport2D,
     pub needs_fit: bool,
@@ -80,6 +82,7 @@ impl Default for VaultMapState {
 }
 
 impl VaultMapState {
+    /// 应用已加载布局。
     pub fn apply_loaded_layout(&mut self, vault_dir: PathBuf, offsets: HashMap<String, [f32; 2]>) {
         self.layout_loaded_for = Some(vault_dir);
         self.folder_offsets = offsets;
@@ -244,6 +247,7 @@ fn vault_map_cache_key(
 }
 
 #[allow(clippy::too_many_arguments)]
+/// 渲染库 map view。
 pub fn render_vault_map_view(
     ctx: &egui::Context,
     ui: &mut Ui,

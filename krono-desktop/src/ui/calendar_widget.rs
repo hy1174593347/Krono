@@ -1,3 +1,4 @@
+// 日历控件：日期选择与月视图。（AI 补充的中文注释）
 use crate::i18n::{month_name, strings, Lang};
 use crate::ui::components::icon_button;
 use crate::ui::icons::{draw_icon, Icon};

@@ -1,3 +1,4 @@
+// 主题、调色板与字体：主题预设、内嵌字体与样式安装。（AI 补充的中文注释）
 use crate::config::{AccentPreset, SurfaceStyle, ThemePreset};
 use crate::ui::motion::{lerp_color, lerp_f32};
 use eframe::egui::{

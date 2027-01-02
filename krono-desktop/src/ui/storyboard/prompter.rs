@@ -1,3 +1,4 @@
+//! 提词器：台词的滚动显示。（AI 补充的中文注释）
 use super::{wpm_stepper, StoryboardEditorState};
 use crate::i18n::Strings;
 use crate::ui::components::icon_button;
@@ -8,6 +9,7 @@ use eframe::egui::{self, pos2, vec2, Align, Layout, Rect, RichText, Stroke, Ui};
 use krono_core::storyboard::{format_duration_mmss, total_duration_sec};
 use std::time::Instant;
 
+/// 渲染提词器。
 pub(super) fn render_prompter(
     ui: &mut Ui,
     p: &ThemePalette,

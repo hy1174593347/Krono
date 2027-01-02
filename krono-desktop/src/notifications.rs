@@ -1,3 +1,4 @@
+// 系统通知相关逻辑。（AI 补充的中文注释）
 use crate::i18n::Lang;
 use crate::storage::index::VaultTaskRow;
 use krono_core::daily::SimpleDate;

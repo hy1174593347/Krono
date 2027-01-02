@@ -1,3 +1,4 @@
+// 英语学习练习相关逻辑。（AI 补充的中文注释）
 use super::practice_typing::{render_all_done, render_queue_filter, render_segmented};
 use super::state::{EnglishHubState, EnglishTab, PracticeDirection, PracticeFilter, PracticeMode};
 use crate::i18n::{strings, Lang};

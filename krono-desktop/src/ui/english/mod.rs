@@ -1,10 +1,17 @@
+//! 英语学习入口：学习中心的组合。（AI 补充的中文注释）
+/// 模块：lessons。
 pub mod lessons;
 mod lessons_preview;
+/// 模块：词包。
 pub mod packs;
+/// 模块：词包 data。
 pub mod packs_data;
+/// 模块：练习。
 pub mod practice;
 mod practice_typing;
+/// 模块：state。
 pub mod state;
+/// 模块：词汇。
 pub mod vocab;
 mod vocab_import;
 
@@ -25,6 +32,7 @@ use krono_core::english::{due_entries, reviews_done_today, today_epoch_day, Word
 use krono_core::note::NoteMeta;
 use std::path::Path;
 
+/// 结构体：English Hub Ctx。
 pub struct EnglishHubCtx<'a> {
     pub lang: Lang,
     pub layout: LayoutClass,
@@ -35,6 +43,7 @@ pub struct EnglishHubCtx<'a> {
     pub canvas_md_ctx: &'a CanvasMarkdownCtx<'a>,
 }
 
+/// 渲染 english hub。
 pub fn render_english_hub(
     ctx: &egui::Context,
     ui: &mut Ui,

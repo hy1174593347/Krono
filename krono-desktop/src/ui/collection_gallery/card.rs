@@ -1,3 +1,4 @@
+//! 画廊卡片：记录卡片的渲染。（AI 补充的中文注释）
 use super::gallery::{GalleryCardContextAction, GalleryCardCtxConfig, GalleryCardMeta};
 use super::media::{token_pill_colors, truncate_chars};
 use crate::i18n::{strings, Lang};
@@ -13,6 +14,7 @@ use eframe::egui::{
 use krono_core::collection::RecordItem;
 
 #[allow(clippy::too_many_arguments)]
+/// 渲染画廊卡片。
 pub(super) fn render_gallery_card(
     ctx: &egui::Context,
     ui: &mut Ui,
@@ -216,6 +218,7 @@ pub(super) fn render_gallery_card(
     clicked_card
 }
 
+/// 绘制 poster placeholder。
 pub(super) fn paint_poster_placeholder(
     painter: &egui::Painter,
     rect: Rect,
@@ -257,6 +260,7 @@ pub(super) fn paint_poster_placeholder(
     }
 }
 
+/// 绘制 dark pill badge。
 pub(super) fn paint_dark_pill_badge(
     painter: &egui::Painter,
     anchor_pos: Pos2,
@@ -286,6 +290,7 @@ pub(super) fn paint_dark_pill_badge(
     painter.galley(rect.min + pad, galley, fg);
 }
 
+/// 绘制 rating pill badge。
 pub(super) fn paint_rating_pill_badge(painter: &egui::Painter, top_right: Pos2, score_text: &str) {
     let fg = Color32::from_rgb(251, 191, 36);
     let galley = painter.layout_no_wrap(score_text.to_string(), font_semibold(11.5), fg);
@@ -322,6 +327,7 @@ pub(super) fn paint_rating_pill_badge(painter: &egui::Painter, top_right: Pos2, 
 }
 
 #[allow(clippy::too_many_arguments)]
+/// attach 卡片 context 菜单。
 pub(super) fn attach_card_context_menu(
     resp: &egui::Response,
     p: &ThemePalette,
@@ -400,6 +406,7 @@ pub(super) fn attach_card_context_menu(
     });
 }
 
+/// aspect fill uv。
 pub(super) fn aspect_fill_uv(tex_size: [usize; 2], target: egui::Vec2) -> Rect {
     let tw = tex_size[0].max(1) as f32;
     let th = tex_size[1].max(1) as f32;

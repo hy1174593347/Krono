@@ -1,3 +1,4 @@
+//! 设置-存储：库位置与缓存管理。（AI 补充的中文注释）
 use super::widgets::{section_intro, setting_row, settings_card, settings_group_heading};
 use super::SettingsCtx;
 use crate::i18n::strings;
@@ -28,6 +29,7 @@ fn ru_plural(n: usize, one: &'static str, few: &'static str, many: &'static str)
     }
 }
 
+/// 渲染 storage 标签页。
 pub(super) fn render_storage_tab(ui: &mut Ui, p: &ThemePalette, sctx: &mut SettingsCtx<'_>) {
     let cfg = &mut *sctx.cfg;
     let vault_draft = &mut *sctx.vault_draft;

@@ -1,9 +1,11 @@
+//! 编辑器布局：文本排版与换行计算。（AI 补充的中文注释）
 use crate::ui::motion::with_alpha;
 use crate::ui::theme::{font_bold, font_medium, ThemePalette};
 use eframe::egui;
 use eframe::egui::{pos2, Color32, FontId, Rect, TextFormat};
 use egui::text::LayoutJob;
 
+/// fast 文本哈希。
 pub(super) fn fast_text_hash(s: &str) -> u64 {
     use std::hash::{Hash, Hasher};
     let mut h = std::collections::hash_map::DefaultHasher::new();
@@ -11,6 +13,7 @@ pub(super) fn fast_text_hash(s: &str) -> u64 {
     h.finish()
 }
 
+/// editor 调色板哈希。
 pub(super) fn editor_palette_hash(p: &ThemePalette) -> u64 {
     use std::hash::{Hash, Hasher};
     let mut h = std::collections::hash_map::DefaultHasher::new();
@@ -25,6 +28,7 @@ pub(super) fn editor_palette_hash(p: &ThemePalette) -> u64 {
     h.finish()
 }
 
+/// 单词 galley rects。
 pub(super) fn word_galley_rects(
     galley: &egui::Galley,
     galley_pos: egui::Pos2,
@@ -49,6 +53,7 @@ pub(super) fn word_galley_rects(
     Vec::new()
 }
 
+/// 检测标题。
 pub(super) fn detect_heading(line: &str, base_size: f32) -> Option<(usize, f32, u8)> {
     let hashes = line.bytes().take_while(|&b| b == b'#').count();
     if !(1..=3).contains(&hashes) {
@@ -66,6 +71,7 @@ pub(super) fn detect_heading(line: &str, base_size: f32) -> Option<(usize, f32, 
     }
 }
 
+/// 检测任务行。
 pub(super) fn detect_task_line(line: &str) -> Option<(&str, &str, bool)> {
     let trimmed = line.trim_start();
     let indent = line.len() - trimmed.len();
@@ -169,6 +175,7 @@ pub(super) fn wys_syntax_only_line(line: &str) -> bool {
     false
 }
 
+/// 检测 bullet 行。
 pub(super) fn detect_bullet_line(line: &str) -> Option<(&str, &str)> {
     let trimmed = line.trim_start();
     let indent = line.len() - trimmed.len();

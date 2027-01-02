@@ -1,3 +1,4 @@
+//! 侧边栏文件夹：文件夹节点的渲染。（AI 补充的中文注释）
 use super::tree::{is_folder_move_allowed, FolderDragState, FolderRowGeom, ItemDragState};
 use crate::i18n::{strings, Lang};
 use crate::ui::components::{context_menu_row, hairline_h};
@@ -47,6 +48,7 @@ fn emit_start_create_subfolder(
 }
 
 #[allow(clippy::too_many_arguments)]
+/// 渲染 flat 文件夹 row。
 pub(super) fn render_flat_folder_row(
     ui: &mut Ui,
     p: &ThemePalette,

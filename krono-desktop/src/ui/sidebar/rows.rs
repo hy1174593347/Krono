@@ -1,3 +1,4 @@
+//! 侧边栏行：单行的渲染。（AI 补充的中文注释）
 use super::tree::{FolderDragState, ItemDragState, TreeEntry};
 use crate::i18n::{format_relative_time, strings, Lang};
 use crate::ui::components::{context_menu_row, hairline_h, sidebar_row};
@@ -10,6 +11,7 @@ use eframe::egui::{pos2, vec2, Color32, CornerRadius, CursorIcon, Rect, Sense, S
 use krono_core::path::VaultFileKind;
 
 #[allow(clippy::too_many_arguments)]
+/// 渲染 entry row with 菜单。
 pub(super) fn render_entry_row_with_menu(
     ui: &mut Ui,
     p: &ThemePalette,
@@ -38,6 +40,7 @@ pub(super) fn render_entry_row_with_menu(
 }
 
 #[allow(clippy::too_many_arguments)]
+/// 渲染 entry row with 菜单 kb。
 pub(super) fn render_entry_row_with_menu_kb(
     ui: &mut Ui,
     p: &ThemePalette,
@@ -203,6 +206,7 @@ pub(super) fn render_entry_row_with_menu_kb(
     });
 }
 
+/// touch entry row。
 pub(super) fn touch_entry_row(
     ui: &mut Ui,
     p: &ThemePalette,

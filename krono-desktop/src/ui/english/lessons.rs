@@ -1,3 +1,4 @@
+//! 英语课程：课程列表与学习界面。（AI 补充的中文注释）
 use super::lessons_preview::{clean_markdown_preview, format_epoch_ymd};
 use super::state::{EnglishHubState, LessonsSort};
 use crate::i18n::{strings, Lang};
@@ -13,6 +14,7 @@ use eframe::egui::{
 use krono_core::note::NoteMeta;
 use std::collections::HashSet;
 
+/// 渲染 lessons。
 pub(super) fn render_lessons(
     ui: &mut Ui,
     p: &ThemePalette,

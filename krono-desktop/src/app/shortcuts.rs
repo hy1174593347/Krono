@@ -1,3 +1,4 @@
+//! 快捷键处理：把按键事件映射为应用动作。（AI 补充的中文注释）
 use super::KronoApp;
 use crate::keybindings::{self, KeyCode, KeyCombo, KeybindingsConfig, ShortcutAction};
 use crate::ui::ViewMode;
@@ -93,6 +94,7 @@ fn note_eligible(main_note: bool, right_active: bool, right_note: bool) -> bool 
 }
 
 impl KronoApp {
+    /// 判断是否任意对话框打开。
     pub(crate) fn is_any_modal_open(&self) -> bool {
         self.cmd_palette.open || self.has_blocking_modal()
     }
@@ -117,6 +119,7 @@ impl KronoApp {
             || self.nav.ctrl_tab.is_some()
     }
 
+    /// 处理快捷键。
     pub(super) fn handle_shortcuts(&mut self, ctx: &egui::Context) {
         if self.view_mode == ViewMode::Settings && self.settings_ui.recording_shortcut.is_some() {
             return;

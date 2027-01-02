@@ -1,3 +1,4 @@
+// krono_desktop 的 sync__github 模块的单元测试（原先内联在 src 中，已整体迁移到 tests/ 目录，由 src 里的 #[path] 钩子引入编译）。
 // Auto-moved from krono-desktop/src/sync/github.rs (mod repo_prefix_tests)
 
 use super::{join_repo_path, strip_remote_tree, strip_repo_prefix, RemoteTree};

@@ -1,3 +1,4 @@
+//! 结构对话框：字段与列的编辑。（AI 补充的中文注释）
 use crate::i18n::{column_type_label, strings, Lang};
 use crate::ui::components::{
     focus_on_modal_open, hairline_h, icon_button, primary_button, reset_focus_gate,
@@ -17,6 +18,7 @@ use super::CollectionEditorState;
 
 use crate::ui::CollectionAction;
 
+/// 渲染 column 结构对话框。
 pub(super) fn render_column_schema_modal(
     ctx: &egui::Context,
     p: &ThemePalette,
@@ -256,6 +258,7 @@ pub(super) fn render_column_schema_modal(
     }
 }
 
+/// 渲染添加字段对话框。
 pub(super) fn render_add_field_modal(
     ctx: &egui::Context,
     p: &ThemePalette,

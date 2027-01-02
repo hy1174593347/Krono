@@ -1,3 +1,4 @@
+// 应用自动更新：检查新版本并提示安装。（AI 补充的中文注释）
 use super::tmdb::{network_error_message, transport_error_message};
 use crate::config::open_in_file_manager;
 use crate::i18n::Lang;

@@ -4,6 +4,7 @@
 //! which documents were visited, most recent first. The switcher snapshot is always the MRU
 //! order merged with every open tab, so restored-session tabs cannot be missing from it.
 
+//! 最近使用（MRU）：记录并排序最近打开的笔记。（AI 补充的中文注释）
 use crate::ui::NavTarget;
 use krono_core::path::VaultFileKind;
 use std::time::Instant;
@@ -32,6 +33,7 @@ pub(crate) fn merged_order(mru: &[NavTarget], open: &[NavTarget]) -> Vec<NavTarg
 }
 
 #[derive(Clone, Default)]
+/// 结构体：标签页最近使用。
 pub(crate) struct TabMru {
     stack: Vec<NavTarget>,
 }
@@ -49,10 +51,12 @@ impl TabMru {
         }
     }
 
+    /// retain。
     pub(crate) fn retain(&mut self, keep: impl Fn(&NavTarget) -> bool) {
         self.stack.retain(|t| keep(t));
     }
 
+    /// remap。
     pub(crate) fn remap(&mut self, mut f: impl FnMut(&mut NavTarget)) {
         for item in &mut self.stack {
             f(item);
@@ -82,6 +86,7 @@ impl TabMru {
 }
 
 #[derive(Clone)]
+/// 结构体：标签页切换 Entry。
 pub(crate) struct TabSwitchEntry {
     pub target: NavTarget,
     pub title: String,
@@ -89,6 +94,7 @@ pub(crate) struct TabSwitchEntry {
 }
 
 #[derive(Clone)]
+/// 结构体：Ctrl 标签页 State。
 pub(crate) struct CtrlTabState {
     /// Document that was active when the switcher opened; `Esc` returns to it.
     pub original: Option<NavTarget>,

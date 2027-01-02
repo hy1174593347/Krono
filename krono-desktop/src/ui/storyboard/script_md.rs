@@ -1,3 +1,4 @@
+//! 剧本 Markdown：剧本的解析与编辑。（AI 补充的中文注释）
 use super::{
     format_scenes_count, link_actions, pill, StoryboardAction, StoryboardEditorState, Studio,
 };
@@ -20,6 +21,7 @@ fn apply_draft(state: &mut StoryboardEditorState) -> bool {
     true
 }
 
+/// 渲染。
 pub(super) fn render(
     ui: &mut Ui,
     state: &mut StoryboardEditorState,

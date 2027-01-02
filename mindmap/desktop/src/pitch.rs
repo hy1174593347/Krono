@@ -1,3 +1,4 @@
+// 音高曲线：录音音高可视化。（AI 补充的中文注释）
 use super::{App, egui, json};
 use crate::i18n::tr;
 use crate::pitch_slide;

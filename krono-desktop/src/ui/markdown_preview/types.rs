@@ -1,7 +1,9 @@
+//! 预览类型：渲染相关的类型定义。（AI 补充的中文注释）
 use crate::ui::embedded_board::EmbeddedBoardAction;
 use pulldown_cmark::Alignment;
 
 #[derive(Clone, Debug)]
+/// 枚举：预览 Action。
 pub enum PreviewAction {
     NavigateWikilink(String),
     ToggleTask(usize),
@@ -17,6 +19,7 @@ pub enum PreviewAction {
 }
 
 #[derive(Clone)]
+/// 枚举：文本段。
 pub(super) enum Span {
     Text {
         text: String,
@@ -34,6 +37,7 @@ pub(super) enum Span {
 }
 
 #[derive(Debug)]
+/// 枚举：块。
 pub(super) enum Block {
     Heading {
         level: u8,
@@ -71,6 +75,7 @@ pub(super) enum Block {
 }
 
 #[derive(Clone, Debug)]
+/// 结构体：Embedded 笔记 Data。
 pub struct EmbeddedNoteData {
     pub path: String,
     pub title: String,
@@ -92,6 +97,7 @@ impl std::fmt::Debug for Span {
 }
 
 #[derive(Clone, Debug)]
+/// 结构体：预览查找 Ctx。
 pub(super) struct PreviewFindCtx {
     pub(super) query: String,
     pub(super) active_idx: usize,
@@ -100,6 +106,7 @@ pub(super) struct PreviewFindCtx {
     pub(super) scrolled: bool,
 }
 
+/// 哈希 str。
 pub fn hash_str(s: &str) -> u64 {
     let mut h: u64 = 14695981039346656037;
     for b in s.as_bytes() {

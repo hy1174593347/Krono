@@ -1,3 +1,4 @@
+//! 封面缓存：笔记封面图的磁盘缓存管理。（AI 补充的中文注释）
 use eframe::egui::{self, ColorImage, TextureHandle, TextureId, TextureOptions};
 use std::collections::{HashMap, HashSet};
 use std::fs;
@@ -17,6 +18,7 @@ const WORKER_COUNT: usize = 2;
 static COVER_TMP_SEQ: AtomicU64 = AtomicU64::new(0);
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
+/// 枚举：封面 Lookup。
 pub enum CoverLookup {
     Empty,
     Loading,
@@ -43,6 +45,7 @@ struct CoverResult {
     image: Result<ColorImage, String>,
 }
 
+/// 结构体：封面缓存。
 pub struct CoverCache {
     vault_dir: PathBuf,
     textures: HashMap<String, (TextureHandle, u64)>,
@@ -54,6 +57,7 @@ pub struct CoverCache {
 }
 
 impl CoverCache {
+    /// 新建。
     pub fn new(vault_dir: PathBuf) -> Self {
         let (job_tx, job_rx) = mpsc::channel::<CoverJob>();
         let (res_tx, res_rx) = mpsc::channel::<CoverResult>();
@@ -83,6 +87,7 @@ impl CoverCache {
         self.tick
     }
 
+    /// 设置库目录。
     pub fn set_vault_dir(&mut self, vault_dir: PathBuf) {
         if self.vault_dir != vault_dir {
             self.vault_dir = vault_dir;
@@ -92,6 +97,7 @@ impl CoverCache {
         }
     }
 
+    /// 轮询。
     pub fn poll(&mut self, ctx: &egui::Context) {
         while let Ok(res) = self.res_rx.try_recv() {
             if res.vault_dir != self.vault_dir {
@@ -124,6 +130,7 @@ impl CoverCache {
         }
     }
 
+    /// get or 请求。
     pub fn get_or_request(&mut self, ctx: &egui::Context, raw_poster: &str) -> CoverLookup {
         let trimmed = raw_poster.trim();
         if trimmed.is_empty() {
@@ -268,6 +275,7 @@ fn resolve_poster_source(raw: &str) -> Option<ResolvedSource> {
     Some(ResolvedSource::VaultRelative(trimmed.to_string()))
 }
 
+/// 解析 TMDB poster w342。
 pub fn resolve_tmdb_poster_w342(path: &str) -> String {
     crate::sync::tmdb::poster_w342_url(path)
 }
@@ -307,6 +315,7 @@ fn prune_disk_cache(cache_dir: &Path, max_files: usize, max_bytes: u64) {
     }
 }
 
+/// 缓存文件路径。
 pub fn cache_file_path(vault_dir: &Path, key: &str) -> PathBuf {
     vault_dir
         .join(".krono")

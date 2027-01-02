@@ -1,3 +1,4 @@
+// 通用对话框：确认框、输入框等。（AI 补充的中文注释）
 use crate::i18n::{strings, Lang};
 use crate::storage::vault::CustomTemplateInfo;
 use crate::ui::components::{

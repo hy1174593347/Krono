@@ -1,3 +1,4 @@
+//! 应用层分镜操作：场景与镜头的编辑命令。（AI 补充的中文注释）
 use super::{split::SplitContent, DirtyCaches, KronoApp, LocalCommit};
 use crate::i18n::{strings, Lang};
 use crate::storage::vault::{
@@ -198,6 +199,7 @@ impl KronoApp {
         result
     }
 
+    /// 同步 linked 分镜转换自笔记。
     pub(super) fn sync_linked_storyboard_from_note(
         &mut self,
         path: &str,
@@ -375,6 +377,7 @@ impl KronoApp {
         }
     }
 
+    /// 打开分镜。
     pub(crate) fn open_storyboard(&mut self, rel_path: &str) {
         if self.active_storyboard.path.as_deref() == Some(rel_path) {
             self.focus_storyboard(rel_path);
@@ -412,10 +415,12 @@ impl KronoApp {
         self.record_nav(NavTarget::Storyboard(rel_path.to_string()));
     }
 
+    /// 保存当前分镜。
     pub(super) fn save_current_storyboard(&mut self) {
         let _ = self.save_current_storyboard_guarded(false);
     }
 
+    /// 保存当前分镜 guarded。
     pub(super) fn save_current_storyboard_guarded(
         &mut self,
         force_overwrite_shown: bool,
@@ -502,6 +507,7 @@ impl KronoApp {
         }
         Ok(())
     }
+    /// 创建新建分镜。
     pub(super) fn create_new_storyboard(&mut self) {
         self.create_from_template(StoryboardTemplate::Blank);
     }
@@ -550,6 +556,7 @@ impl KronoApp {
         }
     }
 
+    /// 去重分镜。
     pub(super) fn duplicate_storyboard(&mut self, rel_path: &str) {
         let _ = self.flush_unsaved_documents();
         match read_storyboard(&self.config.vault_dir, rel_path) {
@@ -595,6 +602,7 @@ impl KronoApp {
         }
     }
 
+    /// 删除分镜。
     pub(super) fn delete_storyboard(&mut self, rel_path: &str) {
         let _ = self.flush_unsaved_documents();
         let _write_guard = self.watcher.scoped_write();
@@ -617,6 +625,7 @@ impl KronoApp {
         }
     }
 
+    /// 导出活动分镜转换到 markdown。
     pub(super) fn export_active_storyboard_to_markdown(&mut self) {
         if self.active_storyboard.dirty {
             self.save_current_storyboard();
@@ -663,6 +672,7 @@ impl KronoApp {
         }
     }
 
+    /// 处理分镜 action。
     pub(super) fn handle_storyboard_action(&mut self, action: StoryboardAction) {
         match action {
             StoryboardAction::OpenStoryboard(path) => self.open_storyboard(&path),
@@ -713,6 +723,7 @@ impl KronoApp {
         }
     }
 
+    /// 确保分镜 library summaries。
     pub(super) fn ensure_storyboard_library_summaries(&mut self) {
         let active_paths: HashSet<&str> = self
             .vault

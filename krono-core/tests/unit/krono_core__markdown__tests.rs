@@ -1,3 +1,4 @@
+// krono_core 的 markdown 模块的单元测试（原先内联在 src 中，已整体迁移到 tests/ 目录，由 src 里的 #[path] 钩子引入编译）。
 // Auto-moved from krono-core/src/markdown.rs (mod tests)
 
 use super::*;

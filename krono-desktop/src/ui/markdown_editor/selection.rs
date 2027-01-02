@@ -1,7 +1,9 @@
+//! 编辑器选区操作：选区计算与绘制。（AI 补充的中文注释）
 use crate::ui::markdown_assist::char_to_byte;
 use eframe::egui;
 use eframe::egui::Ui;
 
+/// 替换字符文本段 in 正文。
 pub(super) fn replace_char_span_in_body(
     ui: &Ui,
     editor_id: egui::Id,
@@ -26,6 +28,7 @@ pub(super) fn replace_char_span_in_body(
     }
 }
 
+/// raw state 选区范围。
 pub(super) fn raw_state_selection_range(
     ui: &Ui,
     editor_id: egui::Id,
@@ -48,6 +51,7 @@ pub(super) fn raw_state_selection_range(
         .unwrap_or((total, total))
 }
 
+/// 当前选区字符范围。
 pub(super) fn current_selection_char_range(
     ui: &Ui,
     editor_id: egui::Id,
@@ -70,6 +74,7 @@ pub(super) fn current_selection_char_range(
     (a, b)
 }
 
+/// 替换 editor 选区。
 pub(super) fn replace_editor_selection(
     ui: &Ui,
     editor_id: egui::Id,
@@ -91,6 +96,7 @@ pub(super) fn replace_editor_selection(
     ui.memory_mut(|m| m.request_focus(editor_id));
 }
 
+/// 插入 standalone 块。
 pub(super) fn insert_standalone_block(
     body: &mut String,
     sb: usize,

@@ -1,3 +1,4 @@
+//! 侧边栏页面：页面列表。（AI 补充的中文注释）
 use super::folder::render_flat_folder_row;
 use super::rows::{render_entry_row_with_menu, render_entry_row_with_menu_kb};
 use super::tree::{
@@ -23,6 +24,7 @@ use std::collections::HashSet;
 use std::sync::Arc;
 
 #[allow(clippy::too_many_arguments)]
+/// 渲染 pages and 标签树 inner。
 pub(super) fn render_pages_and_tags_tree_inner(
     ui: &mut Ui,
     p: &ThemePalette,
@@ -73,6 +75,7 @@ pub(super) fn render_pages_and_tags_tree_inner(
 }
 
 #[allow(clippy::too_many_arguments)]
+/// 渲染 pages 树 virtualized。
 pub(super) fn render_pages_tree_virtualized(
     ui: &mut Ui,
     p: &ThemePalette,

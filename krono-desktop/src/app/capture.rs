@@ -1,3 +1,4 @@
+// 快速捕获相关逻辑。（AI 补充的中文注释）
 use super::{today_local, DirtyCaches, KronoApp, LocalCommit};
 use crate::config::write_file_atomic;
 use crate::i18n::{strings, Lang};

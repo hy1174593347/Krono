@@ -1,3 +1,4 @@
+//! 侧边栏外壳：容器与交互。（AI 补充的中文注释）
 use super::contents::render_sidebar_contents;
 use super::{SIDEBAR_MAX_W, SIDEBAR_MIN_W};
 use crate::i18n::Lang;
@@ -15,6 +16,7 @@ use krono_core::note::NoteMeta;
 use std::collections::HashSet;
 
 #[allow(clippy::too_many_arguments)]
+/// 渲染侧边栏。
 pub fn render_sidebar(
     root_ui: &mut egui::Ui,
     p: &ThemePalette,
@@ -121,6 +123,7 @@ pub fn render_sidebar(
 }
 
 #[allow(clippy::too_many_arguments)]
+/// 渲染侧边栏 drawer。
 pub fn render_sidebar_drawer(
     ctx: &egui::Context,
     p: &ThemePalette,

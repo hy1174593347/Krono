@@ -1,3 +1,4 @@
+//! 看板视图：列与卡片的渲染。（AI 补充的中文注释）
 use crate::i18n::{status_label, strings, Lang, Strings};
 use crate::ui::board_dnd::{muted_icon_btn, paint_dnd_slot, BoardDndState, ColumnGeometry};
 use crate::ui::components::{
@@ -24,6 +25,7 @@ use krono_core::{
 use std::collections::HashMap;
 
 #[allow(clippy::too_many_arguments)]
+/// 渲染看板 view。
 pub fn render_board_view(
     ui: &mut Ui,
     p: &ThemePalette,

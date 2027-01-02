@@ -1,3 +1,4 @@
+// 外观设置相关逻辑。（AI 补充的中文注释）
 use super::widgets::{section_intro, setting_row, settings_card, settings_group_heading};
 use crate::config::{AccentPreset, AppConfig, BgArtFit, BgArtPreset, BgArtScope, ThemePreset};
 use crate::i18n::{strings, Lang};

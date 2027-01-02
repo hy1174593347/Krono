@@ -1,3 +1,4 @@
+//! 批量编辑对话框：查找替换与标签重命名界面。（AI 补充的中文注释）
 use crate::i18n::{strings, Lang};
 use crate::ui::components::{focus_on_modal_open, hairline_h, primary_button, secondary_button};
 use crate::ui::icons::{draw_icon, Icon};
@@ -9,6 +10,7 @@ use krono_core::bulk_edit::FileReplacePreview;
 use std::collections::HashSet;
 
 #[derive(Clone, Debug, Default)]
+/// 结构体：Global 替换 State。
 pub struct GlobalReplaceState {
     pub open: bool,
     pub find: String,
@@ -20,6 +22,7 @@ pub struct GlobalReplaceState {
 }
 
 #[derive(Clone, Debug, Default)]
+/// 结构体：标签 Rename State。
 pub struct TagRenameState {
     pub open: bool,
     pub old_tag: String,
@@ -30,6 +33,7 @@ pub struct TagRenameState {
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
+/// 枚举：批量对话框 Outcome。
 pub enum BulkModalOutcome {
     None,
     Rescan,
@@ -83,6 +87,7 @@ fn bulk_modal_shell(
         });
 }
 
+/// 渲染 global 替换对话框。
 pub fn render_global_replace_modal(
     ctx: &egui::Context,
     p: &ThemePalette,
@@ -234,6 +239,7 @@ pub fn render_global_replace_modal(
     outcome
 }
 
+/// 渲染标签 rename 对话框。
 pub fn render_tag_rename_modal(
     ctx: &egui::Context,
     p: &ThemePalette,

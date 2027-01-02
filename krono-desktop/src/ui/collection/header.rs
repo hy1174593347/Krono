@@ -1,3 +1,4 @@
+//! 集合头部：标题与操作栏。（AI 补充的中文注释）
 use crate::i18n::{strings, Lang};
 use crate::ui::collection_gallery::{
     collect_normalized_genres, has_media_columns, pick_random_watchlist_record,
@@ -24,6 +25,7 @@ use std::time::{SystemTime, UNIX_EPOCH};
 use super::{CollectionEditorState, CollectionSort, CollectionSortDir};
 
 #[allow(clippy::too_many_arguments)]
+/// 渲染集合头部。
 pub(super) fn render_collection_header(
     ui: &mut Ui,
     p: &ThemePalette,
@@ -553,6 +555,7 @@ pub(super) fn render_collection_header(
 }
 
 #[allow(clippy::too_many_arguments)]
+/// 渲染 media 集合头部。
 pub(super) fn render_media_collection_header(
     ui: &mut Ui,
     p: &ThemePalette,

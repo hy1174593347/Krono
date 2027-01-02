@@ -1,3 +1,4 @@
+// renderchunk相关逻辑。（AI 补充的中文注释）
 use super::caret::paint_smooth_caret;
 use super::doc_selection::{doc_selection, set_doc_selection, DocSelection, SegHit};
 use super::layout::{editor_palette_hash, fast_text_hash, word_galley_rects, wys_block_prefix_len};

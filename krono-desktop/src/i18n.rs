@@ -1,3 +1,4 @@
+// 国际化相关逻辑。（AI 补充的中文注释）
 use serde::{Deserialize, Serialize};
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]

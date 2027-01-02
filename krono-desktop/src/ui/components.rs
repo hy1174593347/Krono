@@ -1,3 +1,4 @@
+//! 通用组件：按钮、输入框等可复用控件。（AI 补充的中文注释）
 use crate::i18n::{status_label, strings, Lang};
 use crate::ui::icons::{draw_icon, draw_sync_icon, Icon};
 use crate::ui::motion::{
@@ -12,22 +13,26 @@ use krono_core::note::NoteStatus;
 use std::{hash::Hash, time::Instant};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
+/// 枚举：提示类别。
 pub enum ToastKind {
     Info,
     Success,
     Error,
 }
 
+/// 常量：最大可见 TOASTS。
 pub const MAX_VISIBLE_TOASTS: usize = 3;
 const MAX_TOAST_MESSAGE_CHARS: usize = 240;
 const TOAST_FRAME_WIDTH: f32 = 26.0; // Two 12-point margins plus the frame stroke.
 
 #[cfg(test)]
+/// enqueue 提示。
 pub fn enqueue_toast(toasts: &mut Vec<Toast>, toast: Toast) {
     Toast::enqueue(toasts, toast);
 }
 
 #[derive(Clone, Debug)]
+/// 结构体：提示。
 pub struct Toast {
     pub message: String,
     pub details: Option<String>,
@@ -40,6 +45,7 @@ pub struct Toast {
 }
 
 impl Toast {
+    /// 新建。
     pub fn new(message: impl Into<String>, kind: ToastKind) -> Self {
         Self {
             message: message.into(),
@@ -53,16 +59,19 @@ impl Toast {
         }
     }
 
+    /// with details。
     pub fn with_details(mut self, details: impl Into<String>) -> Self {
         self.details = Some(details.into());
         self
     }
 
+    /// with 去重按键。
     pub fn with_dedup_key(mut self, key: impl Into<String>) -> Self {
         self.dedup_key = Some(key.into());
         self
     }
 
+    /// enqueue。
     pub fn enqueue(toasts: &mut Vec<Toast>, mut toast: Toast) {
         toast.normalize_message();
         toasts.retain(|t| t.remaining_secs() > 0.0);
@@ -118,12 +127,14 @@ fn trim_toast_stack(toasts: &mut Vec<Toast>, limit: usize) {
     }
 }
 
+/// 计算提示 widths。
 pub(crate) fn compute_toast_widths(viewport_w: f32) -> (f32, f32) {
     let outer_w = (viewport_w - 32.0).clamp(0.0, 380.0);
     let text_w = (outer_w - TOAST_FRAME_WIDTH - 15.0 - 6.0 - 20.0 - 6.0).max(0.0);
     (outer_w, text_w)
 }
 
+/// 渲染 toasts。
 pub fn render_toasts(ctx: &egui::Context, p: &ThemePalette, lang: Lang, toasts: &mut Vec<Toast>) {
     toasts.retain(|t| t.remaining_secs() > 0.0);
     trim_toast_stack(toasts, MAX_VISIBLE_TOASTS);
@@ -278,6 +289,7 @@ fn render_toast(
     frame.inner
 }
 
+/// 绘制 outer right 边框。
 pub fn draw_outer_right_border(ctx: &egui::Context, rect: Rect, p: &ThemePalette) {
     let painter = ctx.layer_painter(egui::LayerId::new(
         egui::Order::Background,
@@ -290,6 +302,7 @@ pub fn draw_outer_right_border(ctx: &egui::Context, rect: Rect, p: &ThemePalette
     );
 }
 
+/// 绘制 outer left 边框。
 pub fn draw_outer_left_border(ctx: &egui::Context, rect: Rect, p: &ThemePalette) {
     let painter = ctx.layer_painter(egui::LayerId::new(
         egui::Order::Background,
@@ -302,6 +315,7 @@ pub fn draw_outer_left_border(ctx: &egui::Context, rect: Rect, p: &ThemePalette)
     );
 }
 
+/// 绘制 outer bottom 边框。
 pub fn draw_outer_bottom_border(ctx: &egui::Context, rect: Rect, p: &ThemePalette) {
     let painter = ctx.layer_painter(egui::LayerId::new(
         egui::Order::Background,
@@ -314,6 +328,7 @@ pub fn draw_outer_bottom_border(ctx: &egui::Context, rect: Rect, p: &ThemePalett
     );
 }
 
+/// 绘制 outer top 边框。
 pub fn draw_outer_top_border(ctx: &egui::Context, rect: Rect, p: &ThemePalette) {
     let painter = ctx.layer_painter(egui::LayerId::new(
         egui::Order::Background,
@@ -326,6 +341,7 @@ pub fn draw_outer_top_border(ctx: &egui::Context, rect: Rect, p: &ThemePalette) 
     );
 }
 
+/// hairline h。
 pub fn hairline_h(ui: &mut Ui, p: &ThemePalette) {
     let w = ui.available_width();
     let (rect, _) = ui.allocate_exact_size(vec2(w, 1.0), Sense::hover());
@@ -339,6 +355,7 @@ pub fn hairline_h(ui: &mut Ui, p: &ThemePalette) {
     );
 }
 
+/// 图标按钮。
 pub fn icon_button(
     ui: &mut Ui,
     p: &ThemePalette,
@@ -388,12 +405,14 @@ pub fn icon_button(
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
+/// 枚举：External 冲突 Choice。
 pub enum ExternalConflictChoice {
     ReloadFromDisk,
     KeepMine,
     SaveConflictCopy,
 }
 
+/// 渲染 external 冲突 banner。
 pub fn render_external_conflict_banner(
     ui: &mut Ui,
     p: &ThemePalette,
@@ -453,6 +472,7 @@ pub fn render_external_conflict_banner(
 }
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+/// 结构体：标题输入框 Outcome。
 pub struct TitleInputOutcome {
     pub changed: bool,
     pub committed: bool,
@@ -524,6 +544,7 @@ fn resolve_title_input_transition(
     outcome
 }
 
+/// doc 标题 display 文本。
 pub fn doc_title_display_text<'a>(
     ctx: &egui::Context,
     id: egui::Id,
@@ -537,6 +558,7 @@ pub fn doc_title_display_text<'a>(
 }
 
 #[allow(clippy::too_many_arguments)]
+/// 渲染 doc 标题输入框。
 pub fn render_doc_title_input(
     ui: &mut Ui,
     p: &ThemePalette,
@@ -594,6 +616,7 @@ pub fn render_doc_title_input(
     (resp, outcome)
 }
 
+/// primary 按钮。
 pub fn primary_button(
     ui: &mut Ui,
     p: &ThemePalette,
@@ -640,6 +663,7 @@ pub fn primary_button(
     resp.on_hover_cursor(CursorIcon::PointingHand)
 }
 
+/// secondary 按钮。
 pub fn secondary_button(
     ui: &mut Ui,
     p: &ThemePalette,
@@ -686,6 +710,7 @@ pub fn secondary_button(
     resp.on_hover_cursor(CursorIcon::PointingHand)
 }
 
+/// ghost 同步按钮。
 pub fn ghost_sync_button(
     ui: &mut Ui,
     p: &ThemePalette,
@@ -732,6 +757,7 @@ pub fn ghost_sync_button(
     resp.on_hover_cursor(CursorIcon::PointingHand)
 }
 
+/// compact 同步图标按钮。
 pub fn compact_sync_icon_button(
     ui: &mut Ui,
     p: &ThemePalette,
@@ -947,6 +973,7 @@ pub fn segmented_control<T: Copy + PartialEq>(
 }
 
 #[allow(clippy::too_many_arguments)] // UI render widget
+/// 侧边栏 row。
 pub fn sidebar_row(
     ui: &mut Ui,
     p: &ThemePalette,
@@ -1253,6 +1280,7 @@ pub fn optional_status_pill_picker(
     chosen
 }
 
+/// 标签 chip。
 pub fn tag_chip(ui: &mut Ui, p: &ThemePalette, tag: &str, removable: bool) -> (Response, bool) {
     let (bg, fg) = p.tag_colors(tag);
     let text = format!("#{tag}");
@@ -1476,6 +1504,7 @@ pub fn ctx_menu_content_width<S: AsRef<str>>(ctx: &Ui, labels: &[S]) -> f32 {
     (40.0 + text_w).clamp(90.0, 420.0)
 }
 
+/// context 菜单 row。
 pub fn context_menu_row(
     ui: &mut Ui,
     p: &ThemePalette,
@@ -1524,6 +1553,7 @@ pub fn context_menu_row(
     resp.on_hover_cursor(CursorIcon::PointingHand)
 }
 
+/// keycap badge。
 pub fn keycap_badge(ui: &mut Ui, p: &ThemePalette, text: &str) {
     let g = ui
         .painter()
@@ -1547,6 +1577,7 @@ pub fn keycap_badge(ui: &mut Ui, p: &ThemePalette, text: &str) {
     );
 }
 
+/// section 标题。
 pub fn section_heading(ui: &mut Ui, p: &ThemePalette, text: &str) {
     ui.label(
         egui::RichText::new(text)
@@ -1555,10 +1586,12 @@ pub fn section_heading(ui: &mut Ui, p: &ThemePalette, text: &str) {
     );
 }
 
+/// 绘制 badge dot。
 pub fn paint_badge_dot(painter: &Painter, center: Pos2, color: Color32) {
     painter.circle_filled(center, 3.2, color);
 }
 
+/// 快捷键 label。
 pub fn shortcut_label(base_ctrl_key: &str) -> String {
     if cfg!(target_os = "macos") {
         format!("⌘{base_ctrl_key}")

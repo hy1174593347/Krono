@@ -1,3 +1,4 @@
+// mm_desktop 的 viewport_index 模块的单元测试（原先内联在 src 中，已整体迁移到 tests/ 目录，由 src 里的 #[path] 钩子引入编译）。
 // Auto-moved from mindmap/desktop/src/viewport_index.rs (mod tests)
 
 use super::*;

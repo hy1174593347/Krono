@@ -1,6 +1,8 @@
+//! 库内路径处理：相对路径、隐藏段与合法性检查。（AI 补充的中文注释）
 use std::collections::{BTreeMap, HashSet};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+/// 枚举：库文件类别。
 pub enum VaultFileKind {
     Markdown,
     EncryptedMarkdown,
@@ -16,14 +18,17 @@ pub enum VaultFileKind {
     Gitignore,
 }
 
+/// 常量：图片 EXTENSIONS。
 pub const IMAGE_EXTENSIONS: [&str; 5] = [".png", ".jpg", ".jpeg", ".webp", ".gif"];
 
+/// 判断是否图片 ext。
 pub fn is_image_ext(path: &str) -> bool {
     let lower = path.trim().to_lowercase();
     IMAGE_EXTENSIONS.iter().any(|ext| lower.ends_with(ext))
 }
 
 impl VaultFileKind {
+    /// 转换自路径。
     pub fn from_path(path: &str) -> Option<Self> {
         let lower = path.trim().to_lowercase();
         let last = norm_last_segment(&lower);
@@ -54,10 +59,12 @@ impl VaultFileKind {
         }
     }
 
+    /// 判断是否 binary。
     pub fn is_binary(self) -> bool {
         matches!(self, Self::Asset | Self::Mindmap)
     }
 
+    /// extension。
     pub fn extension(self) -> &'static str {
         match self {
             Self::Markdown => ".md",
@@ -112,6 +119,7 @@ pub fn vault_file_stem(path: &str) -> &str {
     strip_known_extension(norm).map_or(norm, |(stem, _)| stem)
 }
 
+/// 判断是否库文件。
 pub fn is_vault_file(path: &str) -> bool {
     VaultFileKind::from_path(path).is_some()
 }
@@ -193,6 +201,7 @@ pub fn validate_vault_path(raw: &str) -> Result<(String, VaultFileKind), String>
     Ok((normalized, kind))
 }
 
+/// 判断是否已加密笔记。
 pub fn is_encrypted_note(path: &str) -> bool {
     VaultFileKind::from_path(path) == Some(VaultFileKind::EncryptedMarkdown)
 }

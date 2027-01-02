@@ -1,3 +1,4 @@
+//! 后台索引刷新工作线程：增量扫描磁盘并准备更新批次。（AI 补充的中文注释）
 use super::super::storage::index::{prepare_disk_sync_batch, IndexFingerprints, PreparedDiskSync};
 use eframe::egui;
 use std::{
@@ -9,6 +10,7 @@ use std::{
     thread,
 };
 
+/// 结构体：索引 Refresh Job。
 pub(crate) struct IndexRefreshJob {
     pub(crate) job_id: u64,
     pub(crate) vault_epoch: u64,
@@ -21,6 +23,7 @@ pub(crate) struct IndexRefreshJob {
     pub(crate) from_github_sync: bool,
 }
 
+/// 结构体：索引 Refresh 结果。
 pub(crate) struct IndexRefreshResult {
     pub(crate) job_id: u64,
     pub(crate) vault_epoch: u64,
@@ -32,6 +35,7 @@ pub(crate) struct IndexRefreshResult {
     pub(crate) result: Result<PreparedDiskSync, String>,
 }
 
+/// 结构体：索引 Refresh 工作线程。
 pub(crate) struct IndexRefreshWorker {
     tx: Option<mpsc::Sender<IndexRefreshJob>>,
     rx: mpsc::Receiver<IndexRefreshResult>,
@@ -41,6 +45,7 @@ pub(crate) struct IndexRefreshWorker {
 }
 
 impl IndexRefreshWorker {
+    /// 新建。
     pub(crate) fn new(ctx: egui::Context) -> Self {
         let (tx, jrx) = mpsc::channel::<IndexRefreshJob>();
         let (rtx, rx) = mpsc::channel::<IndexRefreshResult>();
@@ -104,6 +109,7 @@ impl IndexRefreshWorker {
         }
     }
 
+    /// 调度。
     pub(crate) fn schedule(&mut self, mut job: IndexRefreshJob) {
         self.next_job_id += 1;
         job.job_id = self.next_job_id;
@@ -114,6 +120,7 @@ impl IndexRefreshWorker {
         }
     }
 
+    /// 轮询。
     pub(crate) fn poll(&mut self) -> Vec<IndexRefreshResult> {
         let min_epoch = self.active_epoch.load(Ordering::SeqCst);
         let min_job_id = self.latest_job_id.load(Ordering::SeqCst);

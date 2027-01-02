@@ -1,3 +1,4 @@
+//! 侧边栏搜索：过滤与高亮。（AI 补充的中文注释）
 use super::tree::TreeEntry;
 use crate::i18n::{strings, Lang};
 use crate::ui::components::shortcut_label;
@@ -9,6 +10,7 @@ use eframe::egui;
 use eframe::egui::{pos2, vec2, CornerRadius, CursorIcon, Rect, Sense, Stroke, Ui};
 use krono_core::path::VaultFileKind;
 
+/// 渲染搜索 trigger。
 pub(crate) fn render_search_trigger(
     ctx: &egui::Context,
     ui: &mut Ui,
@@ -20,6 +22,7 @@ pub(crate) fn render_search_trigger(
     render_search_trigger_with_width(ctx, ui, p, lang, show_shortcut, None, actions);
 }
 
+/// 渲染搜索 trigger with 宽度。
 pub(super) fn render_search_trigger_with_width(
     ctx: &egui::Context,
     ui: &mut Ui,
@@ -96,6 +99,7 @@ pub(super) fn render_search_trigger_with_width(
     }
 }
 
+/// entry matches 筛选。
 pub(super) fn entry_matches_filter(entry: TreeEntry<'_>, filter: PagesKindFilter) -> bool {
     match filter {
         PagesKindFilter::All => true,
@@ -112,6 +116,7 @@ pub(super) fn entry_matches_filter(entry: TreeEntry<'_>, filter: PagesKindFilter
     }
 }
 
+/// 分类 space 根。
 pub(super) fn classify_space_root(top_seg: &str, modules: &SidebarModulesState) -> Option<bool> {
     use super::tree::normalize_folder_key;
     let root = normalize_folder_key(top_seg);

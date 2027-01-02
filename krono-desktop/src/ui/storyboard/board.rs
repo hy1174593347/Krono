@@ -1,3 +1,4 @@
+//! 分镜板：场景卡片看板。（AI 补充的中文注释）
 use super::scene_card::{render_scene_card, SceneCardCtx, SceneCardIo, SceneDragStart};
 use super::shot_kind_color;
 use super::state::{SceneDragState, StoryboardEditorState};
@@ -14,6 +15,7 @@ use krono_core::storyboard::{
     compute_timecodes, dominant_shot_kind, format_timecode_compact, Scene, Shot, ShotKind,
 };
 
+/// 渲染看板。
 pub(super) fn render_board(
     ui: &mut Ui,
     state: &mut StoryboardEditorState,

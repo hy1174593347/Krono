@@ -1,3 +1,4 @@
+//! 历史视图：笔记版本历史的浏览与恢复。（AI 补充的中文注释）
 use crate::app::history::HistoryState;
 use crate::i18n::{strings, Lang};
 use crate::ui::components::{
@@ -13,6 +14,7 @@ use krono_core::diff::{diff_lines, DiffOp};
 use crate::ui::SyncAction;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Default)]
+/// 枚举：Inspector 标签页。
 pub enum InspectorTab {
     #[default]
     Info,
@@ -39,6 +41,7 @@ fn format_commit_date(iso: &str) -> String {
     }
 }
 
+/// 渲染历史面板。
 pub fn render_history_panel(
     ui: &mut Ui,
     p: &ThemePalette,

@@ -1,3 +1,4 @@
+//! 便签页：初始位置计算与显示逻辑。（AI 补充的中文注释）
 use crate::i18n::{strings, Lang};
 use crate::ui::components::{hairline_h, icon_button, keycap_badge, secondary_button};
 use crate::ui::icons::{draw_icon, Icon};
@@ -7,12 +8,15 @@ use eframe::egui::{
     ViewportCommand, ViewportId,
 };
 
+/// 常量：SCRATCHPAD 默认尺寸。
 pub const SCRATCHPAD_DEFAULT_SIZE: egui::Vec2 = vec2(520.0, 260.0);
 
+/// scratchpad 视口 id。
 pub fn scratchpad_viewport_id() -> ViewportId {
     ViewportId::from_hash_of("krono_scratchpad")
 }
 
+/// 计算 scratchpad initial pos。
 pub fn compute_scratchpad_initial_pos(
     monitor_size: Option<egui::Vec2>,
     window_size: egui::Vec2,
@@ -26,6 +30,7 @@ pub fn compute_scratchpad_initial_pos(
 }
 
 #[derive(Default)]
+/// 结构体：Scratchpad State。
 pub struct ScratchpadState {
     pub open: bool,
     pub text: String,
@@ -36,6 +41,7 @@ pub struct ScratchpadState {
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
+/// 枚举：Scratchpad Action。
 pub enum ScratchpadAction {
     SendToDaily,
     SaveAsNote,
@@ -44,6 +50,7 @@ pub enum ScratchpadAction {
     Close,
 }
 
+/// 渲染 scratchpad 视口。
 pub fn render_scratchpad_viewport(
     ctx: &egui::Context,
     p: &ThemePalette,

@@ -1,3 +1,4 @@
+//! 预览渲染：结构化内容的绘制。（AI 补充的中文注释）
 use super::render_inner::render_markdown_preview_inner;
 use super::spans::{build_spans_job, split_wikilink_spans};
 use super::table::split_into_selectable_phrases;
@@ -16,6 +17,7 @@ use std::collections::{HashMap, HashSet};
 use std::path::Path;
 
 #[allow(clippy::too_many_arguments)]
+/// 渲染 markdown 预览。
 pub fn render_markdown_preview(
     ui: &mut Ui,
     p: &ThemePalette,
@@ -76,6 +78,7 @@ pub fn render_markdown_preview(
     out
 }
 
+/// spans 字符 len。
 pub(super) fn spans_char_len(spans: &[Span]) -> usize {
     spans
         .iter()
@@ -87,6 +90,7 @@ pub(super) fn spans_char_len(spans: &[Span]) -> usize {
         .sum()
 }
 
+/// 判断是否 HTML br。
 pub(super) fn is_html_br(raw: &str) -> bool {
     let trimmed = raw.trim();
     trimmed.eq_ignore_ascii_case("<br>")
@@ -192,6 +196,7 @@ pub(crate) fn render_inline_markdown_cell(
 }
 
 #[allow(clippy::too_many_arguments)] // Internal UI text-span renderer
+/// 渲染 spans。
 pub(super) fn render_spans(
     ui: &mut Ui,
     p: &ThemePalette,

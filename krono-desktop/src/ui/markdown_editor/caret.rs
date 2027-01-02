@@ -1,3 +1,4 @@
+//! 编辑器光标：光标绘制与移动。（AI 补充的中文注释）
 use crate::ui::motion::with_alpha;
 use crate::ui::theme::ThemePalette;
 use eframe::egui;
@@ -5,6 +6,7 @@ use eframe::egui::{vec2, CornerRadius, Pos2, Rect, Ui};
 use std::time::Duration;
 
 #[derive(Clone, Copy)]
+/// 结构体：Smooth 光标 State。
 pub(super) struct SmoothCaretState {
     pub(super) local_pos: Pos2,
     pub(super) height: f32,
@@ -29,6 +31,7 @@ const CARET_BREATH_STOP_SECS: f64 = 8.0;
 const CARET_STATIC_SECS: f64 = 30.0;
 const CARET_BLINK_PERIOD_SECS: f64 = 0.53;
 
+/// 光标 breath alpha。
 pub(super) fn caret_breath_alpha(idle_secs: f64) -> f32 {
     if idle_secs < 0.45 {
         1.0
@@ -47,6 +50,7 @@ pub(super) fn caret_breath_alpha(idle_secs: f64) -> f32 {
     }
 }
 
+/// 光标重绘延迟。
 pub(super) fn caret_repaint_delay(moving: bool, idle_secs: f64) -> Option<Duration> {
     if moving {
         Some(Duration::ZERO)
@@ -59,6 +63,7 @@ pub(super) fn caret_repaint_delay(moving: bool, idle_secs: f64) -> Option<Durati
     }
 }
 
+/// step smooth 光标。
 pub(super) fn step_smooth_caret(
     state: &mut SmoothCaretState,
     target_local: Rect,

@@ -1,3 +1,4 @@
+//! 集合控件：字段编辑器等控件。（AI 补充的中文注释）
 use crate::i18n::{strings, Lang};
 use crate::ui::components::{hairline_h, icon_button, normalize_tag_input, styled_text_input};
 use crate::ui::icons::{draw_icon, Icon};
@@ -15,6 +16,7 @@ use std::hash::Hash;
 
 use crate::ui::NoteAction;
 
+/// 渲染 select pill picker。
 pub(crate) fn render_select_pill_picker(
     ui: &mut Ui,
     p: &ThemePalette,
@@ -99,6 +101,7 @@ pub(crate) fn render_select_pill_picker(
     chosen
 }
 
+/// 渲染 custom 复选框。
 pub(crate) fn render_custom_checkbox(
     ui: &mut Ui,
     p: &ThemePalette,
@@ -135,6 +138,7 @@ pub(crate) fn render_custom_checkbox(
     }
 }
 
+/// 渲染颜色令牌 picker。
 pub(crate) fn render_color_token_picker(
     ui: &mut Ui,
     p: &ThemePalette,
@@ -165,6 +169,7 @@ pub(crate) fn render_color_token_picker(
 }
 
 #[allow(clippy::too_many_arguments)]
+/// 渲染笔记链接 picker。
 pub(crate) fn render_note_link_picker(
     ui: &mut Ui,
     p: &ThemePalette,
@@ -281,6 +286,7 @@ pub(crate) fn render_note_link_picker(
     result
 }
 
+/// 收集 available 标签。
 pub(crate) fn collect_available_tags(doc: &CollectionDoc, all_notes: &[NoteMeta]) -> Vec<String> {
     let mut seen = std::collections::HashSet::new();
     let mut out = Vec::new();
@@ -304,6 +310,7 @@ pub(crate) fn collect_available_tags(doc: &CollectionDoc, all_notes: &[NoteMeta]
     out
 }
 
+/// column type 图标。
 pub(super) fn column_type_icon(col_type: ColumnType) -> Icon {
     match col_type {
         ColumnType::Text => Icon::Type,

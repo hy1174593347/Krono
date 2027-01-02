@@ -1,3 +1,4 @@
+// 命令动作相关逻辑。（AI 补充的中文注释）
 use super::KronoApp;
 use crate::i18n::Lang;
 use crate::ui::{

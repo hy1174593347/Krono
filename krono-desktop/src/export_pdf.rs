@@ -1,3 +1,4 @@
+//! PDF 导出：调用渲染管线生成 PDF 文件。（AI 补充的中文注释）
 use krono_core::export::{
     parse_markdown_to_export_blocks, resolve_transclusions, wrap_text_chars, ExportBlock,
 };
@@ -159,6 +160,7 @@ fn decode_scaled_jpeg(bytes: &[u8], max_px_w: u32) -> Option<image::RgbImage> {
     }
 }
 
+/// 渲染 markdown 转换到 PDF bytes。
 pub fn render_markdown_to_pdf_bytes<F, I>(
     title: &str,
     body_md: &str,

@@ -1,3 +1,4 @@
+// 编辑器视图：笔记编辑与阅读的组合入口。（AI 补充的中文注释）
 use crate::config::CustomSlashSnippet;
 use crate::i18n::{format_relative_time, strings, Lang};
 use crate::spellcheck::SpellChecker;

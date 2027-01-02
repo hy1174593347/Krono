@@ -1,3 +1,4 @@
+//! 设置-Git 同步：仓库与令牌配置。（AI 补充的中文注释）
 use super::widgets::{section_intro, setting_row, settings_card};
 use super::SettingsCtx;
 use crate::i18n::strings;
@@ -13,6 +14,7 @@ use eframe::egui::{self, vec2, Align, CornerRadius, Layout, Margin, Sense, Ui};
 use crate::ui::ShellAction;
 use crate::ui::SyncAction;
 
+/// 渲染 github 标签页。
 pub(super) fn render_github_tab(ui: &mut Ui, p: &ThemePalette, sctx: &mut SettingsCtx<'_>) {
     let cfg = &mut *sctx.cfg;
     let has_saved_token = sctx.has_saved_token;

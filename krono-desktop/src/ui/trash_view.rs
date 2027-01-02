@@ -1,3 +1,4 @@
+// 回收站视图：已删除笔记的浏览与还原。（AI 补充的中文注释）
 use crate::i18n::{strings, Lang};
 use crate::ui::icons::{draw_icon, Icon};
 use crate::ui::theme::{font_body, font_medium, font_semibold, ThemePalette};

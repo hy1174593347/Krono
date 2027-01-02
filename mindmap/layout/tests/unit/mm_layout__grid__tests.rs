@@ -1,3 +1,4 @@
+// mm_layout 的 grid 模块的单元测试（从 src 迁移而来，由 #[path] 钩子引入编译）。（AI 补充的中文注释）
 // Auto-moved from mindmap/layout/src/grid.rs (mod tests)
 
 use super::*;

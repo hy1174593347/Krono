@@ -1,3 +1,4 @@
+//! 看板拖放：卡片拖拽的目标计算。（AI 补充的中文注释）
 use crate::ui::icons::{draw_icon, Icon};
 use crate::ui::motion::{anim_bool_eased, lerp_color, with_alpha};
 use crate::ui::theme::ThemePalette;
@@ -6,15 +7,23 @@ use eframe::egui::{
 };
 use std::collections::HashMap;
 
+/// 常量：拖拽 THRESHOLD PX。
 pub const DRAG_THRESHOLD_PX: f32 = 6.0;
+/// 常量：HYSTERESIS PX。
 pub const HYSTERESIS_PX: f32 = 8.0;
+/// 常量：SLOT ANIM SECS。
 pub const SLOT_ANIM_SECS: f32 = 0.12;
+/// 常量：结算 SECS。
 pub const SETTLE_SECS: f32 = 0.11;
+/// 常量：AUTOSCROLL 边 PX。
 pub const AUTOSCROLL_EDGE_PX: f32 = 48.0;
+/// 常量：AUTOSCROLL 最大 PX PER SEC。
 pub const AUTOSCROLL_MAX_PX_PER_SEC: f32 = 520.0;
+/// 常量：GHOST LIFT Y。
 pub const GHOST_LIFT_Y: f32 = 2.0;
 
 #[derive(Clone, Debug)]
+/// 结构体：Column 几何。
 pub struct ColumnGeometry {
     pub col_id: String,
     pub drop_rect: Rect,
@@ -25,6 +34,7 @@ pub struct ColumnGeometry {
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
+/// 结构体：Dnd 放下 Event。
 pub struct DndDropEvent {
     pub card_id: String,
     pub from_col: String,
@@ -33,6 +43,7 @@ pub struct DndDropEvent {
 }
 
 #[derive(Clone, Debug, Default)]
+/// 枚举：Dnd Phase。
 pub enum DndPhase {
     #[default]
     Idle,
@@ -67,6 +78,7 @@ pub enum DndPhase {
 }
 
 #[derive(Clone, Debug, Default)]
+/// 结构体：看板 Dnd State。
 pub struct BoardDndState {
     pub phase: DndPhase,
     pub columns: HashMap<String, ColumnGeometry>,
@@ -75,6 +87,7 @@ pub struct BoardDndState {
     pub card_heights: HashMap<String, f32>,
 }
 
+/// ease out cubic。
 pub fn ease_out_cubic(t: f32) -> f32 {
     let inv = 1.0 - t.clamp(0.0, 1.0);
     1.0 - inv * inv * inv
@@ -120,18 +133,22 @@ pub fn edge_autoscroll_delta(cursor: f32, min_edge: f32, max_edge: f32, dt: f32)
 }
 
 impl BoardDndState {
+    /// 加载。
     pub fn load(ctx: &egui::Context, id: egui::Id) -> Self {
         ctx.data(|d| d.get_temp::<Self>(id)).unwrap_or_default()
     }
 
+    /// store。
     pub fn store(self, ctx: &egui::Context, id: egui::Id) {
         ctx.data_mut(|d| d.insert_temp(id, self));
     }
 
+    /// 判断是否 dragging。
     pub fn is_dragging(&self) -> bool {
         matches!(self.phase, DndPhase::Dragging { .. })
     }
 
+    /// 判断是否活动。
     pub fn is_active(&self) -> bool {
         matches!(
             self.phase,
@@ -139,6 +156,7 @@ impl BoardDndState {
         )
     }
 
+    /// dragged 卡片 id。
     pub fn dragged_card_id(&self) -> Option<&str> {
         match &self.phase {
             DndPhase::Dragging { card_id, .. } => Some(card_id.as_str()),
@@ -146,6 +164,7 @@ impl BoardDndState {
         }
     }
 
+    /// 隐藏卡片 id。
     pub fn hidden_card_id(&self) -> Option<&str> {
         match &self.phase {
             DndPhase::Dragging { card_id, .. } | DndPhase::Settling { card_id, .. } => {
@@ -155,6 +174,7 @@ impl BoardDndState {
         }
     }
 
+    /// dragged 卡片高度。
     pub fn dragged_card_height(&self) -> f32 {
         match &self.phase {
             DndPhase::Dragging { card_size, .. }
@@ -164,6 +184,7 @@ impl BoardDndState {
         }
     }
 
+    /// slot gap factor。
     pub fn slot_gap_factor(&self, col_id: &str, slot_idx: usize) -> f32 {
         match &self.phase {
             DndPhase::Dragging { slot_anim, .. } => slot_anim
@@ -175,6 +196,7 @@ impl BoardDndState {
         }
     }
 
+    /// 判断是否活动 target slot。
     pub fn is_active_target_slot(&self, col_id: &str, slot_idx: usize) -> bool {
         match &self.phase {
             DndPhase::Dragging {
@@ -186,6 +208,7 @@ impl BoardDndState {
         }
     }
 
+    /// 判断是否 target col。
     pub fn is_target_col(&self, col_id: &str) -> bool {
         match &self.phase {
             DndPhase::Dragging { target_col, .. } => target_col == col_id,
@@ -193,6 +216,7 @@ impl BoardDndState {
         }
     }
 
+    /// 判断是否 same col 已排序已锁定。
     pub fn is_same_col_sorted_locked(&self, col_id: &str, is_sorted: bool) -> bool {
         if !is_sorted {
             return false;
@@ -203,6 +227,7 @@ impl BoardDndState {
         }
     }
 
+    /// 尝试 begin 待处理。
     pub fn try_begin_pending(
         &mut self,
         card_id: &str,
@@ -224,6 +249,7 @@ impl BoardDndState {
         };
     }
 
+    /// 解析 settling 矩形。
     pub fn resolve_settling_rect(&mut self, card_id: &str, final_rect: Rect) {
         if let DndPhase::Settling {
             card_id: cid,
@@ -239,6 +265,7 @@ impl BoardDndState {
         }
     }
 
+    /// 活动 ghost。
     pub fn active_ghost(&self) -> Option<(&str, Pos2, Vec2)> {
         match &self.phase {
             DndPhase::Dragging {
@@ -269,6 +296,7 @@ impl BoardDndState {
         }
     }
 
+    /// horizontal autoscroll 偏移。
     pub fn horizontal_autoscroll_offset(&self, ctx: &egui::Context) -> Option<f32> {
         let DndPhase::Dragging { pointer_pos, .. } = &self.phase else {
             return None;
@@ -280,6 +308,7 @@ impl BoardDndState {
         Some((self.board_scroll_offset_x + delta).max(0.0))
     }
 
+    /// vertical autoscroll 偏移。
     pub fn vertical_autoscroll_offset(&self, ctx: &egui::Context, col_id: &str) -> Option<f32> {
         let DndPhase::Dragging {
             pointer_pos,
@@ -304,6 +333,7 @@ impl BoardDndState {
         Some((col.scroll_offset_y + delta).max(0.0))
     }
 
+    /// begin 帧。
     pub fn begin_frame(&mut self, ctx: &egui::Context, is_sorted: bool) -> Option<DndDropEvent> {
         let dt = ctx.input(|i| i.unstable_dt).clamp(0.001, 0.05);
         let ptr_pos = ctx.input(|i| i.pointer.interact_pos().or_else(|| i.pointer.hover_pos()));
@@ -516,6 +546,7 @@ impl BoardDndState {
     }
 }
 
+/// muted 图标 btn。
 pub fn muted_icon_btn(
     ui: &mut Ui,
     p: &ThemePalette,
@@ -552,6 +583,7 @@ pub fn muted_icon_btn(
         .on_hover_text(tooltip)
 }
 
+/// 绘制 dashed 矩形。
 pub fn draw_dashed_rect(
     painter: &egui::Painter,
     rect: Rect,
@@ -597,6 +629,7 @@ pub fn draw_dashed_rect(
     }
 }
 
+/// 绘制 dnd 活动 bar。
 pub fn paint_dnd_active_bar(painter: &egui::Painter, rect: Rect, accent: Color32, alpha: f32) {
     painter.rect_filled(
         rect,
@@ -623,6 +656,7 @@ pub fn paint_dnd_active_bar(painter: &egui::Painter, rect: Rect, accent: Color32
     );
 }
 
+/// 绘制 dnd slot。
 pub fn paint_dnd_slot(
     ui: &mut Ui,
     p: &ThemePalette,

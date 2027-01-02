@@ -1,8 +1,11 @@
+//! 编辑器撤销：撤销/重做栈。（AI 补充的中文注释）
 use crate::ui::markdown_assist::char_to_byte;
 use eframe::egui;
 use std::time::{Duration, Instant};
 
+/// 常量：最大撤销 STEPS。
 pub(super) const MAX_UNDO_STEPS: usize = 150;
+/// 常量：最大撤销 BYTES。
 pub(super) const MAX_UNDO_BYTES: usize = 8 * 1024 * 1024;
 
 fn fast_text_hash(text: &str) -> u64 {
@@ -12,6 +15,7 @@ fn fast_text_hash(text: &str) -> u64 {
 }
 
 #[derive(Clone, Default)]
+/// 结构体：Editor 撤销历史。
 pub(super) struct EditorUndoHistory {
     pub(super) undo: Vec<(String, usize)>,
     pub(super) redo: Vec<(String, usize)>,
@@ -52,10 +56,12 @@ impl EditorUndoHistory {
         }
     }
 
+    /// 同步 external。
     pub(super) fn sync_external(&mut self, body: &str, cursor: usize) {
         self.sync_external_for_doc(&self.last_doc_identity.clone(), body, cursor);
     }
 
+    /// 同步 external for doc。
     pub(super) fn sync_external_for_doc(&mut self, doc_identity: &str, body: &str, cursor: usize) {
         let hash = fast_text_hash(body);
         if doc_identity != self.last_doc_identity {
@@ -78,6 +84,7 @@ impl EditorUndoHistory {
         }
     }
 
+    /// checkpoint。
     pub(super) fn checkpoint(&mut self, body: &str, cursor: usize) {
         if self.undo.last().map(|(t, _)| t.as_str()) != Some(body) {
             self.undo.push((body.to_string(), cursor));
@@ -90,6 +97,7 @@ impl EditorUndoHistory {
         self.last_edit_at = None;
     }
 
+    /// 同步 after mutation。
     pub(super) fn sync_after_mutation(&mut self, body: &str, cursor: usize) {
         self.last_len = body.len();
         self.last_hash = fast_text_hash(body);
@@ -97,6 +105,7 @@ impl EditorUndoHistory {
         self.last_edit_at = None;
     }
 
+    /// 记录打字。
     pub(super) fn record_typing(
         &mut self,
         prev_body: &str,
@@ -138,6 +147,7 @@ impl EditorUndoHistory {
         self.last_op_was_delete = is_delete;
     }
 
+    /// 撤销。
     pub(super) fn undo(
         &mut self,
         current_body: &str,
@@ -153,6 +163,7 @@ impl EditorUndoHistory {
         Some((prev_text, prev_cursor))
     }
 
+    /// 重做。
     pub(super) fn redo(
         &mut self,
         current_body: &str,
@@ -169,14 +180,17 @@ impl EditorUndoHistory {
     }
 }
 
+/// doc 撤销 id。
 pub(super) fn doc_undo_id(doc_editor_id: egui::Id) -> egui::Id {
     doc_editor_id.with("doc_undo_history")
 }
 
 #[derive(Clone, Default)]
+/// 结构体：撤销 Hist Ref。
 pub(super) struct UndoHistRef(std::sync::Arc<std::sync::Mutex<EditorUndoHistory>>);
 
 impl UndoHistRef {
+    /// get or init。
     pub(super) fn get_or_init(ctx: &egui::Context, id: egui::Id) -> Self {
         if let Some(existing) = ctx.data(|d| d.get_temp::<Self>(id)) {
             return existing;
@@ -186,30 +200,35 @@ impl UndoHistRef {
         fresh
     }
 
+    /// 同步 external。
     pub(super) fn sync_external(&self, body: &str, cursor: usize) {
         if let Ok(mut h) = self.0.lock() {
             h.sync_external(body, cursor);
         }
     }
 
+    /// 同步 external for doc。
     pub(super) fn sync_external_for_doc(&self, doc_identity: &str, body: &str, cursor: usize) {
         if let Ok(mut h) = self.0.lock() {
             h.sync_external_for_doc(doc_identity, body, cursor);
         }
     }
 
+    /// checkpoint。
     pub(super) fn checkpoint(&self, body: &str, cursor: usize) {
         if let Ok(mut h) = self.0.lock() {
             h.checkpoint(body, cursor);
         }
     }
 
+    /// 同步 after mutation。
     pub(super) fn sync_after_mutation(&self, body: &str, cursor: usize) {
         if let Ok(mut h) = self.0.lock() {
             h.sync_after_mutation(body, cursor);
         }
     }
 
+    /// 记录打字。
     pub(super) fn record_typing(
         &self,
         prev_body: &str,
@@ -223,6 +242,7 @@ impl UndoHistRef {
         }
     }
 
+    /// 撤销。
     pub(super) fn undo(
         &self,
         current_body: &str,
@@ -231,6 +251,7 @@ impl UndoHistRef {
         self.0.lock().ok()?.undo(current_body, current_cursor)
     }
 
+    /// 重做。
     pub(super) fn redo(
         &self,
         current_body: &str,
@@ -239,6 +260,7 @@ impl UndoHistRef {
         self.0.lock().ok()?.redo(current_body, current_cursor)
     }
 
+    /// 判断是否含有历史。
     pub(super) fn has_history(&self) -> bool {
         self.0
             .lock()
@@ -247,19 +269,23 @@ impl UndoHistRef {
     }
 }
 
+/// global 光标 id。
 pub(super) fn global_cursor_id(doc_editor_id: egui::Id) -> egui::Id {
     doc_editor_id.with("global_cursor_char")
 }
 
+/// get global 光标字符。
 pub fn get_global_cursor_char(ctx: &egui::Context, doc_editor_id: egui::Id) -> Option<usize> {
     ctx.data(|d| d.get_temp::<usize>(global_cursor_id(doc_editor_id)))
 }
 
+/// 设置 global 光标字符。
 pub fn set_global_cursor_char(ctx: &egui::Context, doc_editor_id: egui::Id, char_pos: usize) {
     ctx.data_mut(|d| d.insert_temp(global_cursor_id(doc_editor_id), char_pos));
 }
 
 #[cfg(test)]
+/// 同步 doc 撤销 external。
 pub fn sync_doc_undo_external(
     ctx: &egui::Context,
     doc_editor_id: egui::Id,
@@ -269,6 +295,7 @@ pub fn sync_doc_undo_external(
     UndoHistRef::get_or_init(ctx, doc_undo_id(doc_editor_id)).sync_external(body, cursor_char);
 }
 
+/// 同步 doc 撤销 external for 路径。
 pub fn sync_doc_undo_external_for_path(
     ctx: &egui::Context,
     doc_editor_id: egui::Id,
@@ -283,6 +310,7 @@ pub fn sync_doc_undo_external_for_path(
     );
 }
 
+/// 记录 doc 撤销 checkpoint。
 pub fn record_doc_undo_checkpoint(
     ctx: &egui::Context,
     doc_editor_id: egui::Id,
@@ -293,6 +321,7 @@ pub fn record_doc_undo_checkpoint(
         .checkpoint(prev_body, prev_cursor_char);
 }
 
+/// 同步 doc 撤销 after mutation。
 pub fn sync_doc_undo_after_mutation(
     ctx: &egui::Context,
     doc_editor_id: egui::Id,
@@ -303,6 +332,7 @@ pub fn sync_doc_undo_after_mutation(
         .sync_after_mutation(new_body, new_cursor_char);
 }
 
+/// 记录 doc 打字。
 pub fn record_doc_typing(
     ctx: &egui::Context,
     doc_editor_id: egui::Id,
@@ -320,6 +350,7 @@ pub fn record_doc_typing(
     );
 }
 
+/// 尝试 doc 撤销重做。
 pub fn try_doc_undo_redo(
     ctx: &egui::Context,
     doc_editor_id: egui::Id,
@@ -341,6 +372,7 @@ pub fn try_doc_undo_redo(
     }
 }
 
+/// 判断是否含有 doc 撤销历史。
 pub fn has_doc_undo_history(ctx: &egui::Context, doc_editor_id: egui::Id) -> bool {
     ctx.data(|d| d.get_temp::<UndoHistRef>(doc_undo_id(doc_editor_id)))
         .is_some_and(|h| h.has_history())

@@ -1,3 +1,4 @@
+//! 词包：词包的选择与管理。（AI 补充的中文注释）
 use super::packs_data::built_in_packs;
 use super::state::EnglishHubState;
 use crate::i18n::{strings, Lang};
@@ -11,6 +12,7 @@ use eframe::egui::{
 };
 use std::collections::HashSet;
 
+/// 渲染词包对话框。
 pub(super) fn render_packs_modal(
     ctx: &egui::Context,
     p: &ThemePalette,

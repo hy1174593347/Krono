@@ -1,3 +1,4 @@
+//! MCP 工具：暴露给模型的工具实现。（AI 补充的中文注释）
 use std::collections::{BTreeMap, HashMap, HashSet};
 use std::fs;
 use std::io::Write as _;
@@ -35,12 +36,14 @@ struct DiskNoteStamp {
 }
 
 #[derive(Debug, Clone, Serialize)]
+/// 结构体：文件 Entry。
 pub struct FileEntry {
     pub path: String,
     pub size: u64,
 }
 
 #[derive(Debug, Clone, Serialize)]
+/// 结构体：搜索结果 Item。
 pub struct SearchResultItem {
     pub path: String,
     pub title: String,
@@ -58,6 +61,7 @@ struct StaleScanCache {
     stale_paths: Vec<String>,
 }
 
+/// 结构体：库 Sandbox。
 pub struct VaultSandbox {
     canonical_vault: PathBuf,
     policy: McpPolicy,
@@ -69,6 +73,7 @@ pub struct VaultSandbox {
 }
 
 impl VaultSandbox {
+    /// 新建。
     pub fn new(vault_root: PathBuf, policy: McpPolicy) -> Result<Self, String> {
         let canonical_vault = fs::canonicalize(&vault_root)
             .map_err(|e| format!("failed to resolve vault '{}': {e}", vault_root.display()))?;
@@ -89,6 +94,7 @@ impl VaultSandbox {
         })
     }
 
+    /// policy。
     pub fn policy(&self) -> &McpPolicy {
         &self.policy
     }
@@ -265,6 +271,7 @@ impl VaultSandbox {
             .collect())
     }
 
+    /// 列出 files。
     pub fn list_files(&self, folder: Option<&str>) -> Result<Value, String> {
         if self.policy.is_fail_closed() {
             return Ok(json!({
@@ -280,6 +287,7 @@ impl VaultSandbox {
         }))
     }
 
+    /// 读取。
     pub fn read(&self, path: &str, max_lines: Option<usize>) -> Result<Value, String> {
         let (rel, canonical) = self.resolve_existing_read_path(path)?;
         let meta = fs::metadata(&canonical).map_err(|e| format!("stat '{rel}': {e}"))?;
@@ -301,6 +309,7 @@ impl VaultSandbox {
         }))
     }
 
+    /// 追加。
     pub fn append(
         &self,
         path: &str,
@@ -326,6 +335,7 @@ impl VaultSandbox {
         }))
     }
 
+    /// 搜索。
     pub fn search(
         &self,
         query: &str,

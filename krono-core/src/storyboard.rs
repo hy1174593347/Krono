@@ -1,9 +1,11 @@
+//! 分镜数据模型：场景、镜头与剧本解析。（AI 补充的中文注释）
 use serde::{Deserialize, Serialize};
 use std::collections::{BTreeMap, HashSet};
 use std::fmt::Write;
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
+/// 枚举：Production Stage。
 pub enum ProductionStage {
     #[default]
     Idea,
@@ -13,6 +15,7 @@ pub enum ProductionStage {
     Published,
 }
 impl ProductionStage {
+    /// 常量：全部。
     pub const ALL: [Self; 5] = [
         Self::Idea,
         Self::Script,
@@ -23,6 +26,7 @@ impl ProductionStage {
 }
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
+/// 枚举：场景状态。
 pub enum SceneStatus {
     #[default]
     Draft,
@@ -31,9 +35,11 @@ pub enum SceneStatus {
     Edited,
 }
 impl SceneStatus {
+    /// 常量：全部。
     pub const ALL: [Self; 4] = [Self::Draft, Self::Ready, Self::Filmed, Self::Edited];
 }
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+/// 枚举：分镜模板。
 pub enum StoryboardTemplate {
     Blank,
     YouTubeEssay,
@@ -42,6 +48,7 @@ pub enum StoryboardTemplate {
     FilmCommercial,
 }
 impl StoryboardTemplate {
+    /// 常量：全部。
     pub const ALL: [Self; 5] = [
         Self::Blank,
         Self::YouTubeEssay,
@@ -52,6 +59,7 @@ impl StoryboardTemplate {
 }
 #[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(default)]
+/// 结构体：分镜 Brief。
 pub struct StoryboardBrief {
     pub logline: String,
     pub thumbnail_idea: String,
@@ -63,10 +71,14 @@ fn default_schema_version() -> u32 {
     1
 }
 
+/// 常量：默认 WPM。
 pub const DEFAULT_WPM: u32 = 130;
+/// 常量：最小 WPM。
 pub const MIN_WPM: u32 = 60;
+/// 常量：最大 WPM。
 pub const MAX_WPM: u32 = 240;
 
+/// 限幅 wpm。
 pub fn clamp_wpm(wpm: u32) -> u32 {
     if wpm == 0 {
         DEFAULT_WPM
@@ -85,6 +97,7 @@ fn default_true() -> bool {
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
+/// 枚举：镜头类别。
 pub enum ShotKind {
     #[default]
     ARoll,
@@ -94,6 +107,7 @@ pub enum ShotKind {
 }
 
 #[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+/// 结构体：镜头。
 pub struct Shot {
     #[serde(default)]
     pub camera: String,
@@ -112,6 +126,7 @@ pub struct Shot {
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+/// 结构体：场景。
 pub struct Scene {
     #[serde(default)]
     pub act: String,
@@ -147,6 +162,7 @@ impl Default for Scene {
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+/// 结构体：分镜 Doc。
 pub struct StoryboardDoc {
     #[serde(default)]
     pub brief: StoryboardBrief,
@@ -193,6 +209,7 @@ pub fn storyboard_content_json(doc: &StoryboardDoc) -> Result<String, String> {
 }
 
 impl StoryboardDoc {
+    /// 新建。
     pub fn new(title: &str, is_ru: bool) -> Self {
         let scene_title = if is_ru { "Сцена 1" } else { "Scene 1" };
         Self {
@@ -217,6 +234,7 @@ impl StoryboardDoc {
         }
     }
 
+    /// 转换自模板。
     pub fn from_template(title: &str, template: StoryboardTemplate, is_ru: bool) -> Self {
         use ShotKind::*;
         use StoryboardTemplate::*;
@@ -361,6 +379,7 @@ impl StoryboardDoc {
         }
     }
 
+    /// 解析。
     pub fn parse(raw: &str, fallback_title: &str) -> Result<Self, String> {
         let mut doc: Self =
             serde_json::from_str(raw).map_err(|e| format!("invalid storyboard json: {e}"))?;
@@ -412,6 +431,7 @@ impl StoryboardDoc {
         Ok(doc)
     }
 
+    /// 序列化 pretty。
     pub fn serialize_pretty(&self) -> Result<String, String> {
         let mut s =
             serde_json::to_string_pretty(self).map_err(|e| format!("serialize storyboard: {e}"))?;
@@ -424,6 +444,7 @@ impl StoryboardDoc {
         Ok(s)
     }
 
+    /// 搜索文本。
     pub fn search_text(&self) -> String {
         let mut parts = Vec::with_capacity(1 + self.scenes.len() * 3);
         if !self.title.trim().is_empty() {
@@ -464,11 +485,13 @@ impl StoryboardDoc {
         parts.join("\n")
     }
 
+    /// 下一个场景 id。
     pub fn next_scene_id(&self) -> String {
         let existing: Vec<&str> = self.scenes.iter().map(|s| s.id.as_str()).collect();
         next_id("sc", &existing)
     }
 
+    /// 下一个镜头 id。
     pub fn next_shot_id(&self) -> String {
         let existing: Vec<&str> = self
             .scenes
@@ -479,6 +502,7 @@ impl StoryboardDoc {
     }
 }
 
+/// 下一个 id。
 pub fn next_id(prefix: &str, existing: &[&str]) -> String {
     let mut n = existing.len() + 1;
     loop {
@@ -500,6 +524,7 @@ pub fn estimate_duration_sec(speech: &str, wpm: u32) -> u32 {
     (words * 60).div_ceil(rate).max(1) as u32
 }
 
+/// effective 场景时长。
 pub fn effective_scene_duration(scene: &Scene, wpm: u32) -> u32 {
     if scene.auto_duration {
         estimate_duration_sec(&scene.speech, wpm)
@@ -508,6 +533,7 @@ pub fn effective_scene_duration(scene: &Scene, wpm: u32) -> u32 {
     }
 }
 
+/// 计算 timecodes。
 pub fn compute_timecodes(doc: &StoryboardDoc) -> Vec<(u32, u32)> {
     let mut out = Vec::with_capacity(doc.scenes.len());
     let mut cursor = 0u32;
@@ -520,6 +546,7 @@ pub fn compute_timecodes(doc: &StoryboardDoc) -> Vec<(u32, u32)> {
     out
 }
 
+/// 总计时长 sec。
 pub fn total_duration_sec(doc: &StoryboardDoc) -> u32 {
     doc.scenes
         .iter()
@@ -527,14 +554,17 @@ pub fn total_duration_sec(doc: &StoryboardDoc) -> u32 {
         .fold(0u32, u32::saturating_add)
 }
 
+/// 格式化时长 mmss。
 pub fn format_duration_mmss(sec: u32) -> String {
     format!("{:02}:{:02}", sec / 60, sec % 60)
 }
 
+/// 格式化 timecode compact。
 pub fn format_timecode_compact(sec: u32) -> String {
     format!("{}:{:02}", sec / 60, sec % 60)
 }
 
+/// dominant 镜头类别。
 pub fn dominant_shot_kind(scene: &Scene) -> ShotKind {
     if scene.shots.is_empty() {
         return ShotKind::ARoll;
@@ -569,6 +599,7 @@ fn shot_kind_tag(kind: ShotKind) -> &'static str {
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
+/// 结构体：镜头列出 Item。
 pub struct ShotListItem {
     pub scene_idx: usize,
     pub shot_idx: usize,
@@ -578,6 +609,7 @@ pub struct ShotListItem {
     pub timecode: (u32, u32),
     pub shot: Shot,
 }
+/// 收集镜头列出。
 pub fn collect_shot_list(
     doc: &StoryboardDoc,
     kind_filter: Option<ShotKind>,
@@ -601,6 +633,7 @@ pub fn collect_shot_list(
     }
     out
 }
+/// 镜头 completion counts。
 pub fn shot_completion_counts(doc: &StoryboardDoc) -> (usize, usize) {
     doc.scenes
         .iter()
@@ -609,6 +642,7 @@ pub fn shot_completion_counts(doc: &StoryboardDoc) -> (usize, usize) {
             (done + usize::from(s.done), total + 1)
         })
 }
+/// 提取场景 wikilinks。
 pub fn extract_scene_wikilinks(scene: &Scene) -> Vec<String> {
     let mut seen = HashSet::new();
     std::iter::once(&scene.speech)
@@ -645,6 +679,7 @@ fn decode(s: &str) -> String {
 fn enum_key(value: impl std::fmt::Debug) -> String {
     format!("{value:?}").to_ascii_lowercase()
 }
+/// 转换到 editable markdown。
 pub fn to_editable_markdown(doc: &StoryboardDoc) -> String {
     let mut out = format!(
         "# {}\n\n<!-- krono-script: v1 | wpm:{} | target:{} | stage:{} -->\n",
@@ -836,6 +871,7 @@ fn fresh(prefix: &str, used: &mut HashSet<String>) -> String {
     }
 }
 
+/// 应用 editable markdown。
 pub fn apply_editable_markdown(doc: &mut StoryboardDoc, md: &str) -> Result<bool, String> {
     let md = md.replace("\r\n", "\n");
     if md.trim().is_empty() || md == to_editable_markdown(doc) {
@@ -1054,6 +1090,7 @@ pub fn apply_editable_markdown(doc: &mut StoryboardDoc, md: &str) -> Result<bool
     Ok(true)
 }
 
+/// 导出转换到 markdown。
 pub fn export_to_markdown(doc: &StoryboardDoc) -> String {
     let mut out = String::new();
     let title = if doc.title.trim().is_empty() {
@@ -1103,8 +1140,10 @@ pub fn export_to_markdown(doc: &StoryboardDoc) -> String {
     out
 }
 
+/// 常量：分镜 MD PROJECTION V2。
 pub const STORYBOARD_MD_PROJECTION_V2: &str = "v2";
 
+/// 判断是否 v1 editable markdown。
 pub fn is_v1_editable_markdown(md: &str) -> bool {
     md.contains("<!-- krono-script: v1") || md.contains("<!-- sc:")
 }
@@ -1120,11 +1159,13 @@ pub struct CleanMarkdownSceneSpan {
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
+/// 结构体：Clean Markdown Projection。
 pub struct CleanMarkdownProjection {
     pub markdown: String,
     pub spans: Vec<CleanMarkdownSceneSpan>,
 }
 
+/// project clean markdown。
 pub fn project_clean_markdown(doc: &StoryboardDoc) -> CleanMarkdownProjection {
     let mut markdown = format!("# {}\n", inline(&doc.title).trim());
     if !doc.md_preamble.trim().is_empty() {
@@ -1163,11 +1204,13 @@ pub fn project_clean_markdown(doc: &StoryboardDoc) -> CleanMarkdownProjection {
     CleanMarkdownProjection { markdown, spans }
 }
 
+/// 转换到 clean markdown。
 pub fn to_clean_markdown(doc: &StoryboardDoc) -> String {
     project_clean_markdown(doc).markdown
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
+/// 枚举：Clean Markdown Patch 错误。
 pub enum CleanMarkdownPatchError {
     EmptyDocument,
     MissingHeadingsWouldCollapseScenes,
@@ -1363,6 +1406,7 @@ fn match_clean_sections(base: &[Scene], edits: &[CleanSection]) -> Vec<Option<us
     matched
 }
 
+/// 应用 clean markdown patch。
 pub fn apply_clean_markdown_patch(
     base_doc: &StoryboardDoc,
     edited_md: &str,

@@ -1,7 +1,9 @@
+//! 英语状态：学习中心的状态。（AI 补充的中文注释）
 use krono_core::english::{EnglishVocabDoc, ImportRow, TypingCheck, VocabEntry};
 use std::collections::HashMap;
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+/// 枚举：English 标签页。
 pub enum EnglishTab {
     #[default]
     Practice,
@@ -11,6 +13,7 @@ pub enum EnglishTab {
 }
 
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
+/// 枚举：练习筛选。
 pub enum PracticeFilter {
     #[default]
     DueSrs,
@@ -20,6 +23,7 @@ pub enum PracticeFilter {
 }
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+/// 枚举：练习 Mode。
 pub enum PracticeMode {
     #[default]
     Flashcards,
@@ -27,6 +31,7 @@ pub enum PracticeMode {
 }
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+/// 枚举：练习 Direction。
 pub enum PracticeDirection {
     #[default]
     EnToRu,
@@ -36,6 +41,7 @@ pub enum PracticeDirection {
 }
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+/// 枚举：词汇筛选。
 pub enum VocabFilter {
     #[default]
     All,
@@ -47,6 +53,7 @@ pub enum VocabFilter {
 }
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+/// 枚举：Lessons 排序。
 pub enum LessonsSort {
     #[default]
     ByDate,
@@ -54,6 +61,7 @@ pub enum LessonsSort {
 }
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+/// 枚举：词汇排序。
 pub enum VocabSort {
     #[default]
     DueFirst,
@@ -63,6 +71,7 @@ pub enum VocabSort {
 }
 
 #[derive(Clone, Debug)]
+/// 结构体：复习撤销快照。
 pub struct ReviewUndoSnapshot {
     pub entry: VocabEntry,
     pub streak_days: u32,
@@ -73,6 +82,7 @@ pub struct ReviewUndoSnapshot {
 }
 
 #[derive(Clone, Debug, Default)]
+/// 结构体：English Hub State。
 pub struct EnglishHubState {
     pub vocab_path: Option<String>,
     pub canvas_path: Option<String>,
@@ -123,6 +133,7 @@ pub struct EnglishHubState {
 }
 
 impl EnglishHubState {
+    /// 重置练习卡片。
     pub fn reset_practice_card(&mut self) {
         self.card_revealed = false;
         self.typing_input.clear();

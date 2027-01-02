@@ -1,8 +1,10 @@
+//! 画廊状态：筛选与视图状态。（AI 补充的中文注释）
 use super::{MediaAddTab, TmdbRecsMode};
 use crate::sync::tmdb::{BookSearchItem, TmdbMediaKind, TmdbSearchItem};
 use std::collections::HashSet;
 use std::time::Instant;
 
+/// 结构体：TMDB Ui State。
 pub struct TmdbUiState {
     pub search_open: bool,
     pub active_tab: MediaAddTab,
@@ -76,6 +78,7 @@ impl Default for TmdbUiState {
 }
 
 impl TmdbUiState {
+    /// 重置。
     pub fn reset(&mut self) {
         self.search_open = false;
         self.active_tab = MediaAddTab::MoviesTv;
@@ -106,6 +109,7 @@ impl TmdbUiState {
         self.recs_results.clear();
     }
 
+    /// 清空搜索 inputs。
     pub fn clear_search_inputs(&mut self) {
         self.search_query.clear();
         self.last_dispatched_query.clear();
@@ -125,6 +129,7 @@ impl TmdbUiState {
         self.manual_cover_url.clear();
     }
 
+    /// 打开搜索 fresh。
     pub fn open_search_fresh(&mut self) {
         self.clear_search_inputs();
         self.search_open = true;

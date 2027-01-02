@@ -1,3 +1,4 @@
+// 画布数据模型：节点、连线与画布文档结构。（AI 补充的中文注释）
 use crate::markdown::{extract_wikilinks, plain_excerpt, rewrite_wikilinks};
 use crate::path::vault_file_stem;
 use serde::{Deserialize, Serialize};

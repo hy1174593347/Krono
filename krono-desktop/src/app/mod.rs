@@ -1,3 +1,4 @@
+// 应用层入口：KronoApp 的状态定义与命令分发。（AI 补充的中文注释）
 use crate::config::AppConfig;
 use crate::i18n::strings;
 use crate::notifications::TaskNotificationTracker;

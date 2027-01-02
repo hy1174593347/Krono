@@ -1,3 +1,4 @@
+// Markdown 编辑辅助：自动补全与格式提示。（AI 补充的中文注释）
 use crate::config::CustomSlashSnippet;
 use crate::i18n::Lang;
 use crate::ui::icons::{draw_icon, Icon};

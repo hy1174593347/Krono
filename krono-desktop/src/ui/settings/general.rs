@@ -1,3 +1,4 @@
+// 通用设置相关逻辑。（AI 补充的中文注释）
 use super::widgets::{section_intro, setting_row, settings_card, settings_group_heading};
 use crate::config::{AppConfig, StartupMode};
 use crate::i18n::{strings, Lang};

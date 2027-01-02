@@ -1,3 +1,4 @@
+// 历史版本相关逻辑。（AI 补充的中文注释）
 use super::{split::SplitContent, FlushFailureReason, KronoApp};
 use crate::i18n::Lang;
 use crate::storage::vault::write_note_bytes_atomic;

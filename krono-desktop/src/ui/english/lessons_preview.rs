@@ -1,3 +1,5 @@
+//! 课程预览：课程内容的试读。（AI 补充的中文注释）
+/// clean markdown 预览。
 pub(super) fn clean_markdown_preview(raw: &str, max_chars: usize) -> String {
     let mut parts = Vec::new();
     for raw_line in raw.lines() {
@@ -40,6 +42,7 @@ pub(super) fn clean_markdown_preview(raw: &str, max_chars: usize) -> String {
     out
 }
 
+/// 格式化纪元 ymd。
 pub(super) fn format_epoch_ymd(secs: i64) -> String {
     if secs <= 0 {
         return String::new();

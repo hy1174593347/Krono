@@ -1,3 +1,4 @@
+// Git 操作相关逻辑。（AI 补充的中文注释）
 use super::KronoApp;
 use crate::i18n::strings;
 use crate::sync::git_local::{self, BranchInfo, GitRepoStatus};

@@ -1,6 +1,8 @@
+//! 搜索：全文检索与结果排序。（AI 补充的中文注释）
 use std::ops::Range;
 
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
+/// 结构体：Parsed 搜索 Query。
 pub struct ParsedSearchQuery {
     pub tags: Vec<String>,
     pub statuses: Vec<String>,
@@ -9,6 +11,7 @@ pub struct ParsedSearchQuery {
 }
 
 impl ParsedSearchQuery {
+    /// 判断是否空。
     pub fn is_empty(&self) -> bool {
         self.tags.is_empty()
             && self.statuses.is_empty()
@@ -16,17 +19,20 @@ impl ParsedSearchQuery {
             && self.terms.is_empty()
     }
 
+    /// 判断是否含有 filters。
     pub fn has_filters(&self) -> bool {
         !self.tags.is_empty() || !self.statuses.is_empty() || !self.paths.is_empty()
     }
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
+/// 结构体：片段 Part。
 pub struct SnippetPart {
     pub text: String,
     pub highlighted: bool,
 }
 
+/// 规范化状态筛选。
 pub fn normalize_status_filter(raw: &str) -> String {
     let lower = raw.trim().to_lowercase();
     match lower.as_str() {
@@ -62,6 +68,7 @@ fn tokenize_query(raw: &str) -> Vec<String> {
     tokens
 }
 
+/// 解析搜索 query。
 pub fn parse_search_query(raw: &str) -> ParsedSearchQuery {
     let mut out = ParsedSearchQuery::default();
 
@@ -98,6 +105,7 @@ pub fn parse_search_query(raw: &str) -> ParsedSearchQuery {
     out
 }
 
+/// matches 路径 filters。
 pub fn matches_path_filters(rel_path: &str, path_filters: &[String]) -> bool {
     if path_filters.is_empty() {
         return true;
@@ -126,6 +134,7 @@ pub fn matches_tag_filters(note_tags: &[String], tag_filters: &[String], exact: 
     })
 }
 
+/// matches 状态 filters。
 pub fn matches_status_filters(status: Option<&str>, status_filters: &[String]) -> bool {
     if status_filters.is_empty() {
         return true;
@@ -256,6 +265,7 @@ pub fn highlight_snippet(snippet: &str, terms: &[String]) -> Vec<SnippetPart> {
     parts
 }
 
+/// 构建 lower byte map。
 pub(crate) fn build_lower_byte_map(input: &str) -> (String, Vec<(usize, usize)>) {
     let mut lower_buf = String::with_capacity(input.len());
     let mut byte_map: Vec<(usize, usize)> = Vec::with_capacity(input.len());
@@ -274,6 +284,7 @@ pub(crate) fn build_lower_byte_map(input: &str) -> (String, Vec<(usize, usize)>)
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
+/// 结构体：标签 Suggestion。
 pub struct TagSuggestion {
     pub tag: String,
     pub count: usize,
@@ -372,12 +383,14 @@ pub fn suggest_tags(
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
+/// 枚举：标签令牌 Prefix。
 pub enum TagTokenPrefix {
     TagColon,
     Hash,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
+/// 结构体：活动标签令牌。
 pub struct ActiveTagToken {
     pub byte_start: usize,
     pub byte_end: usize,
@@ -392,6 +405,7 @@ fn char_to_byte_idx(s: &str, char_idx: usize) -> usize {
         .unwrap_or(s.len())
 }
 
+/// 查找活动标签令牌。
 pub fn find_active_tag_token(input: &str, cursor_char_idx: usize) -> Option<ActiveTagToken> {
     if input.is_empty() {
         return None;
@@ -427,6 +441,7 @@ pub fn find_active_tag_token(input: &str, cursor_char_idx: usize) -> Option<Acti
     }
 }
 
+/// 替换活动标签令牌。
 pub fn replace_active_tag_token(
     input: &str,
     tok: &ActiveTagToken,

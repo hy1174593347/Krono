@@ -1,3 +1,4 @@
+//! Unicode 处理：组合字符与双向文本。（AI 补充的中文注释）
 use super::selection::raw_state_selection_range;
 use super::undo::UndoHistRef;
 use eframe::egui;
@@ -215,6 +216,7 @@ pub fn handle_unicode_text_shortcuts(
     (mutated, did_undo_redo)
 }
 
+/// finish Unicode 文本快捷键。
 pub fn finish_unicode_text_shortcuts(
     ui: &Ui,
     editor_id: egui::Id,
