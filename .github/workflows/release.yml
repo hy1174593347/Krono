@@ -304,10 +304,13 @@ jobs:
           fi
           sha256sum "${files[@]}" > SHA256SUMS
 
+      # 注意：步骤级 if 表达式里不能直接用 secrets 上下文（GitHub Actions 限制），
+      # 必须先在 job 级映射到 env。未配置签名密钥时该步骤自动跳过。
       - name: Sign SHA256SUMS (Ed25519)
-        if: ${{ secrets.KRONO_RELEASE_SIGNING_KEY != '' }}
+        if: env.HAS_SIGNING_KEY == 'true'
         env:
           SIGNING_KEY_PEM: ${{ secrets.KRONO_RELEASE_SIGNING_KEY }}
+          HAS_SIGNING_KEY: ${{ secrets.KRONO_RELEASE_SIGNING_KEY != '' }}
         shell: bash
         run: |
           KEY_FILE="${RUNNER_TEMP}/krono_release_signing.pem"
