@@ -1,4 +1,4 @@
-# Krono Local MCP Server (`krono-mcp` v0.7.1)
+# Krono Local MCP Server (`krono-mcp` v0.7.2)
 
 Local `stdio` MCP server (JSON-RPC 2.0, protocol `2024-11-05`) built on `krono-core`, with no open network ports and no access to encrypted notes.
 

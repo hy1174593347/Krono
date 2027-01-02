@@ -188,8 +188,8 @@ Workflows in [.github/workflows](.github/workflows):
 - **`release.yml`** — builds and publishes the Windows installer/ZIP, Linux AppImage/tar.gz, and macOS `.dmg` (`arm64` & `x86_64`) automatically on `v*` tags, generates `SHA256SUMS`, signs it with **Ed25519** (`SHA256SUMS.sig`), and attaches **build provenance attestations**:
 
 ```sh
-git tag v0.7.1
-git push origin v0.7.1
+git tag v0.7.2
+git push origin v0.7.2
 ```
 
 ---

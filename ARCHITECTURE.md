@@ -1,6 +1,6 @@
 # Krono — 架构地图（中文）
 
-Rust workspace `v0.7.1` · **188 个 `.rs` 文件（约 11.12 万行）**（`src/` 中 187 个 + `krono-desktop/build.rs`）。
+Rust workspace `v0.7.2` · **188 个 `.rs` 文件（约 11.12 万行）**（`src/` 中 187 个 + `krono-desktop/build.rs`）。
 **400 个活跃测试**（`krono-core` 140、`krono-desktop` 244、`krono-mcp` 16）+ desktop 中 2 个 `#[ignore]` 性能探针。`clippy` — `0` 警告。
 
 ```text
@@ -112,7 +112,7 @@ MCP → McpPolicy → VaultSandbox → SQLite / 授权文件夹中的文件
 # Krono — карта архитектуры (Русский)
 
 
-Rust workspace `v0.7.1` · **188 `.rs`-файлов (~111.2k строк)** (`187` в `src/` + `krono-desktop/build.rs`).
+Rust workspace `v0.7.2` · **188 `.rs`-файлов (~111.2k строк)** (`187` в `src/` + `krono-desktop/build.rs`).
 **400 активных тестов** (`140` в `krono-core`, `244` в `krono-desktop`, `16` в `krono-mcp`) + `2` перф-пробы `#[ignore]` в desktop. `clippy` — `0` предупреждений.
 
 ```text

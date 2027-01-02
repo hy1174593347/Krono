@@ -188,8 +188,8 @@ MACOSX_DEPLOYMENT_TARGET=10.13 cargo build --release --locked --target x86_64-ap
 - **`release.yml`** — 在 `v*` 标签上自动构建并发布 Windows 安装器/ZIP、Linux AppImage/tar.gz 与 macOS `.dmg`（`arm64` 与 `x86_64`），生成 `SHA256SUMS`、用 **Ed25519** 签名（`SHA256SUMS.sig`），并附加**构建来源证明（attestations）**：
 
 ```sh
-git tag v0.7.1
-git push origin v0.7.1
+git tag v0.7.2
+git push origin v0.7.2
 ```
 
 ---

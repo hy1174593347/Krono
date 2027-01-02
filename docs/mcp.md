@@ -1,4 +1,4 @@
-# Krono 本地 MCP 服务器（`krono-mcp` v0.7.1）
+# Krono 本地 MCP 服务器（`krono-mcp` v0.7.2）
 
 基于 `krono-core` 构建的本地 `stdio` MCP 服务器（JSON-RPC 2.0，协议 `2024-11-05`），不开网络端口，也无法访问加密笔记。
 

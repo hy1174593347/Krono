@@ -188,8 +188,8 @@ Workflow-файлы лежат в [.github/workflows](.github/workflows):
 - **`release.yml`** — при пуше тега `v*` собирает и публикует установщик/ZIP для Windows, AppImage/tar.gz для Linux и `.dmg` (`arm64` и `x86_64`) для macOS, генерирует `SHA256SUMS`, подписывает его **Ed25519** (`SHA256SUMS.sig`) и прикладывает **build provenance attestations**:
 
 ```sh
-git tag v0.7.1
-git push origin v0.7.1
+git tag v0.7.2
+git push origin v0.7.2
 ```
 
 ---

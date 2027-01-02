@@ -1,6 +1,6 @@
 # 更新日志（中文）
 
-## 0.7.1 (2027-01-02)
+## 0.7.2 (2027-01-02)
 
 ### 亮点
 - **P2 性能调优**：自动更新检查延迟到启动后 10 秒；SQLite 增加 `cache_size`/`mmap_size` PRAGMA；图片纹理缓存预算改为按窗口分辨率折算（64–288 MB，替代固定 192 MB）。
@@ -101,7 +101,7 @@ Krono 首个公开跨平台 beta（`Windows`、`Linux`、`macOS Apple Silicon`�
 # Changelog (English)
 
 
-## 0.7.1 (2027-01-02)
+## 0.7.2 (2027-01-02)
 
 ### Highlights
 - **P2 performance tuning**: deferred the automatic update check to 10 s after startup, added SQLite `cache_size`/`mmap_size` PRAGMAs, and made the image texture cache budget adapt to window resolution (64–288 MB instead of a fixed 192 MB).
