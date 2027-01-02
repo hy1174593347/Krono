@@ -30,11 +30,17 @@ pub struct SystemTrayHandle {
 impl Drop for SystemTrayHandle {
     fn drop(&mut self) {
         if self.native_handlers_installed {
-            tray_icon::menu::MenuEvent::set_event_handler::<fn(tray_icon::menu::MenuEvent)>(None);
-            tray_icon::TrayIconEvent::set_event_handler::<fn(tray_icon::TrayIconEvent)>(None);
-            global_hotkey::GlobalHotKeyEvent::set_event_handler::<
-                fn(global_hotkey::GlobalHotKeyEvent),
-            >(None);
+            tray_icon::menu::MenuEvent::set_event_handler(
+                Option::<
+                    std::sync::Arc<dyn Fn(tray_icon::menu::MenuEvent) + Send + Sync>,
+                >::None,
+            );
+            tray_icon::TrayIconEvent::set_event_handler(
+                Option::<Box<dyn Fn(tray_icon::TrayIconEvent) + Send + Sync>>::None,
+            );
+            global_hotkey::GlobalHotKeyEvent::set_event_handler(
+                Option::<Box<dyn Fn(global_hotkey::GlobalHotKeyEvent) + Send + Sync>>::None,
+            );
         }
     }
 }
@@ -168,7 +174,8 @@ impl SystemTrayHandle {
 
         let tx_menu = tx.clone();
         let ctx_menu = ctx.clone();
-        MenuEvent::set_event_handler(Some(move |ev: MenuEvent| {
+        let menu_handler: std::sync::Arc<dyn Fn(MenuEvent) + Send + Sync> =
+            std::sync::Arc::new(move |ev: MenuEvent| {
             let cmd = if ev.id == id_scratch {
                 Some(TrayCommand::OpenScratchpad)
             } else if ev.id == id_daily {
@@ -185,7 +192,8 @@ impl SystemTrayHandle {
                     notify_ui(&ctx_menu);
                 }
             }
-        }));
+        });
+        MenuEvent::set_event_handler(Some(menu_handler));
 
         let tx_tray = tx.clone();
         let ctx_tray = ctx.clone();
