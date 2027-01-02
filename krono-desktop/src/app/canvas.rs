@@ -427,7 +427,7 @@ impl KronoApp {
         self.pending_image_pick = Some((target, self.watcher.vault_epoch(), rx));
         std::thread::spawn(move || {
             let picked = rfd::FileDialog::new()
-                .add_filter("Images", &["png", "jpg", "jpeg", "webp", "gif"])
+                .add_filter("Images", &crate::util::IMAGE_FILE_EXTS)
                 .pick_file();
             let _ = tx.send(picked);
             ctx_wake.request_repaint();

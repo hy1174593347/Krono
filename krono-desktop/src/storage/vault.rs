@@ -1532,7 +1532,7 @@ pub fn import_image_file_to_assets(
         .and_then(|e| e.to_str())
         .map(|e| e.to_lowercase())
         .unwrap_or_default();
-    if !matches!(ext.as_str(), "png" | "jpg" | "jpeg" | "webp" | "gif") {
+    if !crate::util::IMAGE_FILE_EXTS.contains(&ext.as_str()) {
         return Err(format!("unsupported image format: {ext}"));
     }
     let stem = source_path

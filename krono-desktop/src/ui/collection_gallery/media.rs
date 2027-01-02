@@ -251,11 +251,5 @@ pub(super) fn token_pill_colors(p: &ThemePalette, token: ColorToken) -> (Color32
 
 pub(super) fn truncate_chars(text: &str, max_chars: usize) -> String {
     let single = text.split_whitespace().collect::<Vec<_>>().join(" ");
-    let mut chars = single.chars();
-    let taken: String = chars.by_ref().take(max_chars).collect();
-    if chars.next().is_some() {
-        format!("{taken}…")
-    } else {
-        taken
-    }
+    crate::util::truncate_chars(&single, max_chars)
 }

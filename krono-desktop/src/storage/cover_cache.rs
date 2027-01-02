@@ -322,16 +322,7 @@ pub fn cache_file_path(vault_dir: &Path, key: &str) -> PathBuf {
         .join(".krono")
         .join("cache")
         .join("covers")
-        .join(format!("{:016x}.img", fnv1a_64(key.as_bytes())))
-}
-
-fn fnv1a_64(bytes: &[u8]) -> u64 {
-    let mut hash: u64 = 0xcbf2_9ce4_8422_2325;
-    for &b in bytes {
-        hash ^= u64::from(b);
-        hash = hash.wrapping_mul(0x0100_0000_01b3);
-    }
-    hash
+        .join(format!("{:016x}.img", crate::util::fnv1a_64(key.as_bytes())))
 }
 
 #[cfg(test)]

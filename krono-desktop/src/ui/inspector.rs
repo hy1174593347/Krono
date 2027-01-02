@@ -509,7 +509,7 @@ fn render_inspector_contents(
             section_heading(ui, p, s.inspector_stats);
             ui.add_space(6.0);
             let stats_key = egui::Id::unique(("inspector_doc_stats", path));
-            let body_hash = fnv1a_64(note_body.as_bytes());
+            let body_hash = crate::util::fnv1a_64(note_body.as_bytes());
             let body_len = note_body.len();
             let (words, chars) = ctx
                 .data(|d| d.get_temp::<(usize, u64, usize, usize)>(stats_key))
@@ -531,15 +531,6 @@ fn render_inspector_contents(
                     stat_row(ui, p, s.stats_file, path);
                 });
         });
-}
-
-fn fnv1a_64(bytes: &[u8]) -> u64 {
-    let mut hash: u64 = 0xcbf2_9ce4_8422_2325;
-    for &b in bytes {
-        hash ^= u64::from(b);
-        hash = hash.wrapping_mul(0x0100_0000_01b3);
-    }
-    hash
 }
 
 fn stat_row(ui: &mut Ui, p: &ThemePalette, label: &str, value: &str) {

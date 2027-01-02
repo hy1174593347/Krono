@@ -22,6 +22,7 @@ mod storage;
 mod sync;
 mod tray;
 mod ui;
+mod util;
 
 /// 后台线程栈大小。Windows 上线程默认预留 2 MB 栈（虚拟地址），
 /// Krono 常驻 20+ 后台线程，统一压到 512 KB 可显著降低虚拟内存占用；

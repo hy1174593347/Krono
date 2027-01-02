@@ -348,7 +348,7 @@ impl KronoApp {
     fn set_shot_image(&mut self, scene_idx: usize, shot_idx: usize, pick: bool) {
         let image = if pick {
             let Some(file) = rfd::FileDialog::new()
-                .add_filter("PNG/JPEG/WebP/GIF", &["png", "jpg", "jpeg", "webp", "gif"])
+                .add_filter("PNG/JPEG/WebP/GIF", &crate::util::IMAGE_FILE_EXTS)
                 .pick_file()
             else {
                 return;

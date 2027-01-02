@@ -6,6 +6,7 @@ use crate::ui::icons::{draw_icon, Icon};
 use crate::ui::markdown_preview::EmbeddedNoteData;
 use crate::ui::motion::with_alpha;
 use crate::ui::theme::{font_body, font_medium, font_mono, font_semibold, ThemePalette};
+use crate::util::truncate_chars;
 use crate::ui::{NavTarget, NoteAction, ShellAction, UiAction};
 use eframe::egui::{self, pos2, vec2, Align, CornerRadius, Layout, Margin, Rect, Sense, Stroke};
 use krono_core::{
@@ -248,15 +249,6 @@ pub fn resolve_peek_note_meta<'a>(target: &str, notes: &'a [NoteMeta]) -> Option
         })
 }
 
-fn truncate_chars(s: &str, max_chars: usize) -> String {
-    let mut chars = s.chars();
-    let head: String = chars.by_ref().take(max_chars).collect();
-    if chars.next().is_some() {
-        format!("{}…", head.trim_end())
-    } else {
-        head
-    }
-}
 
 /// Extracts up to `max_lines` formatted preview lines from markdown body.
 pub fn extract_peek_preview_lines(body: &str, max_lines: usize) -> (Vec<PeekLine>, bool) {

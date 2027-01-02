@@ -1,6 +1,6 @@
 //! 看板拖放：卡片拖拽的目标计算。（AI 补充的中文注释）
 use crate::ui::icons::{draw_icon, Icon};
-use crate::ui::motion::{anim_bool_eased, lerp_color, with_alpha};
+use crate::ui::motion::{anim_bool_eased, ease_out_cubic, lerp_color, with_alpha};
 use crate::ui::theme::ThemePalette;
 use eframe::egui::{
     self, pos2, vec2, Color32, CornerRadius, CursorIcon, Pos2, Rect, Sense, Stroke, Ui, Vec2,
@@ -85,12 +85,6 @@ pub struct BoardDndState {
     pub board_scroll_rect: Option<Rect>,
     pub board_scroll_offset_x: f32,
     pub card_heights: HashMap<String, f32>,
-}
-
-/// ease out cubic。
-pub fn ease_out_cubic(t: f32) -> f32 {
-    let inv = 1.0 - t.clamp(0.0, 1.0);
-    1.0 - inv * inv * inv
 }
 
 /// Computes insertion slot index from unshifted card rects with midpoint hysteresis.

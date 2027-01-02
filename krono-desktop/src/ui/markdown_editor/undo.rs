@@ -8,11 +8,6 @@ pub(super) const MAX_UNDO_STEPS: usize = 150;
 /// 常量：最大撤销 BYTES。
 pub(super) const MAX_UNDO_BYTES: usize = 8 * 1024 * 1024;
 
-fn fast_text_hash(text: &str) -> u64 {
-    text.bytes().fold(0xcbf29ce484222325, |hash, byte| {
-        (hash ^ u64::from(byte)).wrapping_mul(0x100000001b3)
-    })
-}
 
 #[derive(Clone, Default)]
 /// 结构体：Editor 撤销历史。
@@ -63,7 +58,7 @@ impl EditorUndoHistory {
 
     /// 同步 external for doc。
     pub(super) fn sync_external_for_doc(&mut self, doc_identity: &str, body: &str, cursor: usize) {
-        let hash = fast_text_hash(body);
+        let hash = crate::util::fnv1a_64(body.as_bytes());
         if doc_identity != self.last_doc_identity {
             self.undo.clear();
             self.redo.clear();
@@ -77,7 +72,7 @@ impl EditorUndoHistory {
             self.undo.clear();
             self.redo.clear();
             self.last_len = body.len();
-            self.last_hash = fast_text_hash(body);
+            self.last_hash = crate::util::fnv1a_64(body.as_bytes());
             self.last_cursor = cursor;
             self.last_edit_at = None;
             self.last_op_was_delete = false;
@@ -92,7 +87,7 @@ impl EditorUndoHistory {
         }
         self.redo.clear();
         self.last_len = body.len();
-        self.last_hash = fast_text_hash(body);
+        self.last_hash = crate::util::fnv1a_64(body.as_bytes());
         self.last_cursor = cursor;
         self.last_edit_at = None;
     }
@@ -100,7 +95,7 @@ impl EditorUndoHistory {
     /// 同步 after mutation。
     pub(super) fn sync_after_mutation(&mut self, body: &str, cursor: usize) {
         self.last_len = body.len();
-        self.last_hash = fast_text_hash(body);
+        self.last_hash = crate::util::fnv1a_64(body.as_bytes());
         self.last_cursor = cursor;
         self.last_edit_at = None;
     }
@@ -141,7 +136,7 @@ impl EditorUndoHistory {
             self.redo.clear();
         }
         self.last_len = new_body.len();
-        self.last_hash = fast_text_hash(new_body);
+        self.last_hash = crate::util::fnv1a_64(new_body.as_bytes());
         self.last_cursor = new_cursor;
         self.last_edit_at = Some(now);
         self.last_op_was_delete = is_delete;
@@ -157,7 +152,7 @@ impl EditorUndoHistory {
         self.redo.push((current_body.to_string(), current_cursor));
         self.trim_history();
         self.last_len = prev_text.len();
-        self.last_hash = fast_text_hash(&prev_text);
+        self.last_hash = crate::util::fnv1a_64(prev_text.as_bytes());
         self.last_cursor = prev_cursor;
         self.last_edit_at = None;
         Some((prev_text, prev_cursor))
@@ -173,7 +168,7 @@ impl EditorUndoHistory {
         self.undo.push((current_body.to_string(), current_cursor));
         self.trim_history();
         self.last_len = next_text.len();
-        self.last_hash = fast_text_hash(&next_text);
+        self.last_hash = crate::util::fnv1a_64(next_text.as_bytes());
         self.last_cursor = next_cursor;
         self.last_edit_at = None;
         Some((next_text, next_cursor))
