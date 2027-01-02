@@ -9,13 +9,13 @@
 Заметки, доски, базы данных, холсты и граф связей в одном нативном приложении на Rust.<br />
 Ваше хранилище состоит из обычных файлов на вашем диске.
 
-<a href="https://github.com/M1NATON/Krono/releases/latest"><img src="https://img.shields.io/badge/%D0%A1%D0%9A%D0%90%D0%A7%D0%90%D0%A2%D0%AC_KRONO-B87D4B?style=for-the-badge&logo=github&logoColor=white" alt="Скачать Krono" /></a>
+<a href="https://github.com/hy1174593347/Krono/releases/latest"><img src="https://img.shields.io/badge/%D0%A1%D0%9A%D0%90%D0%A7%D0%90%D0%A2%D0%AC_KRONO-B87D4B?style=for-the-badge&logo=github&logoColor=white" alt="Скачать Krono" /></a>
 
 <sub>Windows · macOS · Linux</sub>
 
 <p>
-  <a href="https://github.com/M1NATON/Krono/releases/latest"><img src="https://img.shields.io/github/v/release/M1NATON/Krono?style=flat-square&color=4FA876" alt="Последний релиз" /></a>
-  <a href="https://github.com/M1NATON/Krono/actions/workflows/ci.yml"><img src="https://github.com/M1NATON/Krono/actions/workflows/ci.yml/badge.svg?branch=main" alt="Статус CI" /></a>
+  <a href="https://github.com/hy1174593347/Krono/releases/latest"><img src="https://img.shields.io/github/v/release/hy1174593347/Krono?style=flat-square&color=4FA876" alt="Последний релиз" /></a>
+  <a href="https://github.com/hy1174593347/Krono/actions/workflows/ci.yml"><img src="https://github.com/hy1174593347/Krono/actions/workflows/ci.yml/badge.svg?branch=main" alt="Статус CI" /></a>
   <img src="https://img.shields.io/badge/status-early%20alpha-E06C75?style=flat-square" alt="Ранняя альфа" />
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-8C8980?style=flat-square" alt="Лицензия MIT" /></a>
 </p>
@@ -34,6 +34,10 @@
 
 > [!WARNING]
 > **Ранняя альфа-версия:** Krono находится на раннем этапе активной разработки. Функциональность, интерфейс и форматы настроек ещё меняются, возможны баги и несовместимые обновления. Регулярно делайте резервные копии хранилища, даже если используете синхронизацию с GitHub.
+
+> [!NOTE]
+> **Об этом репозитории:** это форк [M1NATON/Krono](https://github.com/M1NATON/Krono); версии развиваются независимо от оригинала.
+> Функция интеллект-карт интегрирована из [wang5333/ramo](https://github.com/wang5333/ramo) (Ramo — бесплатное открытое приложение для интеллект-карт на Rust).
 
 ---
 
@@ -184,8 +188,8 @@ Workflow-файлы лежат в [.github/workflows](.github/workflows):
 - **`release.yml`** — при пуше тега `v*` собирает и публикует установщик/ZIP для Windows, AppImage/tar.gz для Linux и `.dmg` (`arm64` и `x86_64`) для macOS, генерирует `SHA256SUMS`, подписывает его **Ed25519** (`SHA256SUMS.sig`) и прикладывает **build provenance attestations**:
 
 ```sh
-git tag v0.6.0
-git push origin v0.6.0
+git tag v0.7.1
+git push origin v0.7.1
 ```
 
 ---

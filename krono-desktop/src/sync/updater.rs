@@ -16,7 +16,10 @@ use std::{
     time::Duration,
 };
 
-pub const DEFAULT_UPDATE_REPO: &str = "M1NATON/Krono";
+/// 自动更新检查的 GitHub 仓库（owner/repo）。
+/// release.yml 发布到触发仓库，因此这里必须与代码托管仓库一致，
+/// 否则应用会去别的仓库找 Release。
+pub const DEFAULT_UPDATE_REPO: &str = "hy1174593347/Krono";
 const RELEASE_SIGNING_PUBKEY_HEX: Option<&str> = option_env!("KRONO_RELEASE_PUBKEY_HEX");
 pub const CURRENT_APP_VERSION: &str = env!("KRONO_APP_VERSION");
 

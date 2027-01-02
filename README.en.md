@@ -9,13 +9,13 @@
 Notes, boards, databases, canvas and graph in one native Rust app.<br />
 Your vault lives in plain files on your own disk.
 
-<a href="https://github.com/M1NATON/Krono/releases/latest"><img src="https://img.shields.io/badge/DOWNLOAD_KRONO-B87D4B?style=for-the-badge&logo=github&logoColor=white" alt="Download Krono" /></a>
+<a href="https://github.com/hy1174593347/Krono/releases/latest"><img src="https://img.shields.io/badge/DOWNLOAD_KRONO-B87D4B?style=for-the-badge&logo=github&logoColor=white" alt="Download Krono" /></a>
 
 <sub>Windows · macOS · Linux</sub>
 
 <p>
-  <a href="https://github.com/M1NATON/Krono/releases/latest"><img src="https://img.shields.io/github/v/release/M1NATON/Krono?style=flat-square&color=4FA876" alt="Latest release" /></a>
-  <a href="https://github.com/M1NATON/Krono/actions/workflows/ci.yml"><img src="https://github.com/M1NATON/Krono/actions/workflows/ci.yml/badge.svg?branch=main" alt="CI workflow status" /></a>
+  <a href="https://github.com/hy1174593347/Krono/releases/latest"><img src="https://img.shields.io/github/v/release/hy1174593347/Krono?style=flat-square&color=4FA876" alt="Latest release" /></a>
+  <a href="https://github.com/hy1174593347/Krono/actions/workflows/ci.yml"><img src="https://github.com/hy1174593347/Krono/actions/workflows/ci.yml/badge.svg?branch=main" alt="CI workflow status" /></a>
   <img src="https://img.shields.io/badge/status-early%20alpha-E06C75?style=flat-square" alt="Early Alpha" />
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-8C8980?style=flat-square" alt="MIT License" /></a>
 </p>
@@ -34,6 +34,10 @@ Your vault lives in plain files on your own disk.
 
 > [!WARNING]
 > **Early Alpha:** Krono is currently in an early alpha stage of active development. Features, UI layouts, and configuration formats are still evolving and may contain bugs or breaking changes. Back up your vault regularly, even if you use GitHub Sync.
+
+> [!NOTE]
+> **About this repository:** This is a fork of [M1NATON/Krono](https://github.com/M1NATON/Krono); its versioning evolves independently of upstream.
+> The mind map feature is integrated from [wang5333/ramo](https://github.com/wang5333/ramo) (Ramo, a free open-source mind mapping app written in Rust).
 
 ---
 
@@ -184,8 +188,8 @@ Workflows in [.github/workflows](.github/workflows):
 - **`release.yml`** — builds and publishes the Windows installer/ZIP, Linux AppImage/tar.gz, and macOS `.dmg` (`arm64` & `x86_64`) automatically on `v*` tags, generates `SHA256SUMS`, signs it with **Ed25519** (`SHA256SUMS.sig`), and attaches **build provenance attestations**:
 
 ```sh
-git tag v0.6.0
-git push origin v0.6.0
+git tag v0.7.1
+git push origin v0.7.1
 ```
 
 ---

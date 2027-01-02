@@ -9,13 +9,13 @@
 笔记、看板、数据库、画布与关系图谱，全部集成在一个原生 Rust 应用中。<br />
 你的知识库以纯文本文件的形式保存在你自己的磁盘上。
 
-<a href="https://github.com/M1NATON/Krono/releases/latest"><img src="https://img.shields.io/badge/DOWNLOAD_KRONO-B87D4B?style=for-the-badge&logo=github&logoColor=white" alt="下载 Krono" /></a>
+<a href="https://github.com/hy1174593347/Krono/releases/latest"><img src="https://img.shields.io/badge/DOWNLOAD_KRONO-B87D4B?style=for-the-badge&logo=github&logoColor=white" alt="下载 Krono" /></a>
 
 <sub>Windows · macOS · Linux</sub>
 
 <p>
-  <a href="https://github.com/M1NATON/Krono/releases/latest"><img src="https://img.shields.io/github/v/release/M1NATON/Krono?style=flat-square&color=4FA876" alt="最新版本" /></a>
-  <a href="https://github.com/M1NATON/Krono/actions/workflows/ci.yml"><img src="https://img.shields.io/github/actions/workflow/status/M1NATON/Krono/ci.yml?branch=main&style=flat-square" alt="CI 状态" /></a>
+  <a href="https://github.com/hy1174593347/Krono/releases/latest"><img src="https://img.shields.io/github/v/release/hy1174593347/Krono?style=flat-square&color=4FA876" alt="最新版本" /></a>
+  <a href="https://github.com/hy1174593347/Krono/actions/workflows/ci.yml"><img src="https://img.shields.io/github/actions/workflow/status/hy1174593347/Krono/ci.yml?branch=main&style=flat-square" alt="CI 状态" /></a>
   <img src="https://img.shields.io/badge/status-early%20alpha-E06C75?style=flat-square" alt="早期 Alpha" />
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-8C8980?style=flat-square" alt="MIT 许可证" /></a>
 </p>
@@ -34,6 +34,10 @@
 
 > [!WARNING]
 > **早期 Alpha：** Krono 目前处于积极开发的早期 Alpha 阶段。功能、界面布局和配置格式仍在演进，可能存在 bug 或不兼容变更。即使使用 GitHub 同步，也请定期备份你的知识库。
+
+> [!NOTE]
+> **关于本仓库：** 这是 [M1NATON/Krono](https://github.com/M1NATON/Krono) 的 fork，版本与上游保持独立演进。
+> 其中的思维导图功能集成自 [wang5333/ramo](https://github.com/wang5333/ramo)（千枝 Ramo，纯 Rust 编写的开源思维导图应用）。
 
 ---
 
@@ -184,8 +188,8 @@ MACOSX_DEPLOYMENT_TARGET=10.13 cargo build --release --locked --target x86_64-ap
 - **`release.yml`** — 在 `v*` 标签上自动构建并发布 Windows 安装器/ZIP、Linux AppImage/tar.gz 与 macOS `.dmg`（`arm64` 与 `x86_64`），生成 `SHA256SUMS`、用 **Ed25519** 签名（`SHA256SUMS.sig`），并附加**构建来源证明（attestations）**：
 
 ```sh
-git tag v0.6.0
-git push origin v0.6.0
+git tag v0.7.1
+git push origin v0.7.1
 ```
 
 ---
