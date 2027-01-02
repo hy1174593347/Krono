@@ -603,9 +603,7 @@ impl KronoApp {
                 .name("krono-startup".into())
                 .stack_size(crate::BG_THREAD_STACK_BYTES)
                 .spawn(move || {
-                    let mut cfg = match crate::config::AppConfig::load_with_existed().0 {
-                        cfg => cfg,
-                    };
+                    let mut cfg = crate::config::AppConfig::load_with_existed().0;
                     // 1) git 自动关联：仅当用户未配置同步仓库时探测外层仓库。
                     let mut auto_linked_repo: Option<String> = None;
                     if git_probe_enabled {
