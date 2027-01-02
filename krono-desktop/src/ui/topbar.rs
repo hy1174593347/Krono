@@ -1670,6 +1670,8 @@ fn render_recent_tabs_bar(
                                 },
                                 s.tab_ctx_open_right,
                                 s.tab_ctx_close,
+                                s.tab_ctx_close_others,
+                                s.tab_ctx_close_all,
                             ],
                         );
                         resp.context_menu(|ui| {
@@ -1698,11 +1700,40 @@ fn render_recent_tabs_bar(
                                 ui.add_space(3.0);
                                 hairline_h(ui, p);
                                 ui.add_space(3.0);
-                                if context_menu_row(ui, p, Icon::Close, s.tab_ctx_close, false)
-                                    .clicked()
-                                {
-                                    actions
-                                        .push(ShellAction::CloseRecentTab(tab_target_ctx).into());
+                                let close_this =
+                                    context_menu_row(ui, p, Icon::Close, s.tab_ctx_close, false)
+                                        .clicked();
+                                let close_others = context_menu_row(
+                                    ui,
+                                    p,
+                                    Icon::Close,
+                                    s.tab_ctx_close_others,
+                                    false,
+                                )
+                                .clicked();
+                                let close_all = context_menu_row(
+                                    ui,
+                                    p,
+                                    Icon::Close,
+                                    s.tab_ctx_close_all,
+                                    false,
+                                )
+                                .clicked();
+                                if close_this {
+                                    actions.push(
+                                        ShellAction::CloseRecentTab(tab_target_ctx.clone()).into(),
+                                    );
+                                    ui.close();
+                                }
+                                if close_others {
+                                    actions.push(
+                                        ShellAction::CloseOtherRecentTabs(tab_target_ctx.clone())
+                                            .into(),
+                                    );
+                                    ui.close();
+                                }
+                                if close_all {
+                                    actions.push(ShellAction::CloseAllRecentTabs.into());
                                     ui.close();
                                 }
                             }

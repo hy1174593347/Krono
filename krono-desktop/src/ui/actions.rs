@@ -320,6 +320,10 @@ pub enum ShellAction {
     NavForward,
     OpenNavTarget(NavTarget),
     CloseRecentTab(NavTarget),
+    /// 关闭除指定标签页外的所有其他标签页（右键菜单"关闭其他标签页"）。
+    CloseOtherRecentTabs(NavTarget),
+    /// 关闭所有标签页（右键菜单"关闭所有标签页"）。
+    CloseAllRecentTabs,
     SetViewMode(ViewMode),
     ReturnToNotesTab,
     SetEditorMode(EditorMode),

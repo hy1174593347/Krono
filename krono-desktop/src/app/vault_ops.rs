@@ -533,6 +533,63 @@ impl KronoApp {
         self.persist_open_tabs_state();
     }
 
+    /// 关闭除 `keep` 外的所有标签页（右键菜单"关闭其他标签页"）。
+    /// 固定（pinned）标签页不参与：与主流编辑器行为一致。
+    /// 先落盘当前文档，失败则中止；`keep` 是当前右键的标签，关闭后视图不动。
+    pub(super) fn close_other_tabs_and_update_view(&mut self, keep: &NavTarget) {
+        let pinned: Vec<NavTarget> = self
+            .nav
+            .recent_tabs
+            .iter()
+            .filter(|t| *t == keep || self.is_tab_pinned(t))
+            .cloned()
+            .collect();
+        let victims: Vec<NavTarget> = self
+            .nav
+            .recent_tabs
+            .iter()
+            .filter(|t| !pinned.contains(t))
+            .cloned()
+            .collect();
+        if victims.is_empty() {
+            return;
+        }
+        if !self.ensure_flushed_or_toast() {
+            return;
+        }
+        self.nav.recent_tabs.retain(|t| pinned.contains(t));
+        self.nav.tab_mru.retain(|t| pinned.contains(t));
+        // 分屏内容与即将关闭的标签页匹配时也一并关闭
+        if let Some(right) = self.split.right.as_ref() {
+            let matches_victim = match right {
+                SplitContent::Note(st) => {
+                    victims.iter().any(|v| matches!(v, NavTarget::Note(p) if p == &st.path))
+                }
+                SplitContent::Collection(st) => victims.iter().any(|v| {
+                    matches!(v, NavTarget::Collection(p) if st.path.as_deref() == Some(p.as_str()))
+                }),
+            };
+            if matches_victim {
+                self.close_split();
+            }
+        }
+        self.persist_open_tabs_state();
+    }
+
+    /// 关闭所有标签页（右键菜单"关闭所有标签页"）。
+    pub(super) fn close_all_tabs_and_update_view(&mut self) {
+        if !self.ensure_flushed_or_toast() {
+            return;
+        }
+        self.nav.recent_tabs.clear();
+        self.nav.tab_mru.retain(|_| false);
+        if self.split.right.is_some() {
+            self.close_split();
+        }
+        self.enter_empty_state();
+        self.persist_open_tabs_state();
+    }
+
     pub(super) fn sync_and_save_vault_ui_state(&mut self) {
         let mut changed = false;
 

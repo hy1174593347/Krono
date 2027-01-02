@@ -183,6 +183,12 @@ impl KronoApp {
             ShellAction::CloseRecentTab(target) => {
                 self.close_tab_and_update_view(&target);
             }
+            ShellAction::CloseOtherRecentTabs(target) => {
+                self.close_other_tabs_and_update_view(&target);
+            }
+            ShellAction::CloseAllRecentTabs => {
+                self.close_all_tabs_and_update_view();
+            }
             ShellAction::SetViewMode(mode) => {
                 if self.view_mode != mode {
                     self.input.view_anim_at = Some(Instant::now());
