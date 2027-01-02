@@ -159,6 +159,7 @@ fn palette_preview_worker(ctx: &egui::Context) -> Arc<Mutex<PalettePreviewWorker
             let (results, rx) = mpsc::channel::<PreviewResult>();
             thread::Builder::new()
                 .name("krono-palette-preview".into())
+                .stack_size(crate::BG_THREAD_STACK_BYTES)
                 .spawn(move || {
                     while let Ok(mut request) = requests.recv() {
                         while let Ok(latest) = requests.try_recv() {

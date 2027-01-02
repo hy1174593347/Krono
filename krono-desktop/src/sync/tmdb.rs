@@ -195,6 +195,7 @@ pub fn spawn_search_multi(
     let (tx_err, ctx_err, query_err) = (tx.clone(), ctx.clone(), query.clone());
     if thread::Builder::new()
         .name("krono-tmdb-search".into())
+        .stack_size(crate::BG_THREAD_STACK_BYTES)
         .spawn(move || {
             let _guard = slot;
             if TMDB_SEARCH_GEN.load(Ordering::Acquire) != gen {
@@ -245,6 +246,7 @@ pub fn spawn_fetch_details(
     );
     if thread::Builder::new()
         .name("krono-tmdb-details".into())
+        .stack_size(crate::BG_THREAD_STACK_BYTES)
         .spawn(move || {
             let _guard = slot;
             let res = fetch_details_sync(&token, &item, lang, tmdb_lang);
@@ -285,6 +287,7 @@ pub fn spawn_fetch_recommendations(
     let (tx_err, ctx_err) = (tx.clone(), ctx.clone());
     if thread::Builder::new()
         .name("krono-tmdb-recs".into())
+        .stack_size(crate::BG_THREAD_STACK_BYTES)
         .spawn(move || {
             let _guard = slot;
             let res = fetch_recommendations_sync(&token, &seeds, &existing_ids, lang, tmdb_lang);
@@ -316,6 +319,7 @@ pub fn spawn_search_books(
     let (tx_err, ctx_err, query_err) = (tx.clone(), ctx.clone(), query.clone());
     if thread::Builder::new()
         .name("krono-openlib-search".into())
+        .stack_size(crate::BG_THREAD_STACK_BYTES)
         .spawn(move || {
             let _guard = slot;
             if BOOK_SEARCH_GEN.load(Ordering::Acquire) != gen {
@@ -818,6 +822,7 @@ pub fn spawn_discover_by_genres(
     let (tx_err, ctx_err) = (tx.clone(), ctx.clone());
     if thread::Builder::new()
         .name("krono-tmdb-discover".into())
+        .stack_size(crate::BG_THREAD_STACK_BYTES)
         .spawn(move || {
             let _guard = slot;
             let res = discover_by_genres_sync(

@@ -164,6 +164,7 @@ impl UpdateWorker {
         let tx = self.tx.clone();
         match std::thread::Builder::new()
             .name("krono-update-check".into())
+            .stack_size(crate::BG_THREAD_STACK_BYTES)
             .spawn(move || {
                 let res = check_latest_release(DEFAULT_UPDATE_REPO, include_prerelease, lang)
                     .map(|opt| opt.map(Box::new));
@@ -190,6 +191,7 @@ impl UpdateWorker {
         let tx = self.tx.clone();
         match std::thread::Builder::new()
             .name("krono-update-install".into())
+            .stack_size(crate::BG_THREAD_STACK_BYTES)
             .spawn(move || {
                 let res = download_and_apply_update(&update, lang);
                 let _ = tx.send(UpdateEvent::InstallFinished(res));

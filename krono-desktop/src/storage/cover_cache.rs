@@ -68,6 +68,7 @@ impl CoverCache {
             let tx = res_tx.clone();
             let _ = thread::Builder::new()
                 .name(format!("krono-cover-{idx}"))
+                .stack_size(crate::BG_THREAD_STACK_BYTES)
                 .spawn(move || worker_loop(rx, tx));
         }
 

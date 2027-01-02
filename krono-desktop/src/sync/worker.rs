@@ -106,6 +106,7 @@ impl SyncWorker {
         let tx = self.tx.clone();
         let spawn_res = std::thread::Builder::new()
             .name("krono-github-test".into())
+            .stack_size(crate::BG_THREAD_STACK_BYTES)
             .spawn(move || {
                 let res = test_connection(&repo, &token, lang);
                 let _ = tx.send(SyncEvent::TestResult(res));
@@ -137,6 +138,7 @@ impl SyncWorker {
         let tx = self.tx.clone();
         let spawn_res = std::thread::Builder::new()
             .name("krono-github-sync".into())
+            .stack_size(crate::BG_THREAD_STACK_BYTES)
             .spawn(move || {
                 let res = sync_with_github(
                     &req.vault_dir,

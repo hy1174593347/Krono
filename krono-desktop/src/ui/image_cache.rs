@@ -111,6 +111,7 @@ impl DecodePool {
             let tx = res_tx.clone();
             let _ = std::thread::Builder::new()
                 .name(format!("krono-img-decode-{worker_idx}"))
+                .stack_size(crate::BG_THREAD_STACK_BYTES)
                 .spawn(move || loop {
                     let job = {
                         let Ok(guard) = rx.lock() else { break };

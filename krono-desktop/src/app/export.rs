@@ -103,6 +103,7 @@ impl KronoApp {
         let ctx_bg = ctx.clone();
         if std::thread::Builder::new()
             .name("krono-export".into())
+            .stack_size(crate::BG_THREAD_STACK_BYTES)
             .spawn(move || {
                 if let Some(res) = job() {
                     let _ = tx.send(res);

@@ -56,6 +56,7 @@ impl VaultWatcher {
         let worker = Arc::clone(&state);
         std::thread::Builder::new()
             .name("krono-vault-watcher".into())
+            .stack_size(crate::BG_THREAD_STACK_BYTES)
             .spawn(move || worker.run(tx, ctx))
             .ok();
         Self { rx, state }

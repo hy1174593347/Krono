@@ -23,6 +23,11 @@ mod sync;
 mod tray;
 mod ui;
 
+/// 后台线程栈大小。Windows 上线程默认预留 2 MB 栈（虚拟地址），
+/// Krono 常驻 20+ 后台线程，统一压到 512 KB 可显著降低虚拟内存占用；
+/// 这些线程只做网络请求、文件 I/O 与轻计算，没有深递归。
+pub(crate) const BG_THREAD_STACK_BYTES: usize = 512 * 1024;
+
 fn append_crash_log(kind: &str, details: &str) {
     const MAX_CRASH_LOG_BYTES: u64 = 1024 * 1024;
     let path = config::crash_log_path();
@@ -91,6 +96,10 @@ fn main() -> eframe::Result<()> {
     }
     let mut options = eframe::NativeOptions {
         renderer: eframe::Renderer::Glow,
+        // 关闭 MSAA（默认 4x）：1080p 下 4x 多重采样的颜色/解析缓冲约占
+        // 30-40 MB 显存与驱动共享内存。egui 文字自带羽化、圆角本身是
+        // 覆盖式抗锯齿，降到 1x 肉眼几乎无差别，空闲内存明显下降。
+        multisampling: 1,
         viewport,
         ..Default::default()
     };

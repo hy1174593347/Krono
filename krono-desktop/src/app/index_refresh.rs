@@ -55,6 +55,7 @@ impl IndexRefreshWorker {
         let epoch_bg = Arc::clone(&epoch);
         let spawned = thread::Builder::new()
             .name("krono-index-refresh".into())
+            .stack_size(crate::BG_THREAD_STACK_BYTES)
             .spawn(move || {
                 while let Ok(mut job) = jrx.recv() {
                     for next in jrx.try_iter() {

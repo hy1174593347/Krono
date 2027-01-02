@@ -203,6 +203,7 @@ fn thumb_pipeline() -> &'static Mutex<ThumbPipeline> {
         let (done_tx, done_rx) = mpsc::channel::<(BgArtPreset, egui::ColorImage)>();
         std::thread::Builder::new()
             .name("krono-bg-thumbs".into())
+            .stack_size(crate::BG_THREAD_STACK_BYTES)
             .spawn(move || {
                 while let Ok((preset, ctx)) = job_rx.recv() {
                     let Some(bytes) = builtin_bytes(preset) else {
@@ -451,6 +452,7 @@ fn bg_pipeline() -> &'static Mutex<ActiveBgPipeline> {
         let (done_tx, done_rx) = mpsc::channel::<BgJobDone>();
         std::thread::Builder::new()
             .name("krono-bg-worker".into())
+            .stack_size(crate::BG_THREAD_STACK_BYTES)
             .spawn(move || {
                 let mut cached_custom: Option<(String, i64, u64, Arc<DecodedCustomSource>)> = None;
                 while let Ok(job) = job_rx.recv() {
