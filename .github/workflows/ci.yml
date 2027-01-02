@@ -6,59 +6,44 @@ on:
   pull_request:
   workflow_dispatch:
 
-# 保留"每次 run 都跑完"的意图，但用 ref 分组而非 run_id：
-# - 同一分支连续推送：排队（不会互相取消，也不会丢 run）
-# - 不同分支/PR：并发（不互相阻塞）
-# 如果你确实想"完全无并发控制"，删掉本段即可，但要注意免费账户 20 并发槽上限。
 concurrency:
   group: ci-${{ github.repository }}-${{ github.ref }}
-  cancel-in-progress: false
+  cancel-in-progress: true
 
 env:
   CARGO_TERM_COLOR: always
   CARGO_INCREMENTAL: 0
+  CARGO_BUILD_JOBS: 2
 
 permissions:
   contents: read
 
 jobs:
-  build-and-test:
+  build-linux-windows:
     name: ${{ matrix.name }}
     runs-on: ${{ matrix.os }}
-    timeout-minutes: 45                       # ✅ 防止卡死耗尽 6h 上限
+    timeout-minutes: 45
     strategy:
       fail-fast: false
-      # 默认就是 max-parallel = 矩阵大小；显式写 4 是文档化。
-      # 保留无害，但要知道这不是"新增能力"，只是声明。
-      max-parallel: 4
+      max-parallel: 2
       matrix:
         include:
           - name: Windows (x86_64)
             os: windows-latest
             target: x86_64-pc-windows-msvc
             platform: windows
+
           - name: Linux (x86_64)
             os: ubuntu-latest
             target: x86_64-unknown-linux-gnu
             platform: linux
-          - name: macOS (Apple Silicon)
-            os: macos-15
-            target: aarch64-apple-darwin
-            platform: macos
-            macos_target: "11.0"
-          - name: macOS (Intel)
-            os: macos-15
-            target: x86_64-apple-darwin
-            platform: macos
-            macos_target: "10.13"
-            cross_macos: true
 
     steps:
       - name: Checkout repository
         uses: actions/checkout@v5
         with:
           fetch-depth: 1
-          persist-credentials: false          # ✅ 安全：fork PR 不携带 token
+          persist-credentials: false
 
       - name: Install Linux graphics & windowing dev libraries
         if: matrix.platform == 'linux'
@@ -80,12 +65,9 @@ jobs:
         uses: Swatinem/rust-cache@v2
         with:
           key: ${{ matrix.target }}
-          cache-on-failure: true
           workspaces: "."
-
-      - name: Configure macOS deployment target
-        if: matrix.platform == 'macos'
-        run: echo "MACOSX_DEPLOYMENT_TARGET=${{ matrix.macos_target }}" >> "$GITHUB_ENV"
+          cache-on-failure: true
+          save-if: ${{ github.ref == 'refs/heads/main' || github.ref == 'refs/heads/master' }}
 
       - name: Run Clippy
         if: matrix.platform == 'linux'
@@ -93,16 +75,55 @@ jobs:
 
       - name: Run workspace tests
         shell: bash
-        run: |
-          if [[ "${{ matrix.cross_macos }}" == "true" ]]; then
-            if arch -x86_64 /usr/bin/true >/dev/null 2>&1; then
-              cargo test --workspace --locked --target "${{ matrix.target }}"
-            else
-              cargo test --workspace --locked --no-run --target "${{ matrix.target }}"
-            fi
-          else
-            cargo test --workspace --locked --target "${{ matrix.target }}"
-          fi
+        run: cargo test --workspace --locked --target "${{ matrix.target }}"
+
+  build-macos:
+    name: ${{ matrix.name }}
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      # 关键：macOS 串行，单次 run 最多只占 1 个 macOS 并发槽。
+      # 如果确认账户 macOS 槽位充足，可改回 2。
+      max-parallel: 1
+      matrix:
+        include:
+          - name: macOS (Apple Silicon)
+            os: macos-15
+            target: aarch64-apple-darwin
+            macos_target: "11.0"
+
+          - name: macOS (Intel)
+            os: macos-15-intel
+            target: x86_64-apple-darwin
+            macos_target: "10.13"
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v5
+        with:
+          fetch-depth: 1
+          persist-credentials: false
+
+      - name: Install Rust toolchain
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: ${{ matrix.target }}
+
+      - name: Cache Cargo artifacts
+        uses: Swatinem/rust-cache@v2
+        with:
+          key: ${{ matrix.target }}
+          workspaces: "."
+          cache-on-failure: true
+          save-if: ${{ github.ref == 'refs/heads/main' || github.ref == 'refs/heads/master' }}
+
+      - name: Configure macOS deployment target
+        run: echo "MACOSX_DEPLOYMENT_TARGET=${{ matrix.macos_target }}" >> "$GITHUB_ENV"
+
+      - name: Run workspace tests
+        shell: bash
+        run: cargo test --workspace --locked --target "${{ matrix.target }}"
 
   lint-and-audit:
     name: Format, Deny & Unused Deps

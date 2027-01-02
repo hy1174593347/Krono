@@ -11,8 +11,6 @@ on:
         required: true
         default: "v0.3.1"
 
-# tag 触发：通常不重叠，但 workflow_dispatch 可能被频繁手动触发；
-# 这里用 tag/ref 分组而非 run_id，避免 dispatch 之间排队。
 concurrency:
   group: release-${{ github.repository }}-${{ github.ref }}
   cancel-in-progress: false
@@ -25,37 +23,27 @@ permissions:
 env:
   CARGO_TERM_COLOR: always
   CARGO_INCREMENTAL: 0
+  CARGO_BUILD_JOBS: 2
 
 jobs:
-  build:
+  build-linux-windows:
     name: Build ${{ matrix.name }}
     runs-on: ${{ matrix.os }}
     timeout-minutes: 60
     strategy:
       fail-fast: false
-      max-parallel: 4
+      max-parallel: 2
       matrix:
         include:
           - name: Windows (x86_64)
             os: windows-latest
             target: x86_64-pc-windows-msvc
             platform: windows
+
           - name: Linux (x86_64)
             os: ubuntu-latest
             target: x86_64-unknown-linux-gnu
             platform: linux
-          - name: macOS (Apple Silicon)
-            os: macos-15
-            target: aarch64-apple-darwin
-            platform: macos
-            macos_arch: arm64
-            macos_target: "11.0"
-          - name: macOS (Intel)
-            os: macos-15
-            target: x86_64-apple-darwin
-            platform: macos
-            macos_arch: x86_64
-            macos_target: "10.13"
 
     steps:
       - name: Checkout repository
@@ -97,25 +85,12 @@ jobs:
         uses: Swatinem/rust-cache@v2
         with:
           key: release-${{ matrix.target }}
-          cache-on-failure: true
           workspaces: "."
+          cache-on-failure: true
 
-      - name: Configure macOS deployment target
-        if: matrix.platform == 'macos'
-        run: echo "MACOSX_DEPLOYMENT_TARGET=${{ matrix.macos_target }}" >> "$GITHUB_ENV"
-
-      - name: Run workspace tests (reads tests/ directories)
+      - name: Run workspace tests
         shell: bash
-        run: |
-          if [[ "${{ matrix.target }}" == "x86_64-apple-darwin" && "$(uname -m)" == "arm64" ]]; then
-            if arch -x86_64 /usr/bin/true >/dev/null 2>&1; then
-              cargo test --workspace --locked --target "${{ matrix.target }}"
-            else
-              cargo test --workspace --locked --no-run --target "${{ matrix.target }}"
-            fi
-          else
-            cargo test --workspace --locked --target "${{ matrix.target }}"
-          fi
+        run: cargo test --workspace --locked --target "${{ matrix.target }}"
 
       - name: Build release binary
         env:
@@ -134,7 +109,9 @@ jobs:
           $outDir = (Resolve-Path "dist").Path
 
           & .\packaging\windows\package.ps1 `
-            -BinaryPath $bin -Version $tag -OutDir $outDir
+            -BinaryPath $bin `
+            -Version $tag `
+            -OutDir $outDir
 
           $iscc = Get-Command iscc -ErrorAction SilentlyContinue | Select-Object -ExpandProperty Source
           if (-not $iscc) {
@@ -179,8 +156,89 @@ jobs:
           tar -C dist -czf "dist/krono-${TAG}-linux-x86_64.tar.gz" "krono-${TAG}-linux-x86_64"
           rm -rf "$STAGE"
 
+      - name: Upload packaged artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: dist-${{ matrix.target }}
+          path: |
+            dist/*.exe
+            dist/*.zip
+            dist/*.AppImage
+            dist/*.tar.gz
+            dist/*.dmg
+          if-no-files-found: error
+          retention-days: 14
+
+  build-macos:
+    name: Build ${{ matrix.name }}
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      # 如果要严格省 macOS 并发槽，改成 1；
+      # 要 4 平台同时出包，这里保持 2。
+      max-parallel: 2
+      matrix:
+        include:
+          - name: macOS (Apple Silicon)
+            os: macos-15
+            target: aarch64-apple-darwin
+            macos_arch: arm64
+            macos_target: "11.0"
+
+          - name: macOS (Intel)
+            os: macos-15-intel
+            target: x86_64-apple-darwin
+            macos_arch: x86_64
+            macos_target: "10.13"
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v5
+        with:
+          fetch-depth: 1
+          persist-credentials: false
+
+      - name: Resolve release tag
+        id: meta
+        shell: bash
+        run: |
+          if [[ "${{ github.event_name }}" == "workflow_dispatch" ]]; then
+            TAG="${{ inputs.tag }}"
+          else
+            TAG="${GITHUB_REF_NAME}"
+          fi
+          CLEAN_VER="${TAG#v}"
+          echo "tag=${TAG}" >> "$GITHUB_OUTPUT"
+          echo "version=${CLEAN_VER}" >> "$GITHUB_OUTPUT"
+          echo "KRONO_VERSION=${CLEAN_VER}" >> "$GITHUB_ENV"
+
+      - name: Install Rust toolchain
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: ${{ matrix.target }}
+
+      - name: Cache Cargo artifacts
+        uses: Swatinem/rust-cache@v2
+        with:
+          key: release-${{ matrix.target }}
+          workspaces: "."
+          cache-on-failure: true
+
+      - name: Configure macOS deployment target
+        run: echo "MACOSX_DEPLOYMENT_TARGET=${{ matrix.macos_target }}" >> "$GITHUB_ENV"
+
+      - name: Run workspace tests
+        shell: bash
+        run: cargo test --workspace --locked --target "${{ matrix.target }}"
+
+      - name: Build release binary
+        env:
+          KRONO_VERSION: ${{ steps.meta.outputs.version }}
+          KRONO_RELEASE_PUBKEY_HEX: ${{ vars.KRONO_RELEASE_PUBKEY_HEX }}
+        run: cargo build --release --locked --target "${{ matrix.target }}" -p krono-desktop
+
       - name: Package macOS DMG
-        if: matrix.platform == 'macos'
         shell: bash
         run: |
           TAG="${{ steps.meta.outputs.tag }}"
@@ -195,17 +253,13 @@ jobs:
         with:
           name: dist-${{ matrix.target }}
           path: |
-            dist/*.exe
-            dist/*.zip
-            dist/*.AppImage
-            dist/*.tar.gz
             dist/*.dmg
           if-no-files-found: error
-          retention-days: 14                  # ✅ 避免 90 天默认占用配额
+          retention-days: 14
 
   release:
     name: Publish GitHub Release
-    needs: build
+    needs: [build-linux-windows, build-macos]
     if: startsWith(github.ref, 'refs/tags/v')
     runs-on: ubuntu-latest
     timeout-minutes: 15
@@ -215,7 +269,7 @@ jobs:
         uses: actions/download-artifact@v4
         with:
           path: release-assets
-          pattern: dist-*                     # ✅ 显式声明，只下载 build 产物
+          pattern: dist-*
           merge-multiple: true
 
       - name: Detect prerelease tag
@@ -242,7 +296,6 @@ jobs:
           sha256sum "${files[@]}" > SHA256SUMS
 
       - name: Sign SHA256SUMS (Ed25519)
-        # ✅ 修复：if 在步骤 env 生效前求值，原来写法永远为 false
         if: ${{ secrets.KRONO_RELEASE_SIGNING_KEY != '' }}
         env:
           SIGNING_KEY_PEM: ${{ secrets.KRONO_RELEASE_SIGNING_KEY }}
