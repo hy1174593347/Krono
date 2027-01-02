@@ -4,14 +4,15 @@ param(
     [Parameter(Mandatory = $true)]
     [string]$Version,
     [Parameter(Mandatory = $true)]
-    [string]$OutDir
+    [string]$OutDir,
+    [string]$Arch = "x86_64"
 )
 
 $ErrorActionPreference = "Stop"
 
 $RepoRoot = (Resolve-Path (Join-Path $PSScriptRoot "..\..")).Path
 $StagingRoot = Join-Path ([System.IO.Path]::GetTempPath()) ("krono_win_pkg_" + [Guid]::NewGuid().ToString("N"))
-$BundleDir = Join-Path $StagingRoot "krono-$Version-windows-x86_64"
+$BundleDir = Join-Path $StagingRoot "krono-$Version-windows-$Arch"
 
 try {
     New-Item -ItemType Directory -Force -Path $BundleDir | Out-Null
@@ -24,7 +25,7 @@ try {
     }
 
     New-Item -ItemType Directory -Force -Path $OutDir | Out-Null
-    $OutZip = Join-Path (Resolve-Path $OutDir).Path "krono-$Version-windows-x86_64.zip"
+    $OutZip = Join-Path (Resolve-Path $OutDir).Path "krono-$Version-windows-$Arch.zip"
     if (Test-Path $OutZip) {
         Remove-Item -Force $OutZip
     }

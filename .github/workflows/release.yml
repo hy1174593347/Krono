@@ -39,18 +39,36 @@ jobs:
     timeout-minutes: 60
     strategy:
       fail-fast: false
-      max-parallel: 2
+      max-parallel: 3
       matrix:
         include:
           - name: Windows (x86_64)
             os: windows-latest
             target: x86_64-pc-windows-msvc
             platform: windows
+            arch: x86_64
+            tests: run
+
+          - name: Windows (ARM64)
+            os: windows-latest
+            target: aarch64-pc-windows-msvc
+            platform: windows
+            arch: aarch64
+            tests: compile
 
           - name: Linux (x86_64)
             os: ubuntu-latest
             target: x86_64-unknown-linux-gnu
             platform: linux
+            arch: x86_64
+            tests: run
+
+          - name: Linux (ARM64)
+            os: ubuntu-24.04-arm
+            target: aarch64-unknown-linux-gnu
+            platform: linux
+            arch: aarch64
+            tests: run
 
     steps:
       - name: Checkout repository
@@ -96,8 +114,14 @@ jobs:
           cache-on-failure: true
 
       - name: Run workspace tests
+        if: matrix.tests == 'run'
         shell: bash
         run: cargo test --workspace --locked --target "${{ matrix.target }}"
+
+      - name: Compile-check workspace tests (no execution)
+        if: matrix.tests == 'compile'
+        shell: bash
+        run: cargo test --workspace --locked --target "${{ matrix.target }}" --no-run
 
       - name: Build release binary
         env:
@@ -118,6 +142,7 @@ jobs:
           & .\packaging\windows\package.ps1 `
             -BinaryPath $bin `
             -Version $tag `
+            -Arch "${{ matrix.arch }}" `
             -OutDir $outDir
 
           $iscc = Get-Command iscc -ErrorAction SilentlyContinue | Select-Object -ExpandProperty Source
@@ -133,11 +158,14 @@ jobs:
             choco install innosetup -y --no-progress
             $iscc = "C:\Program Files (x86)\Inno Setup 6\ISCC.exe"
           }
+          $isccArch = "x64compatible"
+          if ("${{ matrix.target }}".StartsWith("aarch64")) { $isccArch = "arm64" }
           & $iscc `
             "/DMyAppVersion=$cleanVer" `
             "/DBinaryPath=$bin" `
             "/DOutputDirPath=$outDir" `
-            "/DOutputFileBase=krono-$tag-windows-x86_64-setup" `
+            "/DArch=$isccArch" `
+            "/DOutputFileBase=krono-$tag-windows-${{ matrix.arch }}-setup" `
             "packaging\windows\krono.iss"
 
       - name: Package Linux AppImage & tar.gz
@@ -149,9 +177,9 @@ jobs:
 
           bash packaging/linux/make-appimage.sh \
             "$BIN" \
-            "dist/krono-${TAG}-linux-x86_64.AppImage"
+            "dist/krono-${TAG}-linux-${{ matrix.arch }}.AppImage"
 
-          STAGE="dist/krono-${TAG}-linux-x86_64"
+          STAGE="dist/krono-${TAG}-linux-${{ matrix.arch }}"
           mkdir -p "$STAGE"
           cp "$BIN" "${STAGE}/krono-desktop"
           chmod +x "${STAGE}/krono-desktop"
@@ -160,7 +188,7 @@ jobs:
           cp packaging/linux/install.sh "${STAGE}/install.sh"
           chmod +x "${STAGE}/install.sh"
           cp README.md README.ru.md LICENSE CHANGELOG.md "${STAGE}/"
-          tar -C dist -czf "dist/krono-${TAG}-linux-x86_64.tar.gz" "krono-${TAG}-linux-x86_64"
+          tar -C dist -czf "dist/krono-${TAG}-linux-${{ matrix.arch }}.tar.gz" "krono-${TAG}-linux-${{ matrix.arch }}"
           rm -rf "$STAGE"
 
       - name: Upload packaged artifact
@@ -335,9 +363,11 @@ jobs:
           body: |
             ### Downloads / Скачивание
             - **Windows (x86_64 Installer)**: `krono-${{ github.ref_name }}-windows-x86_64-setup.exe` — run the installer (also available as portable `.zip`).
+            - **Windows (ARM64 Installer)**: `krono-${{ github.ref_name }}-windows-aarch64-setup.exe` — for Snapdragon/XE devices (also available as portable `.zip`).
             - **macOS (Apple Silicon — M1–M4)**: `krono-${{ github.ref_name }}-macos-arm64.dmg` — drag **Krono.app** to **Applications**.
             - **macOS (Intel, 10.13+)**: `krono-${{ github.ref_name }}-macos-x86_64.dmg` — drag **Krono.app** to **Applications**.
             - **Linux (x86_64 AppImage)**: `krono-${{ github.ref_name }}-linux-x86_64.AppImage` — `chmod +x` and run directly (also available as `.tar.gz` with `./install.sh`).
+            - **Linux (ARM64 AppImage)**: `krono-${{ github.ref_name }}-linux-aarch64.AppImage` — for Raspberry Pi / ARM servers (also available as `.tar.gz` with `./install.sh`).
 
             > **macOS Beta Note:** These beta builds use ad-hoc signing (`codesign -s -`). If macOS Gatekeeper blocks the first launch, run:
             > ```sh

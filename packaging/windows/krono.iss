@@ -10,6 +10,9 @@
 #ifndef OutputFileBase
   #define OutputFileBase "krono-v0.6.0-windows-x86_64-setup"
 #endif
+#ifndef Arch
+  #define Arch "x64compatible"
+#endif
 
 [Setup]
 AppId={{8F3B9C12-4E27-4D8B-9A4C-1B7E2D5F6A30}
@@ -29,8 +32,8 @@ UninstallDisplayIcon={app}\krono-desktop.exe
 Compression=lzma2/max
 SolidCompression=yes
 WizardStyle=modern
-ArchitecturesAllowed=x64compatible
-ArchitecturesInstallIn64BitMode=x64compatible
+ArchitecturesAllowed={#Arch}
+ArchitecturesInstallIn64BitMode={#Arch}
 LicenseFile=..\..\LICENSE
 
 [Languages]

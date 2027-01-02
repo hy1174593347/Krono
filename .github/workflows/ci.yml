@@ -1,6 +1,7 @@
 # CI 工作流：每次推送 / 拉取请求 / 手动触发时执行。
 # 三个 job 相互独立、并行执行，互不影响：
-# - build-linux-windows：Windows 与 Linux 两个平台并行编译、跑 clippy 和全部测试；
+# - build-linux-windows：Windows/Linux 四平台（各含 x86_64 与 ARM64）并行编译、
+#   跑 clippy（仅 Linux）和全部测试；Windows ARM64 交叉编译只验证编译不执行测试；
 # - build-macos：macOS Apple Silicon 与 Intel 两个平台串行跑全部测试
 #   （macOS 并发槽有限，刻意串行省槽位）；
 # - lint-and-audit：代码格式检查（cargo fmt）、依赖审计（cargo deny）、
@@ -34,18 +35,32 @@ jobs:
     timeout-minutes: 45
     strategy:
       fail-fast: false
-      max-parallel: 2
+      max-parallel: 3
       matrix:
         include:
           - name: Windows (x86_64)
             os: windows-latest
             target: x86_64-pc-windows-msvc
             platform: windows
+            tests: run
+
+          - name: Windows (ARM64)
+            os: windows-latest
+            target: aarch64-pc-windows-msvc
+            platform: windows
+            tests: compile
 
           - name: Linux (x86_64)
             os: ubuntu-latest
             target: x86_64-unknown-linux-gnu
             platform: linux
+            tests: run
+
+          - name: Linux (ARM64)
+            os: ubuntu-24.04-arm
+            target: aarch64-unknown-linux-gnu
+            platform: linux
+            tests: run
 
     steps:
       - name: Checkout repository
@@ -83,8 +98,14 @@ jobs:
         run: cargo clippy --workspace --all-targets --locked --target "${{ matrix.target }}" -- -D warnings
 
       - name: Run workspace tests
+        if: matrix.tests == 'run'
         shell: bash
         run: cargo test --workspace --locked --target "${{ matrix.target }}"
+
+      - name: Compile-check workspace tests (no execution)
+        if: matrix.tests == 'compile'
+        shell: bash
+        run: cargo test --workspace --locked --target "${{ matrix.target }}" --no-run
 
   # macOS 构建测试矩阵：Apple Silicon 与 Intel 两个平台。
   build-macos:
