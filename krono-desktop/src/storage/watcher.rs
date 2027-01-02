@@ -189,7 +189,12 @@ impl WatchState {
             // Each watch owns its callback and channel, so late events from the old
             // registration cannot enter a new epoch, even when the path is unchanged.
             let (fs_tx, fs_rx) = mpsc::channel();
-            let watch_root = std::path::absolute(&dir).unwrap_or_else(|_| dir.clone());
+            // macOS 的 FSEvents 上报的是真实路径（如 /private/var/...），而临时
+            // 目录等符号链接路径（/var/...）必须规范化后才能和事件路径对上，
+            // 否则 strip_prefix 会把所有事件都过滤掉。失败时退回绝对路径。
+            let watch_root = std::fs::canonicalize(&dir)
+                .or_else(|_| std::path::absolute(&dir))
+                .unwrap_or_else(|_| dir.clone());
             let callback_root = watch_root.clone();
             let mut watcher = notify::recommended_watcher(move |event| {
                 let changes = notify_changes(event, &callback_root);
