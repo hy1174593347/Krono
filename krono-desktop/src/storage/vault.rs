@@ -761,6 +761,13 @@ pub fn ensure_starter_vault(vault_dir: &Path, lang: Lang) -> Result<(), String> 
     if !list_markdown_files(vault_dir).is_empty() {
         return Ok(());
     }
+    seed_starter_notes(vault_dir, lang)
+}
+
+/// 写入初始示例笔记到一个已创建、且不含任何 markdown 的 vault。
+/// 从 [`ensure_starter_vault`] 拆出，方便启动路径复用已经做过的目录遍历，
+/// 而不必为此再扫一遍磁盘。
+pub fn seed_starter_notes(vault_dir: &Path, lang: Lang) -> Result<(), String> {
 
     let notes: &[(&str, &str)] = match lang {
         Lang::Ru => &[
@@ -1560,10 +1567,20 @@ fn prune_empty_parent_dirs(vault_dir: &Path, full_path: &Path) {
 /// with Year/Month hub links) and separates diary boards (`daily/**/*.board.json` outside
 /// `daily/boards/` -> `daily/boards/<file>`), rewriting internal vault links cleanly.
 pub fn migrate_diary_hierarchy(vault_dir: &Path, lang: Lang) -> Result<usize, String> {
+    migrate_diary_hierarchy_from_walk(vault_dir, lang, list_markdown_files(vault_dir))
+}
+
+/// [`migrate_diary_hierarchy`] 的变体：复用调用方已经做过的目录遍历
+/// （启动路径上同一次遍历还要用于 warm 索引判定），
+/// 避免启动时为同一件事重复扫盘。
+pub fn migrate_diary_hierarchy_from_walk(
+    vault_dir: &Path,
+    lang: Lang,
+    md_files: Vec<DiskFileInfo>,
+) -> Result<usize, String> {
     let mut migrated = 0usize;
 
     // 1. Move flat daily/YYYY-MM-DD.md into daily/YYYY/MM/YYYY-MM-DD.md
-    let md_files = list_markdown_files(vault_dir);
     for info in md_files {
         if !info.rel_path.starts_with("daily/") {
             continue;

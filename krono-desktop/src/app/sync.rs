@@ -321,6 +321,7 @@ impl KronoApp {
     }
 
     pub(super) fn poll_background_events(&mut self, ctx: &egui::Context) {
+        self.poll_startup_probe(ctx);
         self.refresh_sync_vault_epoch();
         self.poll_git_events(ctx);
         if let Some((target, epoch, rx)) = self.pending_image_pick.take() {

@@ -28,6 +28,10 @@ enum WordScript {
 }
 
 pub struct SpellChecker {
+    /// 用户词典按需加载：构造时只记住 vault 路径，第一次
+    /// 真正用到词典时才读磁盘，启动首帧不再为此读文件。
+    vault_dir: PathBuf,
+    user_words_loaded: bool,
     en_dict: Option<Dictionary>,
     /// 俄语词典按需用：第一个西里尔字母单词出现时才在后台构建，
     /// 不写俄语时 ru_RU.dic 解析后的 trie 完全不占内存。
@@ -46,8 +50,9 @@ pub struct SpellChecker {
 
 impl SpellChecker {
     pub fn new(vault_dir: &Path) -> Self {
-        let user_words = load_user_dictionary(vault_dir);
         Self {
+            vault_dir: vault_dir.to_path_buf(),
+            user_words_loaded: false,
             en_dict: None,
             ru_dict: None,
             load_rx: None,
@@ -56,9 +61,18 @@ impl SpellChecker {
             ready: false,
             loading_started: false,
             check_cache: HashMap::new(),
-            user_words,
+            user_words: HashSet::new(),
             revision: 0,
         }
+    }
+
+    /// 首次使用时才从磁盘读取用户词典（后续调用幂等）。
+    fn ensure_user_words(&mut self) {
+        if self.user_words_loaded {
+            return;
+        }
+        self.user_words_loaded = true;
+        self.user_words = load_user_dictionary(&self.vault_dir);
     }
 
     pub fn ensure_loaded(&mut self) {
@@ -124,6 +138,8 @@ impl SpellChecker {
     }
 
     pub fn reload_user_dict(&mut self, vault_dir: &Path) {
+        self.vault_dir = vault_dir.to_path_buf();
+        self.user_words_loaded = true;
         self.user_words = load_user_dictionary(vault_dir);
         self.check_cache.clear();
         self.revision = self.revision.wrapping_add(1);
@@ -134,6 +150,7 @@ impl SpellChecker {
         if clean.is_empty() {
             return Ok(());
         }
+        self.ensure_user_words();
         self.user_words.insert(clean);
         self.check_cache.clear();
         self.revision = self.revision.wrapping_add(1);
@@ -147,6 +164,7 @@ impl SpellChecker {
         if let Some(&cached) = self.check_cache.get(word) {
             return cached;
         }
+        self.ensure_user_words();
         if self.user_words.contains(word) || self.user_words.contains(&word.to_lowercase()) {
             if self.check_cache.len() > 16_384 {
                 self.check_cache.clear();

@@ -209,7 +209,12 @@ impl WatchState {
                 && watcher
                     .as_mut()
                     .is_some_and(|w| w.watch(&watch_root, RecursiveMode::Recursive).is_ok());
-            let fallback_interval = Duration::from_secs(if watched { 60 } else { 5 });
+            let fallback_base = Duration::from_secs(if watched { 60 } else { 5 });
+            // 轮廓扫描自适应退避：连续多次 snapshot 无变化就把 fallback
+            // 间隔递增到上限（最多 8 倍），出现变化立即恢复，降低大 vault
+            // 空闲时每分钟一次的全量磁盘遍历。
+            let fallback_max = fallback_base * 8;
+            let mut quiet_rounds = 0u32;
             let mut last_scan = Instant::now();
             let mut prev = None;
             let mut pending = Changes::default();
@@ -217,7 +222,8 @@ impl WatchState {
             while !self.stop_flag.load(Ordering::Relaxed)
                 && self.vault_epoch.load(Ordering::SeqCst) == epoch
             {
-                if let Some(next) = self.settle(
+                let fallback_interval = scale_interval(fallback_base, quiet_rounds, fallback_max);
+                let settle_outcome = self.settle(
                     epoch,
                     prev.as_ref(),
                     &mut pending,
@@ -229,9 +235,12 @@ impl WatchState {
                         }
                         next
                     },
-                ) {
-                    prev = Some(next);
+                );
+                let settled = settle_outcome.is_some();
+                if settled {
+                    prev = settle_outcome;
                     last_scan = Instant::now();
+                    quiet_rounds = 0;
                     if let Some(update) = std::mem::take(&mut pending).into_update(epoch) {
                         if tx.send(update).is_err() {
                             return;
@@ -242,12 +251,18 @@ impl WatchState {
                 match fs_rx.recv_timeout(receive_interval) {
                     Ok(event) => {
                         pending.merge(event);
+                        quiet_rounds = 0;
                         std::thread::sleep(Duration::from_millis(180));
                         for event in fs_rx.try_iter() {
                             pending.merge(event);
                         }
                     }
-                    Err(RecvTimeoutError::Timeout) => {}
+                    Err(RecvTimeoutError::Timeout) => {
+                        // 本轮没有产生新的 snapshot 就累计一次静默轮次。
+                        if !settled {
+                            quiet_rounds = quiet_rounds.saturating_add(1);
+                        }
+                    }
                     Err(RecvTimeoutError::Disconnected) => std::thread::sleep(receive_interval),
                 }
             }
@@ -360,6 +375,13 @@ fn notify_changes(result: notify::Result<notify::Event>, vault_root: &Path) -> C
         }
     }
     changes
+}
+
+/// 按静默轮次数把基础间隔指数退避到上限：静默 1→2→4→8 倍。
+fn scale_interval(base: Duration, quiet_rounds: u32, max: Duration) -> Duration {
+    let shift = quiet_rounds.min(3);
+    let scaled = base.saturating_mul(1u32 << shift);
+    scaled.min(max)
 }
 
 fn snapshot(dir: &Path) -> Snapshot {

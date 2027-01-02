@@ -360,7 +360,13 @@ impl KronoApp {
         if self.vault_crypto.is_unlocked() && self.config.vault_autolock_minutes > 0 {
             let limit = Duration::from_secs(u64::from(self.config.vault_autolock_minutes) * 60);
             let remaining = limit.saturating_sub(self.vault_crypto.last_activity_at.elapsed());
-            ctx.request_repaint_after(remaining.max(Duration::from_secs(1)));
+            // 空闲时不必每秒重绘：剩余时间还长就把唤醒推迟到最后 60 秒，
+            // 限制自动锁定等待期的空闲重绘频率；活动会话时上面已刷新 last_activity_at。
+            if remaining <= Duration::from_secs(60) {
+                ctx.request_repaint_after(remaining.max(Duration::from_millis(500)));
+            } else {
+                ctx.request_repaint_after(Duration::from_secs(30));
+            }
         }
 
         if let Some(deadline) = self.vault_crypto.clipboard_clear_deadline {

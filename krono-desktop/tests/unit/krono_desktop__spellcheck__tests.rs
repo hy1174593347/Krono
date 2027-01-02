@@ -59,6 +59,8 @@ fn embedded_en_ru_dicts_load_check_suggest_and_persist_user_words() {
     std::fs::create_dir_all(&tmp).unwrap();
 
     let mut sc = SpellChecker {
+        vault_dir: tmp.clone(),
+        user_words_loaded: false,
         en_dict: Some(en),
         ru_dict: Some(ru),
         load_rx: None,

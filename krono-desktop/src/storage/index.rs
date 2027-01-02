@@ -1305,6 +1305,18 @@ impl VaultIndex {
         Ok(())
     }
 
+    /// 轻量级的“索引是否非空”判定：只取一行，避免启动时
+    /// 为了 warm 判定而拉出全部笔记元数据。
+    pub fn count_notes(&self) -> Result<usize, String> {
+        self.conn
+            .query_row("SELECT 1 FROM notes LIMIT 1", [], |_| Ok(1))
+            .map(|one| if one == 1 { 1 } else { 0 })
+            .or_else(|err| match err {
+                rusqlite::Error::QueryReturnedNoRows => Ok(0),
+                other => Err(other.to_string()),
+            })
+    }
+
     pub fn list_notes(&self) -> Result<Vec<NoteMeta>, String> {
         let mut stmt = self
             .conn

@@ -7,8 +7,9 @@ use crate::shot_runner::ShotRunner;
 use crate::storage::cover_cache::CoverCache;
 use crate::storage::index::{SearchHit, VaultIndex};
 use crate::storage::vault::{
-    ensure_starter_vault, list_vault_folders, migrate_diary_hierarchy, read_disk_file_state,
-    AssetAuditEntry, DiskFileState,
+    ensure_starter_vault, list_vault_files, list_vault_folders,
+    migrate_diary_hierarchy_from_walk, read_disk_file_state, seed_starter_notes, AssetAuditEntry,
+    DiskFileState,
 };
 use crate::storage::watcher::VaultWatcher;
 use crate::sync::github::{canonical_sync_target_repo, CheckpointReconcileOutcome};
@@ -264,6 +265,26 @@ pub(crate) struct PendingLocalSyncCommit {
     pub(crate) synced_at: i64,
 }
 
+/// 启动后台线程回传的初始化结果：git 自动关联探测与启动同步计划，
+/// 两者各自独立、可能为 None。
+#[derive(Debug)]
+pub(crate) struct StartupProbeResult {
+    pub(crate) auto_linked_repo: Option<String>,
+    pub(crate) start_sync: Option<StartupSyncPlan>,
+}
+
+/// 启动同步的完整计划（checkpoint reconcile 已在后台完成），
+/// 由 UI 线程拿到后补上 vault_epoch 并调用 SyncWorker::start_sync。
+#[derive(Debug)]
+pub(crate) struct StartupSyncPlan {
+    pub(crate) vault_dir: PathBuf,
+    pub(crate) base_hashes: HashMap<String, String>,
+    pub(crate) repo: String,
+    pub(crate) branch: String,
+    pub(crate) token: Zeroizing<String>,
+    pub(crate) lang: crate::i18n::Lang,
+}
+
 pub(crate) struct SyncRuntimeState {
     pub(crate) last_sync_ts: Option<i64>,
     pub(crate) last_sync_commit: Option<String>,
@@ -342,6 +363,9 @@ pub struct KronoApp {
     sync_worker: SyncWorker,
     pub(crate) git_ui: git::GitUiState,
     pub(crate) index_refresh_worker: index_refresh::IndexRefreshWorker,
+    /// 启动后台初始化的接收端（无重活时为 None）：git 仓库自动关联探测
+    /// 与启动同步调度的结果，由 poll_background_events 消费。
+    startup_probe_rx: Option<mpsc::Receiver<StartupProbeResult>>,
 
     pub(crate) vault: VaultCaches,
     pub(crate) note: ActiveNoteState,
@@ -469,24 +493,29 @@ impl KronoApp {
             has_github_token()
         };
 
+        // 启动路径只做一次磁盘遍历：starter 检查、日记迁移判定与
+        // warm 索引判定共用同一份结果（旧实现每次启动要全量扫 3→4 遍）。
+        let (md_files, vault_exists) = if first_run_open {
+            (Vec::new(), false)
+        } else {
+            let disk = list_vault_files(&config.vault_dir);
+            let md: Vec<_> = disk
+                .iter()
+                .filter(|f| f.kind == krono_core::path::VaultFileKind::Markdown)
+                .cloned()
+                .collect();
+            let vault_exists = !disk.is_empty() || config.vault_dir.is_dir();
+            (md, vault_exists)
+        };
+
         // Auto-associate an enclosing git repository when no sync repository
         // is configured yet. The vault may live inside a larger repository
         // (e.g. `local_game_data/Krono` inside repo `local_game_data`); the
-        // sync engine maps the subdirectory prefix automatically.
-        let mut auto_linked_repo: Option<String> = None;
-        if !is_shot_mode && config.github_repo.trim().is_empty() {
-            if let Some(ctx) = crate::sync::git_local::detect_local_git_context(&config.vault_dir) {
-                if !ctx.remote_url.is_empty() {
-                    config.github_repo = ctx.remote_url.clone();
-                    if let Some(branch) = ctx.branch.filter(|b| !b.trim().is_empty()) {
-                        config.github_branch = branch;
-                    }
-                    if config.save().is_ok() {
-                        auto_linked_repo = Some(ctx.remote_url);
-                    }
-                }
-            }
-        }
+        // sync engine maps the subdirectory prefix automatically. 探测是纯文件
+        // I/O（不起 git 子进程），但在大仓库上仍有感，改为启动后
+        // 在后台线程完成，不再占用首帧前的主线程时间。
+        let git_probe_enabled =
+            !is_shot_mode && config.github_repo.trim().is_empty() && vault_exists;
 
         let (mut index, index_recovered) = if first_run_open {
             match VaultIndex::open_in_memory_checked() {
@@ -494,13 +523,25 @@ impl KronoApp {
                 Err(_) => VaultIndex::open_or_recover(&config.vault_dir)?,
             }
         } else {
-            let _ = ensure_starter_vault(&config.vault_dir, config.language);
+            if md_files.is_empty() {
+                // 空 vault：种入示例笔记（复用上面的遍历结果判定）。
+                let _ = seed_starter_notes(&config.vault_dir, config.language);
+            }
             if !is_shot_mode {
-                let _ = migrate_diary_hierarchy(&config.vault_dir, config.language);
+                // 日记层级迁移只在磁盘上真的存在待迁移日记时才启动，
+                // 并复用启动遍历结果，面向已有正常结构的 vault 零成本。
+                if md_files.iter().any(|f| f.rel_path.starts_with("daily/")) {
+                    let _ = migrate_diary_hierarchy_from_walk(
+                        &config.vault_dir,
+                        config.language,
+                        md_files,
+                    );
+                }
             }
             let (mut idx, rec) = VaultIndex::open_or_recover(&config.vault_dir)?;
-            let is_warm_cache =
-                !rec && !is_shot_mode && idx.list_notes().is_ok_and(|notes| !notes.is_empty());
+            let is_warm_cache = !rec
+                && !is_shot_mode
+                && idx.count_notes().is_ok_and(|count| count > 0);
             // Read-only startup for an existing vault: when the index is
             // already warm, use it as-is. No startup reconcile job — that
             // rewrote `.krono/index.db` on every program open. The index
@@ -547,39 +588,82 @@ impl KronoApp {
         }
 
         let watcher = VaultWatcher::spawn(config.vault_dir.clone(), cc.egui_ctx.clone());
-        let index_refresh_worker = index_refresh::IndexRefreshWorker::new(cc.egui_ctx.clone());
-        let mut sync_worker = SyncWorker::new();
-        let update_worker = UpdateWorker::new();
-        let tray = SystemTrayHandle::start(cc.egui_ctx.clone(), config.language);
+        let sync_worker = SyncWorker::new();
 
-        if config.auto_sync_on_start && github_configured && !pending_local_sync_reconcile {
-            match crate::sync::github::reconcile_sync_checkpoint_for_target(
-                &config.vault_dir,
-                &mut index,
-                &config.github_repo,
-                &config.github_branch,
-            ) {
-                Ok(reconciled) => {
-                    if let Ok(Some(token)) = load_github_token() {
-                        sync_worker.start_sync(
-                            crate::sync::worker::SyncRequest {
-                                vault_dir: config.vault_dir.clone(),
-                                base_hashes: reconciled.base_hashes,
-                                repo: config.github_repo.clone(),
-                                branch: config.github_branch.clone(),
-                                token,
-                                lang: config.language,
-                                vault_epoch: watcher.vault_epoch(),
-                                origin: SyncOrigin::Auto,
-                                save_revision: 0,
-                                conflict_resolutions: HashMap::new(),
-                            },
-                            cc.egui_ctx.clone(),
-                        );
+        // 启动后台初始化：git 自动关联探测 → 启动同步调度，串行在一个
+        // 短命后台线程里，结果通过通道交回 UI 线程消费。既有的启动同步
+        // 重活（checkpoint reconcile）从主线程移出，也不再阻塞首帧。
+        let (startup_probe_tx, startup_probe_rx) = mpsc::channel::<StartupProbeResult>();
+        let needs_startup_bg = git_probe_enabled
+            || (config.auto_sync_on_start
+                && github_configured
+                && !pending_local_sync_reconcile);
+        if needs_startup_bg {
+            std::thread::Builder::new()
+                .name("krono-startup".into())
+                .stack_size(crate::BG_THREAD_STACK_BYTES)
+                .spawn(move || {
+                    let mut cfg = match crate::config::AppConfig::load_with_existed().0 {
+                        cfg => cfg,
+                    };
+                    // 1) git 自动关联：仅当用户未配置同步仓库时探测外层仓库。
+                    let mut auto_linked_repo: Option<String> = None;
+                    if git_probe_enabled {
+                        if let Some(ctx) =
+                            crate::sync::git_local::detect_local_git_context(&cfg.vault_dir)
+                        {
+                            if !ctx.remote_url.is_empty() {
+                                cfg.github_repo = ctx.remote_url.clone();
+                                if let Some(branch) =
+                                    ctx.branch.filter(|b| !b.trim().is_empty())
+                                {
+                                    cfg.github_branch = branch;
+                                }
+                                if cfg.save().is_ok() {
+                                    auto_linked_repo = Some(ctx.remote_url);
+                                }
+                            }
+                        }
                     }
-                }
-                Err(err) => eprintln!("startup sync aborted: {err}"),
-            }
+                    let _ = startup_probe_tx.send(StartupProbeResult {
+                        auto_linked_repo,
+                        start_sync: None,
+                    });
+
+                    // 2) 启动同步：在后台完成 checkpoint reconcile，
+                    // 成功后把完整同步计划交回 UI 线程去 start_sync。
+                    let mut idx = match VaultIndex::open_for_vault(&cfg.vault_dir) {
+                        Ok(idx) => idx,
+                        Err(err) => {
+                            eprintln!("startup sync index open failed: {err}");
+                            return;
+                        }
+                    };
+                    if let Ok(Some(token)) = load_github_token() {
+                        match crate::sync::github::reconcile_sync_checkpoint_for_target(
+                            &cfg.vault_dir,
+                            &mut idx,
+                            &cfg.github_repo,
+                            &cfg.github_branch,
+                        ) {
+                            Ok(reconciled) => {
+                                let _ = startup_probe_tx.send(StartupProbeResult {
+                                    auto_linked_repo: None,
+                                    start_sync: Some(StartupSyncPlan {
+                                        vault_dir: cfg.vault_dir.clone(),
+                                        base_hashes: reconciled.base_hashes,
+                                        repo: cfg.github_repo.clone(),
+                                        branch: cfg.github_branch.clone(),
+                                        token,
+                                        lang: cfg.language,
+                                    }),
+                                });
+                            }
+                            Err(err) => eprintln!("startup sync aborted: {err}"),
+                        }
+                    }
+                })
+                .ok();
         }
         let last_sync_ts = recovered_metadata.0.or_else(|| {
             index
@@ -602,6 +686,7 @@ impl KronoApp {
         };
 
         let vault_draft = config.vault_dir.to_string_lossy().to_string();
+        let app_lang = config.language;
         let cover_cache = CoverCache::new(config.vault_dir.clone());
         let spellchecker = crate::spellcheck::SpellChecker::new(&config.vault_dir);
         let (tmdb_tx, tmdb_rx) = mpsc::channel::<TmdbEvent>();
@@ -625,7 +710,8 @@ impl KronoApp {
             watcher,
             sync_worker,
             git_ui: Default::default(),
-            index_refresh_worker,
+            index_refresh_worker: index_refresh::IndexRefreshWorker::new(cc.egui_ctx.clone()),
+            startup_probe_rx: Some(startup_probe_rx),
             vault: VaultCaches::default(),
             note: ActiveNoteState::default(),
             sidebar: SidebarFilterState {
@@ -709,13 +795,13 @@ impl KronoApp {
             vault_map: VaultMapState::default(),
             asset_audit: Vec::new(),
             asset_audit_only_unused: false,
-            update_worker,
+            update_worker: UpdateWorker::new(),
             startup_update_check_at,
             available_update: None,
             update_status_msg: None,
             scratchpad: ScratchpadState::default(),
             floating_note: Default::default(),
-            tray,
+            tray: SystemTrayHandle::start(cc.egui_ctx.clone(), app_lang),
             zen_mode: false,
             applied_custom_titlebar,
             split: split::SplitViewState::default(),
@@ -734,13 +820,6 @@ impl KronoApp {
         if index_recovered {
             let s = strings(app.config.language);
             app.push_toast(s.toast_index_recovered, ToastKind::Info);
-        }
-        if let Some(repo) = auto_linked_repo {
-            let s = strings(app.config.language);
-            app.push_toast(
-                s.toast_git_auto_linked.replace("{}", repo.as_str()),
-                ToastKind::Info,
-            );
         }
         match app.config.startup_mode {
             crate::config::StartupMode::EmptyScreen => {
@@ -793,6 +872,10 @@ impl KronoApp {
             }
         }
         app.sidebar.expanded_folders.clear();
+        // 启动后台初始化无重活时不留接收端，避免空轮询。
+        if !needs_startup_bg {
+            app.startup_probe_rx = None;
+        }
         Ok(app)
     }
 
@@ -971,6 +1054,57 @@ impl KronoApp {
                 .sync_ui
                 .pending_local_sync_commits
                 .contains_key(&self.current_sync_target_key())
+    }
+
+    /// 消费启动后台线程的初始化结果：git 自动关联提示，
+    /// 以及启动同步计划的实际发起（补上 vault_epoch）。
+    fn poll_startup_probe(&mut self, ctx: &egui::Context) {
+        let Some(rx) = self.startup_probe_rx.as_ref() else {
+            return;
+        };
+        let mut results = Vec::new();
+        loop {
+            match rx.try_recv() {
+                Ok(result) => results.push(result),
+                Err(mpsc::TryRecvError::Empty) => break,
+                Err(mpsc::TryRecvError::Disconnected) => {
+                    self.startup_probe_rx = None;
+                    break;
+                }
+            }
+        }
+        if results.is_empty() {
+            return;
+        }
+        ctx.request_repaint();
+        for result in results {
+            if let Some(repo) = result.auto_linked_repo {
+                let s = strings(self.config.language);
+                self.push_toast(
+                    s.toast_git_auto_linked.replace("{}", repo.as_str()),
+                    ToastKind::Info,
+                );
+            }
+            if let Some(plan) = result.start_sync {
+                if !self.sync_worker.is_busy() {
+                    self.sync_worker.start_sync(
+                        crate::sync::worker::SyncRequest {
+                            vault_dir: plan.vault_dir,
+                            base_hashes: plan.base_hashes,
+                            repo: plan.repo,
+                            branch: plan.branch,
+                            token: plan.token,
+                            lang: plan.lang,
+                            vault_epoch: self.watcher.vault_epoch(),
+                            origin: SyncOrigin::Auto,
+                            save_revision: 0,
+                            conflict_resolutions: HashMap::new(),
+                        },
+                        ctx.clone(),
+                    );
+                }
+            }
+        }
     }
 
     fn schedule_auto_sync(&mut self, ctx: &egui::Context) {

@@ -49,6 +49,8 @@ Source: "..\..\README.en.md"; DestDir: "{app}"; Flags: ignoreversion
 Source: "..\..\README.ru.md"; DestDir: "{app}"; Flags: ignoreversion
 Source: "..\..\LICENSE"; DestDir: "{app}"; Flags: ignoreversion
 Source: "..\..\CHANGELOG.md"; DestDir: "{app}"; Flags: ignoreversion
+Source: "..\..\krono-desktop\assets\dicts\ru_RU.aff"; DestDir: "{app}\assets\dicts"; Flags: ignoreversion
+Source: "..\..\krono-desktop\assets\dicts\ru_RU.dic"; DestDir: "{app}\assets\dicts"; Flags: ignoreversion
 
 [Icons]
 Name: "{autoprograms}\Krono"; Filename: "{app}\krono-desktop.exe"; IconFilename: "{app}\krono.ico"

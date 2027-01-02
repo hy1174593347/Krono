@@ -201,6 +201,7 @@ impl super::KronoApp {
             sync_worker: SyncWorker::new(),
             git_ui: Default::default(),
             index_refresh_worker: index_refresh::IndexRefreshWorker::new(ctx.clone()),
+            startup_probe_rx: None,
             vault: VaultCaches::default(),
             note: ActiveNoteState::default(),
             sidebar: SidebarFilterState {
