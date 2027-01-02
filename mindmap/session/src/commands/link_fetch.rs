@@ -6,6 +6,7 @@
 //! - HTML 元数据解析只认 `<title>`、`og:*`/`description` meta 与 `link[rel*=icon]`，
 //!   oEmbed 仅限 JSON 端点（`type/title/thumbnail_url/html/width/height`）。
 
+use crate::ai_provider::decode_chunked;
 use crate::CommandError;
 use serde_json::{Map, Value, json};
 use std::io::{Read, Write};
@@ -241,33 +242,6 @@ fn plain_http_get(
         body,
         headers,
     })
-}
-
-fn decode_chunked(mut data: &[u8]) -> Result<Vec<u8>, CommandError> {
-    let mut out = Vec::new();
-    while let Some(crlf) = data.windows(2).position(|w| w == b"\r\n") {
-        let size_str = std::str::from_utf8(&data[..crlf])
-            .unwrap_or("")
-            .split(';')
-            .next()
-            .unwrap_or("")
-            .trim();
-        let size = usize::from_str_radix(size_str, 16)
-            .map_err(|_| CommandError::Io("无效 chunked 长度".into()))?;
-        data = &data[crlf + 2..];
-        if size == 0 {
-            break;
-        }
-        if data.len() < size {
-            return Err(CommandError::Io("chunked 响应被截断".into()));
-        }
-        out.extend_from_slice(&data[..size]);
-        data = &data[size..];
-        if data.starts_with(b"\r\n") {
-            data = &data[2..];
-        }
-    }
-    Ok(out)
 }
 
 /// HTTPS GET 经系统 curl（不经 shell）。正文与状态行用固定分隔标记切开。

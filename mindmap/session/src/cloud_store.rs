@@ -9,7 +9,6 @@ use mm_format_xmind::sha256_hex;
 use serde_json::{Map, Value, json};
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicU64, Ordering};
-use std::time::{SystemTime, UNIX_EPOCH};
 
 const INDEX_FILE: &str = "index.json";
 const CLOUD_STORE_ROOT_PREF: &str = "cloud.storeRoot";
@@ -18,10 +17,7 @@ const MAX_UPLOAD_BYTES: usize = 64 * 1024 * 1024;
 static EPHEMERAL_SEQ: AtomicU64 = AtomicU64::new(1);
 
 pub(crate) fn now_ms() -> u64 {
-    SystemTime::now()
-        .duration_since(UNIX_EPOCH)
-        .map(|d| d.as_millis() as u64)
-        .unwrap_or(0)
+    crate::stamps::now_ms().max(0) as u64
 }
 
 /// 分配一个仅属于当前 Session 的临时持久化目录（用于未配置外部目录时的单会话真实落盘）。

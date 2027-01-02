@@ -6,9 +6,13 @@
 use super::fields::{
     Owner, extension, field, object_field, set_extension, set_field, unknown_shape,
 };
+use super::link_image::refuse_attachment;
+use super::notes_ext::escape_html;
+use super::style_args::{
+    FILL_PATTERNS, LINE_PATTERNS, color_or_none, length, one_of, opt_f64, opt_prop,
+};
 use super::{Args, id_of, required_topic, text};
 use crate::{CommandError, Session};
-use mm_model::TopicKey;
 use serde_json::{Map, Value, json};
 
 const EXTENDED_STYLE_PROVIDER: &str = "org.xmind.ui.extended-style";
@@ -17,96 +21,10 @@ const EQUATION_PROVIDER: &str = "org.xmind.ui.equation";
 const MATHJAX_PROVIDER: &str = "org.xmind.ui.mathJax";
 const LINK_PREVIEW_PROVIDER: &str = "org.xmind.ui.linkPreview";
 
-const LINE_PATTERNS: &[&str] = &[
-    "none",
-    "solid",
-    "dash",
-    "dot",
-    "dash-dot",
-    "dash-dot-dot",
-    "round-dot",
-    "handdrawn-solid",
-    "handdrawn-dash",
-];
-
-const FILL_PATTERNS: &[&str] = &[
-    "none",
-    "solid",
-    "solid-hand-drawn",
-    "hachure",
-    "hachure-left-hand",
-    "hachure-thin",
-    "crossing",
-    "crossing-thin",
-];
-
 const EMBED_DEFAULT_WIDTH: u64 = 480;
 const EMBED_DEFAULT_HEIGHT: u64 = 271;
 const EMBED_MIN_SIZE: f64 = 100.0;
 const EMBED_MAX_SIZE: f64 = 1920.0;
-
-fn one_of(value: &str, choices: &[&str], what: &str) -> Result<String, CommandError> {
-    if choices.contains(&value) {
-        Ok(value.to_string())
-    } else {
-        Err(CommandError::BadArgs(format!(
-            "{value} 不是有效的{what}，可用：{}",
-            choices.join("、")
-        )))
-    }
-}
-
-fn color_or_none(value: &str) -> Result<String, CommandError> {
-    let hex = value.strip_prefix('#').unwrap_or("");
-    if value == "none"
-        || ((hex.len() == 6 || hex.len() == 8) && hex.chars().all(|c| c.is_ascii_hexdigit()))
-    {
-        Ok(value.to_string())
-    } else {
-        Err(CommandError::BadArgs(format!(
-            "{value} 不是有效的颜色（#RRGGBB、#RRGGBBAA 或 none）"
-        )))
-    }
-}
-
-fn length(value: &str) -> Result<String, CommandError> {
-    let number = value.strip_suffix("pt").unwrap_or(value);
-    let well_formed = !number.is_empty()
-        && number.chars().all(|c| c.is_ascii_digit() || c == '.')
-        && number.matches('.').count() <= 1
-        && !number.starts_with('.')
-        && !number.ends_with('.');
-    if well_formed && number.parse::<f64>().is_ok() {
-        Ok(value.to_string())
-    } else {
-        Err(CommandError::BadArgs(format!(
-            "{value} 不是有效的长度（如 2、1.5、2pt）"
-        )))
-    }
-}
-
-fn opt_prop(
-    args: &Args,
-    name: &str,
-    check: fn(&str) -> Result<String, CommandError>,
-) -> Result<Option<Option<String>>, CommandError> {
-    match text(args, name) {
-        None => Ok(None),
-        Some("") => Ok(Some(None)),
-        Some(raw) => Ok(Some(Some(check(raw)?))),
-    }
-}
-
-fn opt_f64(args: &Args, name: &str) -> Result<Option<f64>, CommandError> {
-    match args.get(name) {
-        None => Ok(None),
-        Some(v) => v
-            .as_f64()
-            .filter(|n| n.is_finite())
-            .map(Some)
-            .ok_or_else(|| CommandError::BadArgs(format!("{name} 必须是有限数字"))),
-    }
-}
 
 fn json_number_from_f64(value: f64) -> Value {
     if value.fract() == 0.0 && value >= 0.0 && value <= (u64::MAX as f64) {
@@ -203,21 +121,6 @@ pub(super) fn matrix_borders(session: &mut Session, args: &Args) -> Result<Value
         &[("matrix-cell-merging", value.clone())],
     )?;
     Ok(json!({ "value": value, "changed": changed, "content": content }))
-}
-
-fn escape_html(s: &str) -> String {
-    let mut out = String::with_capacity(s.len());
-    for ch in s.chars() {
-        match ch {
-            '&' => out.push_str("&amp;"),
-            '<' => out.push_str("&lt;"),
-            '>' => out.push_str("&gt;"),
-            '"' => out.push_str("&quot;"),
-            '\'' => out.push_str("&#39;"),
-            other => out.push(other),
-        }
-    }
-    out
 }
 
 /// 4. `note.richText`：写入富文本笔记（同步生成 `plain`、`ops` 与 `realHTML`）；空数组移除笔记。
@@ -528,18 +431,6 @@ fn validate_web_url(url: &str) -> Result<String, CommandError> {
             "嵌入链接必须是有效的 http:// 或 https:// 网址，收到 {url}"
         )))
     }
-}
-
-fn refuse_attachment(session: &Session, key: TopicKey) -> Result<(), CommandError> {
-    if field(session, Owner::Topic(key), "href")
-        .and_then(Value::as_str)
-        .is_some_and(|h| h.starts_with("xap:"))
-    {
-        return Err(CommandError::BadArgs(
-            "不能直接改动包内附件链接，移除附件请用 attachment.remove".into(),
-        ));
-    }
-    Ok(())
 }
 
 /// 9. `insert.embedLink`：插入网页嵌入链接（同时设置 `href` 与 `org.xmind.ui.linkPreview` 的 `mode: "embed"`）。

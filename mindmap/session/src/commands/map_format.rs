@@ -6,8 +6,10 @@
 //! - 画布排版与显示开关：`map.uniformLength`、`map.freeBranch`、`map.handDrawn`、`map.showBoundaryTitle`
 
 use super::fields::{
-    Owner, extension, field, own_style, set_extension, set_field, set_style, unknown_shape,
+    Owner, extension, field, own_style, read_ext_obj, set_extension, set_field, set_style,
+    unknown_shape,
 };
+use super::style_args::opt_f64;
 use super::{Args, flag, sheet, text};
 use crate::{CommandError, Session};
 use serde_json::{Map, Value, json};
@@ -18,18 +20,6 @@ const WATERMARK_PROVIDER: &str = "org.xmind.ui.watermark";
 
 const WATERMARK_DENSITIES: &[&str] = &["sparse", "normal", "dense"];
 const EXCEPTION_REPEATS: &[&str] = &["none", "daily", "weekly", "monthly", "yearly"];
-
-fn read_ext_obj(
-    session: &Session,
-    owner: Owner,
-    provider: &str,
-) -> Result<Map<String, Value>, CommandError> {
-    match extension(session, owner, provider)? {
-        None => Ok(Map::new()),
-        Some((_, Value::Object(map))) => Ok(map),
-        Some(_) => Err(unknown_shape(provider)),
-    }
-}
 
 fn validate_color(value: &str) -> Result<String, CommandError> {
     let hex = value.strip_prefix('#').unwrap_or("");
@@ -64,17 +54,6 @@ fn validate_line_width(raw: &str) -> Result<String, CommandError> {
         Ok(raw.to_string())
     } else {
         Ok(format!("{num_str}pt"))
-    }
-}
-
-fn opt_f64(args: &Args, name: &str) -> Result<Option<f64>, CommandError> {
-    match args.get(name) {
-        None => Ok(None),
-        Some(v) => v
-            .as_f64()
-            .filter(|n| n.is_finite())
-            .map(Some)
-            .ok_or_else(|| CommandError::BadArgs(format!("{name} 必须是有限数字"))),
     }
 }
 

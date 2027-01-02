@@ -1093,7 +1093,7 @@ fn http_plain(
     Ok((status_code, content_type, payload))
 }
 
-fn decode_chunked(mut data: &[u8]) -> Result<Vec<u8>, CommandError> {
+pub(crate) fn decode_chunked(mut data: &[u8]) -> Result<Vec<u8>, CommandError> {
     let mut out = Vec::new();
     while let Some(crlf) = data.windows(2).position(|w| w == b"\r\n") {
         let size_str = std::str::from_utf8(&data[..crlf])

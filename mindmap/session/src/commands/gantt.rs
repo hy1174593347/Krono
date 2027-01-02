@@ -5,6 +5,7 @@
 //! - 导出：`gantt.exportPdf`
 
 use super::fields::{Owner, extension, set_extension, unknown_shape};
+use super::style_args::opt_f64;
 use super::{Args, flag, id_of, index, required_topic, sheet, text, write_export};
 use crate::{CommandError, Session};
 use mm_export::{PdfImagePage, pdf_from_jpegs};
@@ -63,17 +64,6 @@ fn opt_i64(args: &Args, name: &str) -> Result<Option<i64>, CommandError> {
             })
             .map(Some)
             .ok_or_else(|| CommandError::BadArgs(format!("{name} 必须是整数"))),
-    }
-}
-
-fn opt_f64(args: &Args, name: &str) -> Result<Option<f64>, CommandError> {
-    match args.get(name) {
-        None => Ok(None),
-        Some(v) => v
-            .as_f64()
-            .filter(|n| n.is_finite())
-            .map(Some)
-            .ok_or_else(|| CommandError::BadArgs(format!("{name} 必须是有限数字"))),
     }
 }
 

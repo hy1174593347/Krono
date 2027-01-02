@@ -9,6 +9,9 @@ use super::fields::{
     Owner, extension, field, own_style, set_extension, set_field, set_style, unknown_shape,
 };
 use super::palette::PALETTES;
+use super::style_args::{
+    FILL_PATTERNS, collect_line_updates, color_or_none, one_of, opacity, opt_prop, update_style_object,
+};
 use super::{Args, flag, index, required_topic, sheet, text};
 use crate::{CommandError, Session};
 use mm_model::Op;
@@ -18,29 +21,6 @@ const EXTENDED_STYLE_PROVIDER: &str = "org.xmind.ui.extended-style";
 
 const SUMMARY_SHAPES: &[&str] = &[
     "angle", "square", "round", "straight", "curly", "sharp", "fold", "bracket",
-];
-
-const LINE_PATTERNS: &[&str] = &[
-    "none",
-    "solid",
-    "dash",
-    "dot",
-    "dash-dot",
-    "dash-dot-dot",
-    "round-dot",
-    "handdrawn-solid",
-    "handdrawn-dash",
-];
-
-const FILL_PATTERNS: &[&str] = &[
-    "none",
-    "solid",
-    "solid-hand-drawn",
-    "hachure",
-    "hachure-left-hand",
-    "hachure-thin",
-    "crossing",
-    "crossing-thin",
 ];
 
 const GRID_CELL_ALIGNS: &[&str] = &[
@@ -54,46 +34,6 @@ const GRID_CELL_ALIGNS: &[&str] = &[
     "bottom-center",
     "bottom-right",
 ];
-
-fn one_of(value: &str, choices: &[&str], what: &str) -> Result<String, CommandError> {
-    if choices.contains(&value) {
-        Ok(value.to_string())
-    } else {
-        Err(CommandError::BadArgs(format!(
-            "{value} 不是有效的{what}，可用：{}",
-            choices.join("、")
-        )))
-    }
-}
-
-fn color_or_none(value: &str) -> Result<String, CommandError> {
-    let hex = value.strip_prefix('#').unwrap_or("");
-    if value == "none"
-        || ((hex.len() == 6 || hex.len() == 8) && hex.chars().all(|c| c.is_ascii_hexdigit()))
-    {
-        Ok(value.to_string())
-    } else {
-        Err(CommandError::BadArgs(format!(
-            "{value} 不是有效的颜色（#RRGGBB、#RRGGBBAA 或 none）"
-        )))
-    }
-}
-
-fn length(value: &str) -> Result<String, CommandError> {
-    let number = value.strip_suffix("pt").unwrap_or(value);
-    let well_formed = !number.is_empty()
-        && number.chars().all(|c| c.is_ascii_digit() || c == '.')
-        && number.matches('.').count() <= 1
-        && !number.starts_with('.')
-        && !number.ends_with('.');
-    if well_formed && number.parse::<f64>().is_ok() {
-        Ok(value.to_string())
-    } else {
-        Err(CommandError::BadArgs(format!(
-            "{value} 不是有效的长度（如 2、1.5、2pt）"
-        )))
-    }
-}
 
 fn branch_width(raw: &str) -> Result<String, CommandError> {
     match raw {
@@ -118,95 +58,6 @@ fn branch_width(raw: &str) -> Result<String, CommandError> {
     } else {
         Ok(format!("{num_str}pt"))
     }
-}
-
-fn opacity_str(value: &str) -> Result<String, CommandError> {
-    match value.parse::<f64>() {
-        Ok(n) if n.is_finite() && (0.0..=1.0).contains(&n) => Ok(value.to_string()),
-        _ => Err(CommandError::BadArgs(format!(
-            "{value} 不是有效的不透明度（0 到 1）"
-        ))),
-    }
-}
-
-fn opt_prop(
-    args: &Args,
-    name: &str,
-    check: fn(&str) -> Result<String, CommandError>,
-) -> Result<Option<Option<String>>, CommandError> {
-    match text(args, name) {
-        None => Ok(None),
-        Some("") => Ok(Some(None)),
-        Some(raw) => Ok(Some(Some(check(raw)?))),
-    }
-}
-
-fn collect_line_updates(args: &Args) -> Result<Vec<(&'static str, Option<String>)>, CommandError> {
-    let mut updates = Vec::new();
-    if let Some(v) = opt_prop(args, "color", color_or_none)? {
-        updates.push(("line-color", v));
-    }
-    if let Some(v) = opt_prop(args, "width", length)? {
-        updates.push(("line-width", v));
-    }
-    if let Some(v) = opt_prop(args, "pattern", |s| one_of(s, LINE_PATTERNS, "线型"))? {
-        updates.push(("line-pattern", v));
-    }
-    if updates.is_empty() {
-        return Err(CommandError::BadArgs(
-            "color、width、pattern 至少提供一个".into(),
-        ));
-    }
-    Ok(updates)
-}
-
-fn update_style_object(
-    existing: Option<&Value>,
-    fresh_id: impl FnOnce() -> String,
-    updates: &[(&str, Option<String>)],
-) -> Result<(Option<Value>, bool), CommandError> {
-    let mut style = match existing {
-        None => {
-            if updates.iter().all(|(_, v)| v.is_none()) {
-                return Ok((None, false));
-            }
-            let mut m = Map::new();
-            m.insert("id".into(), Value::String(fresh_id()));
-            m
-        }
-        Some(Value::Object(map)) => map.clone(),
-        Some(_) => return Err(unknown_shape("style")),
-    };
-    let mut props = match style.get("properties") {
-        None => Map::new(),
-        Some(Value::Object(map)) => map.clone(),
-        Some(_) => return Err(unknown_shape("style.properties")),
-    };
-    let mut changed = false;
-    for (key, value) in updates {
-        match value {
-            Some(v) => {
-                if props.get(*key).and_then(Value::as_str) != Some(v.as_str()) {
-                    props.insert((*key).to_string(), Value::String(v.clone()));
-                    changed = true;
-                }
-            }
-            None => {
-                if props.shift_remove(*key).is_some() {
-                    changed = true;
-                }
-            }
-        }
-    }
-    if !changed {
-        return Ok((existing.cloned(), false));
-    }
-    let only_bookkeeping = style.keys().all(|k| k == "id" || k == "properties");
-    if props.is_empty() && only_bookkeeping {
-        return Ok((None, true));
-    }
-    style.insert("properties".into(), Value::Object(props));
-    Ok((Some(Value::Object(style)), true))
 }
 
 /// 1. `map.showRelTitle`：切换是否显示联系标题（`showRelationshipTitle`，默认显示）。
@@ -445,7 +296,7 @@ pub(super) fn zone_fill(session: &mut Session, args: &Args) -> Result<Value, Com
     if let Some(v) = opt_prop(args, "color", color_or_none)? {
         updates.push(("svg:fill", v));
     }
-    if let Some(v) = opt_prop(args, "opacity", opacity_str)? {
+    if let Some(v) = opt_prop(args, "opacity", opacity)? {
         updates.push(("svg:opacity", v));
     }
     if let Some(v) = opt_prop(args, "pattern", |s| one_of(s, FILL_PATTERNS, "填充方式"))? {

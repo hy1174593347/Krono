@@ -8,6 +8,10 @@ use super::fields::{
     unknown_shape,
 };
 use super::topic_edit::targets;
+use super::style_args::{
+    FILL_PATTERNS, LINE_PATTERNS, bad, hex_color, length, length_value, one_of, opacity,
+    positive_length, weight, color_or_none as color,
+};
 use super::{Args, flag, required_topic, text};
 use crate::{CommandError, Session};
 use mm_layout::custom_shape;
@@ -16,47 +20,9 @@ use serde_json::{Map, Value, json};
 
 type Check = fn(&str) -> Result<String, CommandError>;
 
-fn bad(what: &str, value: &str) -> CommandError {
-    CommandError::BadArgs(format!("{value} 不是有效的{what}"))
-}
-
 /// `#RRGGBB`、`#RRGGBBAA` 或 `none`（docs/format/03 §2.1）。
-fn color(value: &str) -> Result<String, CommandError> {
-    let hex = value.strip_prefix('#').unwrap_or("");
-    if value == "none"
-        || ((hex.len() == 6 || hex.len() == 8) && hex.chars().all(|c| c.is_ascii_hexdigit()))
-    {
-        Ok(value.to_string())
-    } else {
-        Err(bad("颜色（#RRGGBB、#RRGGBBAA 或 none）", value))
-    }
-}
-
 /// 只接受 `#RRGGBB`、`#RRGGBBAA`。文字颜色没有「无」这个取值。
-fn hex_color(value: &str) -> Result<String, CommandError> {
-    match color(value) {
-        Ok(value) if value != "none" => Ok(value),
-        _ => Err(bad("颜色（#RRGGBB 或 #RRGGBBAA）", value)),
-    }
-}
-
 /// 长度：数字，可带 pt 单位，如 `2`、`1.5`、`14pt`。
-fn length_value(value: &str) -> Option<f64> {
-    let number = value.strip_suffix("pt").unwrap_or(value);
-    let well_formed = !number.is_empty()
-        && number.chars().all(|c| c.is_ascii_digit() || c == '.')
-        && number.matches('.').count() <= 1
-        && !number.starts_with('.')
-        && !number.ends_with('.');
-    well_formed.then(|| number.parse().ok()).flatten()
-}
-
-fn length(value: &str) -> Result<String, CommandError> {
-    length_value(value)
-        .map(|_| value.to_string())
-        .ok_or_else(|| bad("长度（如 2、1.5、14pt）", value))
-}
-
 fn gap(value: &str) -> Result<String, CommandError> {
     value
         .parse::<u16>()
@@ -64,13 +30,6 @@ fn gap(value: &str) -> Result<String, CommandError> {
         .filter(|&n| n <= 512)
         .map(|n| n.to_string())
         .ok_or_else(|| bad("0 到 512 之间的整数", value))
-}
-
-fn positive_length(value: &str) -> Result<String, CommandError> {
-    match length_value(value) {
-        Some(n) if n > 0.0 => Ok(value.to_string()),
-        _ => Err(bad("大于 0 的长度（如 14、14pt）", value)),
-    }
 }
 
 fn not_empty(value: &str) -> Result<String, CommandError> {
@@ -82,70 +41,18 @@ fn not_empty(value: &str) -> Result<String, CommandError> {
 }
 
 /// `normal`、`bold` 或 1–1000 的数字。
-fn weight(value: &str) -> Result<String, CommandError> {
-    let numeric = value.parse::<u32>().is_ok_and(|n| (1..=1000).contains(&n));
-    if value == "normal" || value == "bold" || numeric {
-        Ok(value.to_string())
-    } else {
-        Err(bad("字重（normal、bold 或 1–1000）", value))
-    }
-}
-
-fn opacity(value: &str) -> Result<String, CommandError> {
-    match value.parse::<f64>() {
-        Ok(n) if (0.0..=1.0).contains(&n) => Ok(value.to_string()),
-        _ => Err(bad("不透明度（0 到 1）", value)),
-    }
-}
-
-fn one_of(value: &str, choices: &[&str], what: &str) -> Result<String, CommandError> {
-    if choices.contains(&value) {
-        Ok(value.to_string())
-    } else {
-        Err(CommandError::BadArgs(format!(
-            "{value} 不是有效的{what}，可用：{}",
-            choices.join("、")
-        )))
-    }
-}
-
 /// 带前缀的形状类 ID：接受短名或完整 ID，写完整 ID。
 fn prefixed(value: &str, prefix: &str, names: &[&str], what: &str) -> Result<String, CommandError> {
     let short = value.strip_prefix(prefix).unwrap_or(value);
     one_of(short, names, what).map(|short| format!("{prefix}{short}"))
 }
 
-const LINE_PATTERNS: &[&str] = &[
-    "none",
-    "solid",
-    "dash",
-    "dot",
-    "dash-dot",
-    "dash-dot-dot",
-    "round-dot",
-    "handdrawn-solid",
-    "handdrawn-dash",
-];
-
 fn line_pattern(value: &str) -> Result<String, CommandError> {
     one_of(value, LINE_PATTERNS, "线型")
 }
 
 fn fill_pattern(value: &str) -> Result<String, CommandError> {
-    one_of(
-        value,
-        &[
-            "none",
-            "solid",
-            "solid-hand-drawn",
-            "hachure",
-            "hachure-left-hand",
-            "hachure-thin",
-            "crossing",
-            "crossing-thin",
-        ],
-        "填充方式",
-    )
+    one_of(value, FILL_PATTERNS, "填充方式")
 }
 
 fn text_transform(value: &str) -> Result<String, CommandError> {

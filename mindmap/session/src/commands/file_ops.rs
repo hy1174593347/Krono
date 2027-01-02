@@ -13,7 +13,6 @@ use mm_model::{Op, Slot, Topic, TopicKey};
 use serde_json::{Map, Value, json};
 use std::collections::{BTreeMap, HashMap, HashSet};
 use std::path::{Path, PathBuf};
-use std::time::{SystemTime, UNIX_EPOCH};
 
 const PASSWORD_PROVIDER: &str = "org.xmind.ui.password";
 
@@ -37,11 +36,7 @@ pub(crate) struct VersionEntry {
 }
 
 fn now_ms() -> u64 {
-    SystemTime::now()
-        .duration_since(UNIX_EPOCH)
-        .ok()
-        .and_then(|d| u64::try_from(d.as_millis()).ok())
-        .unwrap_or(0)
+    crate::stamps::now_ms().max(0) as u64
 }
 
 fn build_session_from_spec(

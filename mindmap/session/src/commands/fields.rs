@@ -333,3 +333,16 @@ pub(super) fn set_extension_with_refs(
     }
     set_array(session, owner, "extensions", items)
 }
+
+/// 读取扩展对象：不存在时返回空 Map，非对象形状报 `unknown_shape`。
+pub(super) fn read_ext_obj(
+    session: &Session,
+    owner: Owner,
+    provider: &str,
+) -> Result<Map<String, Value>, CommandError> {
+    match extension(session, owner, provider)? {
+        None => Ok(Map::new()),
+        Some((_, Value::Object(map))) => Ok(map),
+        Some(_) => Err(unknown_shape(provider)),
+    }
+}

@@ -5,6 +5,7 @@ use super::fields::{
     Owner, array_field, extension, field, object_field, set_array, set_extension, set_field,
     unknown_shape,
 };
+use super::link_image::refuse_attachment;
 use super::{Args, flag, index, required_topic, sheet, text};
 use crate::{CommandError, Session};
 use mm_model::{Slot, TopicKey};
@@ -475,19 +476,6 @@ const LINK_PREVIEW: &str = "org.xmind.ui.linkPreview";
 
 fn href(session: &Session, key: TopicKey) -> Option<&str> {
     field(session, Owner::Topic(key), "href").and_then(Value::as_str)
-}
-
-fn is_attachment(href: &str) -> bool {
-    href.starts_with("xap:")
-}
-
-fn refuse_attachment(session: &Session, key: TopicKey) -> Result<(), CommandError> {
-    if href(session, key).is_some_and(is_attachment) {
-        return Err(CommandError::BadArgs(
-            "不能直接改动包内链接。移除附件请用 attachment.remove".into(),
-        ));
-    }
-    Ok(())
 }
 
 /// 只识别带 http(s) 前缀、主机名不为空的完整网址。保留路径中的配对括号。

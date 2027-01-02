@@ -10,7 +10,7 @@
 //! 工作日历的排期计算在 `task_calc`；导入/导出 ICS 为最小 VEVENT 子集（解析 DTSTART、
 //! RRULE 的 FREQ/INTERVAL，写出非工作日例外），超限与损坏文件有明确报错。
 
-use super::fields::{Owner, extension, field, set_extension, set_field, unknown_shape};
+use super::fields::{Owner, extension, field, read_ext_obj, set_extension, set_field, unknown_shape};
 use super::task_calc::parse_date;
 use super::{Args, flag, sheet, text};
 use crate::{CommandError, Session};
@@ -24,18 +24,6 @@ pub(crate) const HIGHLIGHT_PROVIDER: &str = "org.xmind.ui.task.highlight";
 const ICS_MAX_BYTES: u64 = 1024 * 1024;
 /// ICS 事件数量上限。
 const ICS_MAX_EVENTS: usize = 2000;
-
-fn read_ext_obj(
-    session: &Session,
-    owner: Owner,
-    provider: &str,
-) -> Result<Map<String, Value>, CommandError> {
-    match extension(session, owner, provider)? {
-        None => Ok(Map::new()),
-        Some((_, Value::Object(map))) => Ok(map),
-        Some(_) => Err(unknown_shape(provider)),
-    }
-}
 
 fn commit_ext(
     session: &mut Session,
