@@ -15,7 +15,14 @@ impl KronoApp {
     pub(super) fn render_workspace_frame(&mut self, root_ui: &mut egui::Ui) {
         let ctx = &root_ui.ctx().clone();
         self.poll_tmdb_events();
-        if self.config.editor_spellcheck {
+        // 拼写词典延迟到真正进入编辑器视图时才在后台加载：启动首帧不再
+        // 立即构建英语词典（省启动 CPU 与 5-10MB 常驻内存）。词典就绪前
+        // render_chunk 里 spellchecker.is_ready() 为 false，只是暂不画红色
+        // 波浪线，不影响编辑；就绪后自动出现。
+        if self.config.editor_spellcheck
+            && self.view_mode == crate::ui::ViewMode::Editor
+            && self.note.selected_path.is_some()
+        {
             self.spellchecker.ensure_loaded();
             self.spellchecker.poll_ready();
         }
